@@ -75,8 +75,25 @@ test("the host advances in steps and never catches up too much", () => {
   assert.ok(response.type === "state" && Math.abs(response.state.time - 0.1) < 1e-9);
 });
 
-test("speed test stops after the given time", () => {
-  let time = 0;
-  const result = createHost(() => (time += 10))({ type: "speed", side: 3, milliseconds: 100 });
-  assert.ok(result.type === "speed" && result.solves === 10 && result.converged);
+test("damage stays when the wiring changes, but not on a fresh load", () => {
+  const host = createHost();
+  host({ type: "load", circuit: circuit({ ohms: 47 }) });
+  for (let i = 0; i < 6; i++) host({ type: "tick", milliseconds: 100 });
+  const rewired = host({ type: "load", circuit: circuit({ ohms: 47, open: true }) });
+  assert.ok(rewired.type === "state" && rewired.state.modules.d1.broken === "current");
+  const fresh = host({ type: "load", circuit: circuit(), fresh: true });
+  assert.ok(fresh.type === "state" && fresh.state.modules.d1.broken === undefined);
+});
+
+test("a resistor with both ends on one net changes nothing", () => {
+  const bridged = circuit();
+  bridged.modules.push({ id: "r2", type: "resistor", settings: { ohms: 10 } });
+  bridged.wires.push(["r2.a", "r1.a"], ["r2.b", "r1.a"]);
+  const state = new Simulation(bridged).state();
+  assert.ok(Math.abs(state.modules.d1.current - referenceCurrent(9, 330.5)) < 1e-8);
+});
+
+test("an empty board runs", () => {
+  const simulation = new Simulation({ modules: [], wires: [] });
+  assert.deepEqual(run(simulation, 0.01).warnings, []);
 });

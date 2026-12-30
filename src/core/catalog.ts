@@ -4,8 +4,8 @@ import type { ModuleType } from "./module.ts";
 export const RESISTOR: ModuleType = {
   type: "resistor",
   width: 4,
-  height: 1,
-  pins: [{ name: "a", x: 0, y: 0 }, { name: "b", x: 4, y: 0 }],
+  height: 2,
+  pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],
   settings: { ohms: 330, watts: 0.25 },
   elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],
   loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }],
@@ -36,7 +36,7 @@ export const SUPPLY: ModuleType = {
 export const GROUND: ModuleType = {
   type: "ground",
   width: 2,
-  height: 1,
+  height: 2,
   pins: [{ name: "gnd", x: 1, y: 0 }],
   settings: {},
   elements: () => [],

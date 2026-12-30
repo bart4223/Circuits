@@ -1,107 +1,613 @@
-import { firstLight } from "../core/circuits.ts";
-import { colorRings, e12 } from "../core/colorcode.ts";
+import {
+  EMPTY, WIRE_COLORS, addModule, circuitOf, colorWire, connect, findPin, firstBoard, moveModule, removeModule,
+  removeWire, rotateModule, setSetting, sizeOf, type Board, type BoardModule,
+} from "../core/board.ts";
+import { check, stringify } from "../core/boardfile.ts";
+import { e12 } from "../core/colorcode.ts";
+import { History } from "../core/history.ts";
 import { RED_LED } from "../core/led.ts";
-import type { Request, Response } from "../core/protocol.ts";
+import type { Request } from "../core/protocol.ts";
+import { SAMPLES } from "../core/samples.ts";
 import type { State } from "../core/simulation.ts";
 import { startEngine } from "./engine.ts";
+import { saveText } from "./files.ts";
+import { drawIcon } from "./icon.ts";
+import { NAMES, UNIT, formatOhms, moduleMarkup, wirePath } from "./view.ts";
 
 const TICK = 50;
-const values = e12(47, 10000);
-const $ = (id: string) => document.getElementById(id)!;
-const box = (id: string) => $(id) as HTMLInputElement;
-const slider = box("ohms");
-const speed = $("speed") as HTMLButtonElement;
-const replace = $("replace") as HTMLButtonElement;
+const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
+const svg = $<SVGSVGElement>("board");
+const world = $<SVGGElement>("world");
+const inspector = $("inspector");
 
-const amps = (value: number) => `${(value * 1000).toFixed(Math.abs(value) < 0.001 ? 3 : 2)} mA`;
-const volts = (value: number) => `${(Math.abs(value) < 0.0005 ? 0 : value).toFixed(3)} V`;
-const percent = (value: number) => `${Math.round(value * 100)} %`;
-const ohms = (value: number) => (value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`);
-const show = (id: string, visible: boolean) => $(id).toggleAttribute("hidden", !visible);
+let board: Board = firstBoard();
+let name = "First light";
+let history = new History({ board, name });
+/** The circuit as last saved or loaded, to know whether something would get lost. */
+let saved = stringify(board, name);
+let selected: { module: string } | { wire: number } | undefined;
+let state: State | undefined;
+const view = { x: 20, y: 20, zoom: 1 };
+
+// ---- simulation ----
 
 const started = startEngine();
-let speeding = false;
 
-function render(state: State) {
-  const { psu1, r1, d1 } = state.modules;
-  const current = Math.max(0, d1.current);
-  // brightness grows quickly at small currents, as the eye sees it
-  const glow = Math.min(1, Math.sqrt(current / RED_LED.maxCurrent));
-  $("glow").style.opacity = String(glow);
-  $("lens").style.fillOpacity = d1.broken ? "0.15" : String(0.35 + 0.65 * glow);
-  show("cross", !!d1.broken);
-  $("supply").textContent = box("power").checked ? volts(psu1.volts[0] - psu1.volts[1]).replace(/\.?0+ V$/, " V") : "off";
-  $("current").textContent = amps(r1.current);
-  $("vr").textContent = volts(r1.volts[0] - r1.volts[1]);
-  $("vled").textContent = volts(d1.volts[0] - d1.volts[1]);
-  $("heat").textContent = d1.broken ? "burnt out" : percent(d1.heat);
-  $("rheat").textContent = r1.broken ? "burnt out" : percent(r1.heat);
-  $("time").textContent = `${state.time.toFixed(1)} s`;
-  const warnings = state.warnings.join(" · ");
-  if ($("warning").textContent !== warnings) $("warning").textContent = warnings;
-  replace.hidden = !r1.broken && !d1.broken;
-}
-
-async function send(request: Request): Promise<Response> {
+async function send(request: Request) {
   const response = await (await started).ask(request);
-  if (response.type === "state") render(response.state);
-  return response;
+  if (response.type === "state") {
+    state = response.state;
+    live();
+  }
 }
 
-function label() {
-  const value = values[Number(slider.value)];
-  $("value").textContent = ohms(value);
-  colorRings(value).forEach((color, i) => $(`ring${i}`).setAttribute("class", `ring ${color}`));
-  return value;
+const load = (fresh = false) => send({ type: "load", circuit: circuitOf(board), fresh });
+
+// ---- keeping ----
+
+const STORED = "circuits.board";
+const BASELINE = "circuits.saved";
+const restore = $<HTMLInputElement>("restore");
+
+/** Remembers the board in the browser for the next start. */
+function keep() {
+  try {
+    localStorage.setItem(STORED, stringify(board, name));
+    localStorage.setItem(BASELINE, saved);
+  } catch { /* storage may be blocked */ }
 }
 
-/** A change of the wiring builds the circuit anew, a change of a value does not. */
-function load() {
-  show("back", !box("open").checked);
-  show("bridge", box("short").checked);
-  send({
-    type: "load",
-    circuit: firstLight({ ohms: label(), on: box("power").checked, open: box("open").checked, short: box("short").checked }),
+function changed() {
+  history.push({ board, name });
+  keep();
+}
+
+const status = (message: string) => ($("status").textContent = message);
+
+// ---- editing ----
+
+/** Takes over an edited board. `electric` tells whether the circuit changed, and not only its look. */
+function commit(next: Board, electric = true) {
+  if (next === board) return;
+  board = next;
+  changed();
+  draw();
+  if (electric) load();
+}
+
+function set(id: string, key: string, value: number | boolean) {
+  board = setSetting(board, id, key, value);
+  changed();
+  draw();
+  send({ type: "set", id, key, value });
+}
+
+function travel(next: { board: Board; name: string } | undefined) {
+  if (!next) return;
+  ({ board, name } = next);
+  selected = undefined;
+  keep();
+  draw();
+  load(true);
+}
+
+function remove() {
+  if (!selected) return;
+  const next = "module" in selected ? removeModule(board, selected.module) : removeWire(board, selected.wire);
+  selected = undefined;
+  commit(next);
+}
+
+// ---- drawing ----
+
+function place() {
+  world.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.zoom})`);
+  const grid = $<SVGPatternElement>("grid");
+  grid.setAttribute("patternTransform", `translate(${view.x} ${view.y}) scale(${view.zoom})`);
+  $("zoom").textContent = `${Math.round(view.zoom * 100)} %`;
+}
+
+const at = (pin: string, on = board) => {
+  const p = findPin(on, pin);
+  return { x: p.x * UNIT, y: p.y * UNIT };
+};
+
+function drawWires(on = board) {
+  $<SVGGElement>("wires").innerHTML = on.wires.map((wire, i) => {
+    const d = wirePath(at(wire.from, on), at(wire.to, on));
+    const active = selected && "wire" in selected && selected.wire === i ? " selected" : "";
+    return `<path class="wire edge${active}" d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" data-wire="${i}" d="${d}"/>`;
+  }).join("");
+}
+
+function draw() {
+  if (selected && "module" in selected) {
+    const id = selected.module;
+    if (!board.modules.some((m) => m.id === id)) selected = undefined;
+  }
+  $<SVGGElement>("modules").innerHTML = board.modules.map(moduleMarkup).join("");
+  drawWires();
+  $<HTMLButtonElement>("undo").disabled = !history.canUndo;
+  $<HTMLButtonElement>("redo").disabled = !history.canRedo;
+  $("empty").hidden = board.modules.length > 0;
+  inspect();
+  live();
+}
+
+/** Shows what the simulation says, without building anything anew. */
+function live() {
+  for (const element of world.querySelectorAll<SVGGElement>(".module")) {
+    const module = board.modules.find((m) => m.id === element.dataset.id);
+    if (!module) continue;
+    const s = state?.modules[module.id];
+    element.classList.toggle("selected", !!selected && "module" in selected && selected.module === module.id);
+    element.classList.toggle("broken", !!s?.broken);
+    element.style.setProperty("--heat", String(s?.heat ?? 0));
+    element.classList.toggle("hot", (s?.heat ?? 0) > 0.02);
+    if (module.type === "led") {
+      // brightness grows quickly at small currents, as the eye sees it
+      const glow = Math.min(1, Math.sqrt(Math.max(0, s?.current ?? 0) / RED_LED.maxCurrent));
+      element.style.setProperty("--glow", String(glow));
+    }
+    if (module.type === "supply") {
+      const display = element.querySelector(".display")!;
+      const volts = s && module.settings.on ? Math.abs(s.volts[0] - s.volts[1]) : 0;
+      display.textContent = module.settings.on ? `${volts.toFixed(2)} V` : "off";
+      element.classList.toggle("on", !!module.settings.on);
+    }
+  }
+  const warnings = state?.warnings.join(" · ") ?? "";
+  if ($("warnings").textContent !== warnings) $("warnings").textContent = warnings;
+  readings();
+}
+
+// ---- inspector ----
+
+function inspect() {
+  inspector.hidden = !selected;
+  if (!selected) return;
+  if ("wire" in selected) {
+    const wire = board.wires[selected.wire];
+    const swatches = WIRE_COLORS.map((color, i) =>
+      `<button class="swatch ${color}" data-color="${i}" aria-label="${color}" aria-pressed="${wire.color === i}"></button>`).join("");
+    inspector.innerHTML = `<h2>Wire</h2><p>${wire.from} → ${wire.to}</p><div class="row">${swatches}</div>
+      <div class="row"><button data-do="remove">Delete</button></div>`;
+    return;
+  }
+  const id = selected.module;
+  const module = board.modules.find((m) => m.id === id)!;
+  let settings = "";
+  if (module.type === "resistor") {
+    const options = e12(10, 1e6).map((v) => `<option value="${v}"${v === module.settings.ohms ? " selected" : ""}>${formatOhms(v)}</option>`).join("");
+    settings = `<label class="row">Value <select id="value">${options}</select></label><p class="muted">Rated for ${module.settings.watts} W</p>`;
+  }
+  if (module.type === "led") settings = `<p class="muted">Red, 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
+  if (module.type === "supply") {
+    settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label><p class="muted">${module.settings.volts} V, inside ${module.settings.ohms} Ω</p>`;
+  }
+  inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>${settings}<dl id="readings"></dl>
+    <div class="row"><button data-do="rotate">Rotate</button><button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
+  $("value")?.addEventListener("change", (e) => set(id, "ohms", Number((e.target as HTMLSelectElement).value)));
+  $("on")?.addEventListener("change", (e) => set(id, "on", (e.target as HTMLInputElement).checked));
+}
+
+function readings() {
+  if (!selected || !("module" in selected)) return;
+  const id = selected.module;
+  const module = board.modules.find((m) => m.id === id);
+  const s = state?.modules[id];
+  const list = $("readings");
+  if (!module || !s || !list) return;
+  const rows: [string, string][] = [];
+  if (module.type === "ground") rows.push(["Voltage", "0 V"]);
+  else {
+    rows.push(["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`], ["Current", `${(s.current * 1000).toFixed(2)} mA`]);
+    if (module.type !== "supply") rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+  }
+  const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  if (list.innerHTML !== html) list.innerHTML = html;
+  $("replace").hidden = !s.broken;
+}
+
+inspector.addEventListener("click", (event) => {
+  const button = (event.target as HTMLElement).closest("button");
+  if (!button || !selected) return;
+  if (button.dataset.do === "remove") remove();
+  else if (button.dataset.do === "rotate" && "module" in selected) commit(rotateModule(board, selected.module), false);
+  else if (button.dataset.do === "replace" && "module" in selected) send({ type: "replace", id: selected.module });
+  else if (button.dataset.color && "wire" in selected) commit(colorWire(board, selected.wire, Number(button.dataset.color)), false);
+});
+
+// ---- pointer ----
+
+type Drag =
+  | { kind: "pan"; x: number; y: number; moved: boolean }
+  | { kind: "module"; module: BoardModule; x: number; y: number; to: { x: number; y: number } }
+  | { kind: "wire"; from: string; moved: boolean };
+
+let drag: Drag | undefined;
+/** The pin of a wire that was started by a click. */
+let pending: string | undefined;
+
+const local = (event: { clientX: number; clientY: number }) => {
+  const box = svg.getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+};
+const inWorld = (p: { x: number; y: number }) => ({ x: (p.x - view.x) / view.zoom, y: (p.y - view.y) / view.zoom });
+
+function preview(end?: { x: number; y: number }) {
+  const from = drag?.kind === "wire" ? drag.from : pending;
+  $<SVGPathElement>("loose").setAttribute("d", from && end ? wirePath(at(from), end) : "");
+  for (const pin of world.querySelectorAll<SVGElement>(".pin")) pin.classList.toggle("from", pin.dataset.pin === from);
+}
+
+function finishWire(from: string, to: string) {
+  pending = undefined;
+  drag = undefined;
+  preview();
+  commit(connect(board, from, to));
+}
+
+svg.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  const target = event.target as SVGElement;
+  svg.focus();
+  const pin = target.closest<SVGElement>("[data-pin]")?.dataset.pin;
+  if (pin) {
+    if (pending && pending !== pin) return finishWire(pending, pin);
+    pending = undefined;
+    drag = { kind: "wire", from: pin, moved: false };
+    svg.setPointerCapture(event.pointerId);
+    return preview(at(pin));
+  }
+  pending = undefined;
+  preview();
+  const power = target.closest<SVGElement>("[data-power]")?.dataset.power;
+  if (power) return set(power, "on", !board.modules.find((m) => m.id === power)!.settings.on);
+
+  const wire = target.dataset.wire;
+  if (wire !== undefined) {
+    selected = { wire: Number(wire) };
+    return draw();
+  }
+  const id = target.closest<SVGElement>(".module")?.dataset.id;
+  const start = local(event);
+  svg.setPointerCapture(event.pointerId);
+  if (id) {
+    const module = board.modules.find((m) => m.id === id)!;
+    selected = { module: id };
+    drag = { kind: "module", module, x: start.x, y: start.y, to: { x: module.x, y: module.y } };
+    drawWires();
+    inspect();
+    live();
+  } else {
+    drag = { kind: "pan", x: start.x, y: start.y, moved: false };
+  }
+});
+
+svg.addEventListener("pointermove", (event) => {
+  const p = local(event);
+  if (!drag) return pending ? preview(inWorld(p)) : undefined;
+  if (drag.kind === "wire") {
+    drag.moved = true;
+    preview(inWorld(p));
+  } else if (drag.kind === "pan") {
+    if (!drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) < 4) return;
+    drag.moved = true;
+    view.x += p.x - drag.x;
+    view.y += p.y - drag.y;
+    drag.x = p.x;
+    drag.y = p.y;
+    place();
+  } else {
+    const { module } = drag;
+    drag.to = {
+      x: module.x + Math.round((p.x - drag.x) / (UNIT * view.zoom)),
+      y: module.y + Math.round((p.y - drag.y) / (UNIT * view.zoom)),
+    };
+    // show the module and its wires where it would land
+    const element = world.querySelector<SVGGElement>(`.module[data-id="${module.id}"]`)!;
+    element.setAttribute("transform", `translate(${drag.to.x * UNIT} ${drag.to.y * UNIT})`);
+    element.classList.toggle("blocked", moveModule(board, module.id, drag.to.x, drag.to.y) === board && (drag.to.x !== module.x || drag.to.y !== module.y));
+    const to = drag.to;
+    drawWires({ ...board, modules: board.modules.map((m) => (m.id === module.id ? { ...m, ...to } : m)) });
+  }
+});
+
+svg.addEventListener("pointerup", (event) => {
+  const done = drag;
+  drag = undefined;
+  if (!done) return;
+  if (done.kind === "wire") {
+    const pin = document.elementFromPoint(event.clientX, event.clientY)?.closest<SVGElement>("[data-pin]")?.dataset.pin;
+    if (pin && pin !== done.from) return finishWire(done.from, pin);
+    // a click without dragging keeps the wire in the hand until the next pin
+    if (pin === done.from) pending = done.from;
+    preview(pending ? at(pending) : undefined);
+  } else if (done.kind === "pan") {
+    if (!done.moved) {
+      selected = undefined;
+      draw();
+    }
+  } else {
+    const next = moveModule(board, done.module.id, done.to.x, done.to.y);
+    if (next === board) draw();
+    else commit(next, false);
+  }
+});
+
+svg.addEventListener("pointercancel", () => {
+  drag = undefined;
+  preview();
+  draw();
+});
+
+// ---- view ----
+
+function zoom(factor: number, around?: { x: number; y: number }) {
+  const box = svg.getBoundingClientRect();
+  const p = around ?? { x: box.width / 2, y: box.height / 2 };
+  const next = Math.min(3, Math.max(0.3, view.zoom * factor));
+  view.x = p.x - ((p.x - view.x) / view.zoom) * next;
+  view.y = p.y - ((p.y - view.y) / view.zoom) * next;
+  view.zoom = next;
+  place();
+}
+
+function fit() {
+  if (!board.modules.length) {
+    Object.assign(view, { x: 20, y: 20, zoom: 1 });
+    return place();
+  }
+  const box = svg.getBoundingClientRect();
+  const left = Math.min(...board.modules.map((m) => m.x)) - 2;
+  const top = Math.min(...board.modules.map((m) => m.y)) - 2;
+  const right = Math.max(...board.modules.map((m) => m.x + sizeOf(m).width)) + 2;
+  const bottom = Math.max(...board.modules.map((m) => m.y + sizeOf(m).height)) + 2;
+  // keep the right edge free for the inspector, if the window is wide enough
+  const width = box.width > 700 ? box.width - 240 : box.width;
+  view.zoom = Math.min(1.5, Math.max(0.3, Math.min(width / ((right - left) * UNIT), box.height / ((bottom - top) * UNIT))));
+  view.x = (width - (right + left) * UNIT * view.zoom) / 2;
+  view.y = (box.height - (bottom + top) * UNIT * view.zoom) / 2;
+  place();
+}
+
+svg.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  // pinching on a trackpad arrives as a wheel with Ctrl; a mouse wheel moves in large vertical steps
+  const mouse = event.deltaX === 0 && (event.deltaMode !== 0 || Math.abs(event.deltaY) >= 80);
+  if (event.ctrlKey || event.metaKey || mouse) {
+    zoom(Math.exp(-event.deltaY * (mouse && !event.ctrlKey ? 0.0015 : 0.01)), local(event));
+  } else {
+    view.x -= event.deltaX;
+    view.y -= event.deltaY;
+    place();
+  }
+}, { passive: false });
+
+// ---- toolbar and keys ----
+
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-add]")) {
+  button.addEventListener("click", () => {
+    const box = svg.getBoundingClientRect();
+    const middle = inWorld({ x: box.width / 2, y: box.height / 2 });
+    const added = addModule(board, button.dataset.add!, Math.round(middle.x / UNIT) - 2, Math.round(middle.y / UNIT) - 2);
+    selected = { module: added.id };
+    commit(added.board);
+  });
+}
+$("undo").addEventListener("click", () => travel(history.undo()));
+$("redo").addEventListener("click", () => travel(history.redo()));
+$("in").addEventListener("click", () => zoom(1.25));
+$("out").addEventListener("click", () => zoom(0.8));
+$("fit").addEventListener("click", fit);
+
+// ---- files, samples and editor ----
+
+const question = $<HTMLDialogElement>("unsaved");
+
+/** True if the board may be replaced: nothing is unsaved, or the user says so. */
+async function mayReplace(): Promise<boolean> {
+  if (stringify(board, name) === saved || !board.modules.length) return true;
+  if (question.open) return false;
+  question.returnValue = ""; // stays empty on Escape
+  question.showModal();
+  await new Promise((closed) => question.addEventListener("close", closed, { once: true }));
+  if (question.returnValue !== "save") return question.returnValue === "discard";
+  return save();
+}
+
+/** Puts another circuit on the board. Undo brings the old one back. */
+function show(next: Board, title: string, baseline = true) {
+  board = next;
+  name = title;
+  if (baseline) saved = stringify(board, name);
+  selected = undefined;
+  pending = undefined;
+  preview();
+  changed();
+  draw();
+  fit();
+  load(true);
+}
+
+async function save(): Promise<boolean> {
+  const text = stringify(board, name);
+  const filename = `${name.replace(/[^a-z0-9 _-]+/gi, "").trim() || "Circuit"}.json`;
+  try {
+    if (!(await saveText(filename, text))) {
+      status("Not saved");
+      return false;
+    }
+  } catch (error) {
+    status((error as Error).message);
+    return false;
+  }
+  saved = text;
+  keep();
+  status(`Saved ${filename}`);
+  return true;
+}
+
+$("new").addEventListener("click", async () => {
+  if (!(await mayReplace())) return;
+  show(EMPTY, "Circuit");
+  status("Empty board");
+});
+$("save").addEventListener("click", () => void save());
+
+const picker = $<HTMLInputElement>("file"); // no filter: the Mac dialog would grey files out
+$("load").addEventListener("click", () => picker.click());
+picker.addEventListener("change", async () => {
+  const chosen = picker.files?.[0];
+  picker.value = "";
+  if (!chosen) return;
+  const { file, errors, notes } = check(await chosen.text());
+  if (!file) return status(`${chosen.name}: ${errors[0]}`);
+  if (!(await mayReplace())) return;
+  show(file.board, file.name);
+  status([`Loaded "${file.name}"`, ...notes].join(" · "));
+});
+
+const choose = $<HTMLSelectElement>("sample");
+for (const sample of SAMPLES) choose.append(new Option(sample.name, sample.id));
+choose.addEventListener("change", async () => {
+  const sample = SAMPLES.find((s) => s.id === choose.value);
+  choose.value = "";
+  choose.blur();
+  if (!sample || !(await mayReplace())) return;
+  show(sample.board, sample.name);
+  status(sample.hint);
+});
+
+const editor = $("editor");
+const source = $<HTMLTextAreaElement>("source");
+const apply = $<HTMLButtonElement>("apply");
+/** The board as it was put into the editor, to tell typing from changes on the board. */
+let edited = "";
+
+function validate() {
+  const { errors, notes } = check(source.value);
+  apply.disabled = errors.length > 0;
+  $("problems").textContent = errors.length ? errors.join("\n") : notes.join("\n") || "Looks good.";
+  $("problems").classList.toggle("error", errors.length > 0);
+}
+
+function read() {
+  edited = source.value = stringify(board, name);
+  validate();
+}
+
+function showEditor(on: boolean) {
+  editor.hidden = !on;
+  $("edit").setAttribute("aria-pressed", String(on));
+  if (on) read();
+}
+
+$("edit").addEventListener("click", () => showEditor(editor.hidden === true));
+$("close").addEventListener("click", () => showEditor(false));
+$("reread").addEventListener("click", read);
+source.addEventListener("input", validate);
+apply.addEventListener("click", async () => {
+  const { file, notes } = check(source.value);
+  if (!file) return;
+  // editing the board's own text loses nothing, another circuit or an outdated text may
+  const outdated = edited !== stringify(board, name);
+  if ((outdated || file.name !== name) && !(await mayReplace())) return;
+  show(file.board, file.name, false);
+  read();
+  status(["Applied", ...notes].join(" · "));
+});
+
+try {
+  restore.checked = localStorage.getItem("circuits.restore") !== "0";
+  const { file } = restore.checked ? check(localStorage.getItem(STORED) ?? "") : { file: undefined };
+  if (file) {
+    ({ board, name } = file);
+    saved = localStorage.getItem(BASELINE) ?? saved; // unsaved changes stay unsaved
+    history = new History({ board, name }); // undo does not lead back before the start
+  }
+} catch { /* storage may be blocked */ }
+restore.addEventListener("change", () => {
+  try { localStorage.setItem("circuits.restore", restore.checked ? "1" : "0"); } catch { /* storage may be blocked */ }
+});
+
+// the picture for the browser tab, the Dock of the desktop app and the offer to install it
+type Desktop = {
+  app?: { dock: { setIcon(png: string): Promise<unknown> } };
+  install?: { state(): Promise<string>; request(): Promise<unknown> };
+};
+const icon = drawIcon();
+document.head.append(Object.assign(document.createElement("link"), { rel: "icon", href: icon }));
+$<HTMLImageElement>("logo").src = icon;
+const claude = (window as { claude?: { use?: (name: string) => Promise<Desktop | null> } }).claude;
+if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop) => {
+  desktop?.app?.dock.setIcon(icon).catch(console.error);
+  if ((await desktop?.install?.state()) !== "available") return;
+  $("install").hidden = false;
+  $("install").addEventListener("click", () => void desktop!.install!.request());
+}).catch(() => {});
+
+document.addEventListener("keydown", (event) => {
+  if (question.open) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    void save();
+    return;
+  }
+  if ((event.target as HTMLElement).closest("input, select, textarea")) return;
+
+  const command = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (command && key === "z") travel(event.shiftKey ? history.redo() : history.undo());
+  else if (command && key === "y") travel(history.redo());
+  else if (command) return;
+  else if (key === "delete" || key === "backspace") remove();
+  else if (key === "escape") {
+    pending = undefined;
+    drag = undefined;
+    selected = undefined;
+    preview();
+    draw();
+  } else if (key === "r" && selected && "module" in selected) commit(rotateModule(board, selected.module), false);
+  else if (key.startsWith("arrow") && selected && "module" in selected) {
+    const id = selected.module;
+    const module = board.modules.find((m) => m.id === id)!;
+    const dx = key === "arrowleft" ? -1 : key === "arrowright" ? 1 : 0;
+    const dy = key === "arrowup" ? -1 : key === "arrowdown" ? 1 : 0;
+    commit(moveModule(board, id, module.x + dx, module.y + dy), false);
+  } else return;
+  event.preventDefault();
+});
+
+/** Looks that the viewer keeps in his browser. */
+for (const [id, apply] of [
+  ["symbols", (on: boolean) => document.body.classList.toggle("no-symbols", !on)],
+  ["modern", (on: boolean) => document.body.classList.toggle("modern", on)],
+] as const) {
+  const box = $<HTMLInputElement>(id);
+  try {
+    const stored = localStorage.getItem(`circuits.${id}`);
+    if (stored !== null) box.checked = stored === "1";
+  } catch { /* storage may be blocked */ }
+  apply(box.checked);
+  box.addEventListener("change", () => {
+    apply(box.checked);
+    try { localStorage.setItem(`circuits.${id}`, box.checked ? "1" : "0"); } catch { /* storage may be blocked */ }
   });
 }
 
-speed.addEventListener("click", async () => {
-  speed.disabled = true;
-  speeding = true;
-  $("result").textContent = "Measuring …";
-  // let the text appear even when there is no worker
-  await new Promise((done) => setTimeout(done, 50));
-  const result = await send({ type: "speed", side: 10, milliseconds: 2000 });
-  speed.disabled = false;
-  speeding = false;
-  if (result.type !== "speed") return;
-  const perSecond = Math.round(result.perSecond);
-  $("result").textContent =
-    `${result.nets} nets: ${perSecond.toLocaleString("en")} time steps per second, ` +
-    `${result.iterations.toFixed(1)} iterations per step${result.converged ? "" : ", not always converged"}. ` +
-    `With steps of 0.1 ms that is ${(perSecond * 1e-4).toFixed(1)} times real time.`;
-});
-
-slider.max = String(values.length - 1);
-slider.value = String(values.indexOf(330));
-slider.addEventListener("input", () => send({ type: "set", id: "r1", key: "ohms", value: label() }));
-box("power").addEventListener("change", () => send({ type: "set", id: "psu1", key: "on", value: box("power").checked }));
-box("open").addEventListener("change", load);
-box("short").addEventListener("change", load);
-replace.addEventListener("click", async () => {
-  await send({ type: "replace", id: "r1" });
-  await send({ type: "replace", id: "d1" });
-});
-
-load();
-started.then((engine) => ($("route").textContent = `Solver runs in: ${engine.route}`));
+draw();
+fit();
+// a restored circuit starts whole
+load(true);
 
 let last = performance.now();
 let busy = false;
 setInterval(async () => {
+  if (busy) return;
   const now = performance.now();
   const milliseconds = now - last;
-  if (busy || speeding) return;
   last = now;
   busy = true;
   await send({ type: "tick", milliseconds });

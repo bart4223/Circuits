@@ -33,8 +33,21 @@ export class Simulation {
   private readonly broken = new Map<string, Load["what"]>();
   time = 0;
 
-  constructor(circuit: Circuit) {
+  /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */
+  constructor(circuit: Circuit, previous?: Simulation) {
     this.compiled = compile(circuit);
+    if (previous) {
+      this.time = previous.time;
+      for (const part of this.compiled.modules) {
+        if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;
+        const heat = previous.heat.get(part.id);
+        const broken = previous.broken.get(part.id);
+        if (heat !== undefined) this.heat.set(part.id, heat);
+        if (broken === undefined) continue;
+        this.broken.set(part.id, broken);
+        for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;
+      }
+    }
     this.solver = new Solver(this.compiled.netlist);
     this.solver.solve();
   }

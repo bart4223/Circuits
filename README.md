@@ -1,15 +1,48 @@
 # Circuits
 
+<img src="images/icon.png" width="128" alt="Circuits icon">
+
 A tinkering board for electronic circuits, built as a single-page app by Bart4223.
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phase 2 (core) done: modules, nets, limits and time steps, shown with a fixed circuit. See [ToDo.md](ToDo.md).
+**Status:** Phase 3 (board and wires) and Phase 10 (files and samples, pulled forward) in test. See [ToDo.md](ToDo.md).
 
 ## Quick start
-Open `dist/Circuits.html` in a browser. Move the resistor slider and watch the LED.
-Too small a resistor burns the LED out, **Replace** brings a new one. You can also open or short the circuit.
-**Run** measures how fast the solver is.
+Open `dist/Circuits.html` in a browser. The board starts with a supply, a resistor, an LED and ground.
+
+| Action | How |
+|---|---|
+| Add a module | **+ Supply**, **+ Resistor**, **+ LED**, **+ Ground** |
+| Move | Drag it, or select it and use the arrow keys |
+| Rotate, delete | `R`, `Del`, or the buttons of the inspector |
+| Wire | Drag from pin to pin, or click one pin and then the other |
+| Wire colour | Click the wire |
+| Resistor value | Select the resistor |
+| Supply on or off | The round button on the supply |
+| Move the view | Drag the empty board, or scroll |
+| Zoom | Pinch, mouse wheel, **−** **+**, **Fit** |
+| Undo, redo | `Cmd/Ctrl+Z`, with `Shift` for redo |
+| Samples | **Samples…**, the footer says what to try |
+| Save, load | **Save** or `Cmd/Ctrl+S`, **Load** (JSON files) |
+| Edit as text | **Editor**: change the JSON, then **Apply** |
+| Keep the board for the next start | **Restore** (on by default) |
+
+Too much current burns a part out. **Replace** in its inspector brings a new one, so does **Undo**.
+**New**, **Load**, a sample and **Apply** of another circuit ask first if something is not saved.
+
+A circuit file:
+```json
+{
+  "circuits": 1,
+  "name": "First light",
+  "modules": [
+    { "id": "r1", "type": "resistor", "at": [12, 4], "settings": { "ohms": 330 } },
+    { "id": "d1", "type": "led", "at": [21, 4] }
+  ],
+  "wires": [["r1.b", "d1.anode", "yellow"]]
+}
+```
 
 ## Idea
 [Sonority](https://github.com/bart4223/Sonority) is a rack of modules with cables. Circuits takes the same

@@ -50,7 +50,7 @@ test("current source and switch", () => {
     { kind: "switch", a: 1, b: 0, closed: false },
   ];
   const solver = new Solver({ nets: 2, elements });
-  near(solver.solve().volts[1], 2, 1e-8);
+  near(solver.solve().volts[1], 2, 1e-7);
   (elements[2] as { closed: boolean }).closed = true;
   near(solver.solve().volts[1], 0.00002, 1e-7);
 });

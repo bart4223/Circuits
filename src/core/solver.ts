@@ -30,7 +30,7 @@ export interface Solution {
 const MAX_ITERATIONS = 100;
 const TOLERANCE = 1e-7;
 /** A very high resistance from every net to ground, so that an unconnected part does not break the system. */
-const GMIN = 1e-12;
+const GMIN = 1e-11;
 const CLOSED_OHMS = 0.01;
 
 const terminals = (e: Element): [number, number] =>
@@ -86,9 +86,11 @@ export class Solver {
 
   private conductance(m: Float64Array, p: number, q: number, g: number): void {
     const size = this.plan.size;
+    // both ends on the same net: nothing flows
+    if (p === q) return;
     if (p) m[(p - 1) * size + p - 1] += g;
     if (q) m[(q - 1) * size + q - 1] += g;
-    if (p && q && p !== q) {
+    if (p && q) {
       m[(p - 1) * size + q - 1] -= g;
       m[(q - 1) * size + p - 1] -= g;
     }

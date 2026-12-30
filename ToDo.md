@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–2 done, Phase 3 open
+# Circuits – ToDo (Bart4223) · Phases 0–2 done, Phases 3 and 10 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -45,16 +45,19 @@ Question: does the split into modules and elements hold up?
 - [x] Speed in the Mac app: 29,226 time steps per second at 100 nets (2.9 times real time)
 - [x] Test burn out, Replace, open and short circuit
 
-## Phase 3 – Board and wires  (open)
+## Phase 3 – Board and wires  (in test)
 Question: does building feel good?
-- [ ] Grid with zoom and pan, modules of any size
-- [ ] Add, move, rotate, remove; no overlapping
-- [ ] Wires from pin to pin as splines (from Sonority), colours
-- [ ] Resistor (with colour rings), LED, Ground
-- [ ] Symbol overlay, can be hidden
-- [ ] Overloaded resistor and LED break visibly, "Replace"
-- [ ] Undo, Redo, New
-- [ ] Dark mode, "Modern look"
+- [x] Grid with zoom and pan, modules of any size
+- [x] Add, move, rotate, remove; no overlapping
+- [x] Wires from pin to pin as splines (from Sonority), colours
+- [x] Resistor (with colour rings), LED, Ground
+- [x] Symbol overlay, can be hidden
+- [x] Overloaded resistor and LED break visibly, "Replace"
+- [x] Undo, Redo, New
+- [x] Dark mode, "Modern look"
+- [x] Simple supply (9 V, on/off) so that the board has power; more settings follow in Phase 5
+- [x] The speed test of the spike is gone
+- [ ] Test in the Mac app, including scrolling and zooming with the trackpad
 
 ## Phase 4 – Breadboard  (open)
 Question: do plugging and wiring work together?
@@ -87,10 +90,12 @@ Question: do large modules work next to tiny ones?
 ## Phase 9 – Console  (open)
 - [ ] Command table as single source (console, help, completion, suggestion)
 
-## Phase 10 – Files and samples  (open)
-- [ ] Save/load as JSON, restore on start, question before unsaved changes are replaced
-- [ ] Editor with help and live validation
-- [ ] Several samples
+## Phase 10 – Files and samples  (in test, pulled forward)
+- [x] Save/load as JSON, restore on start, question before unsaved changes are replaced
+- [x] Editor with help and live validation
+- [x] Several samples
+- [x] App icon: browser tab, Dock of the Mac app, button to install it
+- [ ] Test in the Mac app: save, load, restore after a restart, Dock icon
 
 ## Phase 11 – Feedback  (open)
 - [ ] Damage for all further parts, warning before it happens (heat)
