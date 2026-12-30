@@ -6,7 +6,7 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phase 3 (board and wires) and Phase 10 (files and samples, pulled forward) in test. See [ToDo.md](ToDo.md).
+**Status:** Phase 3 (board and wires) and Phase 10 (files and samples, pulled forward) done. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply, a resistor, an LED and ground.

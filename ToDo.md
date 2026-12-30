@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–2 done, Phases 3 and 10 in test
+# Circuits – ToDo (Bart4223) · Phases 0–3 and 10 done
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -45,7 +45,7 @@ Question: does the split into modules and elements hold up?
 - [x] Speed in the Mac app: 29,226 time steps per second at 100 nets (2.9 times real time)
 - [x] Test burn out, Replace, open and short circuit
 
-## Phase 3 – Board and wires  (in test)
+## Phase 3 – Board and wires  (done)
 Question: does building feel good?
 - [x] Grid with zoom and pan, modules of any size
 - [x] Add, move, rotate, remove; no overlapping
@@ -57,7 +57,7 @@ Question: does building feel good?
 - [x] Dark mode, "Modern look"
 - [x] Simple supply (9 V, on/off) so that the board has power; more settings follow in Phase 5
 - [x] The speed test of the spike is gone
-- [ ] Test in the Mac app, including scrolling and zooming with the trackpad
+- [x] Test in the Mac app, including scrolling and zooming with the trackpad
 
 ## Phase 4 – Breadboard  (open)
 Question: do plugging and wiring work together?
@@ -90,12 +90,12 @@ Question: do large modules work next to tiny ones?
 ## Phase 9 – Console  (open)
 - [ ] Command table as single source (console, help, completion, suggestion)
 
-## Phase 10 – Files and samples  (in test, pulled forward)
+## Phase 10 – Files and samples  (done, pulled forward)
 - [x] Save/load as JSON, restore on start, question before unsaved changes are replaced
 - [x] Editor with help and live validation
 - [x] Several samples
 - [x] App icon: browser tab, Dock of the Mac app, button to install it
-- [ ] Test in the Mac app: save, load, restore after a restart, Dock icon
+- [x] Test in the Mac app: save, load, restore after a restart, Dock icon
 
 ## Phase 11 – Feedback  (open)
 - [ ] Damage for all further parts, warning before it happens (heat)
