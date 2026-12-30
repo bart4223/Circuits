@@ -1,2 +1,112 @@
 # Circuits
-A tinkering board for electronic circuits.
+
+A tinkering board for electronic circuits, built as a single-page app by Bart4223.
+Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
+such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
+
+**Status:** Phase 0 (planning). There is no code yet. See [ToDo.md](ToDo.md).
+
+## Idea
+[Sonority](https://github.com/bart4223/Sonority) is a rack of modules with cables. Circuits takes the same
+feel to the electronics bench, with two differences:
+
+- **Modules have any size.** A resistor is tiny, an IC is a bit larger, a multimeter is a big box.
+  They sit freely on a grid instead of in rack rows.
+- **Wires have no direction.** A pin is neither input nor output. Voltages and currents result from the
+  whole circuit at once.
+
+## How it should feel
+1. Put a **Power supply**, a **Resistor** and an **LED** on the board.
+2. Wire `+` → resistor → LED → `−` and switch the supply on. The LED glows.
+3. Hold the probes of the **Multimeter** to two pins and read the voltage.
+4. Swap the resistor for a smaller one. The LED gets brighter, or burns out.
+
+## Planned use
+- **Board:** drag modules, rotate them, zoom and pan, everything snaps to the grid
+- **Two ways to build:** wire pins directly, or plug parts into a **Breadboard** module with connected hole rows;
+  both work together in one circuit
+- **Look:** parts look like real parts, with a small schematic symbol as overlay in the top corner (can be hidden)
+- **Realistic behaviour:** every part has its limits (power, current, voltage, polarity). Overload it and it
+  gets hot or burns out; **Replace** or **Undo** brings it back
+- **Slow motion:** run fast circuits slowed down and watch them work
+- **Wires:** drag from pin to pin, coloured like jumper wires, drawn as splines
+- **Values:** click a part to set it (resistance, capacitance, LED colour); resistors show their colour rings
+- **Undo / Redo** and **New**
+- **Console** with suggestion and Tab completion
+  ```
+  add resistor r1 330
+  add led d1 red
+  wire psu1.plus r1.a
+  wire r1.b d1.anode
+  wire d1.cathode psu1.minus
+  set psu1.voltage 9v
+  measure d1.anode d1.cathode
+  ```
+- **Circuit files** (JSON), built-in samples, editor with help and live validation, restore on start
+- **Dark mode** following the system, "Modern look" checkbox
+
+## Modules (planned)
+| Group | Modules | Phase |
+|---|---|---|
+| Basics | Resistor, LED, Ground, Breadboard | 1–3 |
+| Bench | Power supply, Battery, Multimeter | 5 |
+| Time | Capacitor, Switch, Push button, Oscilloscope, Function generator | 6 |
+| Semiconductors | Diode, Transistor (NPN, PNP), Potentiometer, LDR | 7 |
+| ICs | Logic gates, 555, Op-amp, Counter, 7-segment display | 8 |
+| Output | Lamp, Buzzer, Motor | 11 |
+
+## Goals
+- Tinker and understand: build, measure, change, see what happens
+- Parts behave realistically, including their limits and what happens beyond them
+- Small modules that can be understood and tested on their own
+- Look and feel like Sonority
+
+### Not (yet) goals
+- Precision of a professional simulator (SPICE)
+- PCB layout or manufacturing data
+- Microcontrollers and their code
+- Radio frequency, tolerances, temperature effects
+
+## Under the hood (draft)
+### Domain
+| Term | Meaning |
+|---|---|
+| Module | Anything on the board. Has a type, a size in grid units, pins and settings. |
+| Pin | A connection point of a module. A breadboard hole is a pin too. |
+| Wire | Connects two pins. |
+| Net | All pins that are connected by wires, breadboard rows or plugged-in legs. Has one voltage. |
+| Circuit | Modules and wires. This is what a file stores. |
+| Element | The electrical primitive: resistor, source, diode, capacitor, switch. |
+| Rating | What a part withstands. Beyond it, the part is damaged. |
+| Solver | Computes the net voltages and source currents for one time step. |
+
+A **module** is what you see, an **element** is what the solver calculates. A resistor module is one
+element. A 555 or a multimeter is a module made of several elements plus some logic. So the size and look
+of a module have nothing to do with the math.
+
+```
+Module (board)  →  Elements  →  Nets  →  Solver  →  voltages and currents  →  Module (display)
+```
+
+### Solver
+Sonority processes modules one after another along the signal flow. That does not work here, because
+every part influences every other one. Circuits uses **Modified Nodal Analysis**:
+
+- one equation per net and per voltage source, solved as a linear system
+- diodes, LEDs and transistors are not linear: the system is solved repeatedly until it settles (Newton-Raphson)
+- capacitors are replaced per time step by a source and a resistor (companion model)
+- digital ICs and the 555 are behaviour models that drive their output pins, not transistor circuits
+
+### Architecture
+```
+src/core      elements, nets, solver, modules, circuit files (no DOM, tested with node:test)
+src/worker    Web Worker: advances the simulation in time
+src/ui        board, modules, wires, instruments, console
+dist/Circuits.html   single file built with esbuild
+samples/      circuit files to load
+images/       icon and pictures for README and wiki
+tests/        core tests
+tools/        scripts for pictures
+```
+TypeScript throughout. The UI sends changes (add module, wire, set value) to the worker, the worker sends
+voltages and currents back.

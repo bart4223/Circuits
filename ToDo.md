@@ -1,0 +1,96 @@
+# Circuits – ToDo (Bart4223) · Phase 0 done, Phase 1 open
+
+Status: [x] done · [ ] open. Each phase is tested before the next one starts.
+
+## Phase 0 – Preparation  (done)
+- [x] Goal and scope
+- [x] Domain and solver draft
+- [x] Phase plan
+- [x] Open questions answered
+
+## Decisions
+| # | Question | Decision |
+|---|---|---|
+| 1 | Wires from pin to pin, or a breadboard? | Both |
+| 2 | Parts that look real, or schematic symbols? | Both: real look, symbol as a small overlay in the top corner |
+| 3 | Do parts behave realistically? | Yes, overloaded parts break |
+| 4 | Fast circuits? | Selectable slow motion |
+
+## Phase 1 – First light (spike)  (open)
+Question: can a small solver run fast enough in a Web Worker, in the artifact and in the Mac app?
+- [ ] Linear solver with Newton-Raphson for one LED
+- [ ] Fixed circuit: 9 V, resistor, LED; resistor adjustable, LED brightness follows the current
+- [ ] Worker code embedded in the single HTML file
+- [ ] Speed test with a generated circuit of about 100 nets
+- Done when: the current matches the reference calculation and the worker runs in browser, artifact and Mac app.
+
+## Phase 2 – Core  (open)
+Question: does the split into modules and elements hold up?
+- [ ] Module definition (size, pins, settings, elements)
+- [ ] Nets from wires, ground, detection of open and short circuits
+- [ ] Elements: resistor, voltage source, current source, diode, switch
+- [ ] Time steps in the worker
+- [ ] Ratings per part and damage state
+- [ ] Internal resistance of sources
+- [ ] Tests against hand-calculated circuits (voltage divider, parallel resistors, LED)
+
+## Phase 3 – Board and wires  (open)
+Question: does building feel good?
+- [ ] Grid with zoom and pan, modules of any size
+- [ ] Add, move, rotate, remove; no overlapping
+- [ ] Wires from pin to pin as splines (from Sonority), colours
+- [ ] Resistor (with colour rings), LED, Ground
+- [ ] Symbol overlay, can be hidden
+- [ ] Overloaded resistor and LED break visibly, "Replace"
+- [ ] Undo, Redo, New
+- [ ] Dark mode, "Modern look"
+
+## Phase 4 – Breadboard  (open)
+Question: do plugging and wiring work together?
+- [ ] Breadboard module with connected rows and power rails
+- [ ] Plug parts into holes, legs snap; move the board with everything on it
+- [ ] Wires between holes and pins of other modules
+
+## Phase 5 – Bench instruments  (open)
+Question: do large modules work next to tiny ones?
+- [ ] Power supply: voltage, current limit, on/off
+- [ ] Battery
+- [ ] Multimeter: volts, amps, ohms, with two probes
+
+## Phase 6 – Time  (open)
+- [ ] Capacitor, switch, push button
+- [ ] Oscilloscope with two channels
+- [ ] Function generator
+- [ ] Slow motion (selectable speed), pause, single step
+
+## Phase 7 – Semiconductors  (open)
+- [ ] Diode, NPN and PNP transistor
+- [ ] Potentiometer, light-dependent resistor
+- [ ] Sample: blinking circuit with two transistors
+
+## Phase 8 – ICs  (open)
+- [ ] Logic gates, 555, op-amp
+- [ ] Counter, 7-segment display
+- [ ] Pin names and help per module
+
+## Phase 9 – Console  (open)
+- [ ] Command table as single source (console, help, completion, suggestion)
+
+## Phase 10 – Files and samples  (open)
+- [ ] Save/load as JSON, restore on start, question before unsaved changes are replaced
+- [ ] Editor with help and live validation
+- [ ] Several samples
+
+## Phase 11 – Feedback  (open)
+- [ ] Damage for all further parts, warning before it happens (heat)
+- [ ] Lamp, buzzer (audible), motor
+- [ ] Current flow shown on the wires
+
+## Phase 12 – Wiki  (open)
+- [ ] One short GIF per phase, GitHub wiki
+- [ ] `tools/make_gifs.py` kept in the project
+
+## Ideas for later
+- Own modules built from a circuit (a module made of modules)
+- Schematic view of the whole circuit
+- Microcontroller module
