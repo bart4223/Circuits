@@ -1,0 +1,42 @@
+import type { Element, Solution } from "./solver.ts";
+
+/** A connection point, placed in grid units from the top left corner of its module. */
+export interface Pin {
+  name: string;
+  x: number;
+  y: number;
+}
+
+export type Settings = Record<string, number | boolean>;
+
+/** One limit of a module and how much of it is in use: 1 is exactly the rating. */
+export interface Load {
+  what: "power" | "current" | "reverse voltage";
+  ratio: number;
+}
+
+/** What a module sees of the solution: the voltages at its pins and the currents of its own elements. */
+export interface Reading {
+  volts: number[];
+  currents: number[];
+}
+
+export interface ModuleType {
+  type: string;
+  /** Size on the board in grid units. */
+  width: number;
+  height: number;
+  pins: Pin[];
+  settings: Settings;
+  /** The electrical primitives. `nets` has the net of every pin, in the order of `pins`. */
+  elements(nets: number[], settings: Settings): Element[];
+  /** How close the module is to its limits. Without this function nothing can break it. */
+  loads?(reading: Reading, settings: Settings): Load[];
+}
+
+export function readingOf(nets: number[], first: number, count: number, solution: Solution): Reading {
+  return {
+    volts: nets.map((net) => solution.volts[net]),
+    currents: Array.from(solution.currents.subarray(first, first + count)),
+  };
+}

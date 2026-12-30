@@ -1,4 +1,4 @@
-import { handle, type Request, type Response } from "../core/protocol.ts";
+import { createHost, type Request, type Response } from "../core/protocol.ts";
 
 declare const WORKER_SOURCE: string;
 
@@ -49,5 +49,6 @@ export async function startEngine(): Promise<Engine> {
       console.warn(route, error);
     }
   }
+  const handle = createHost();
   return { route: "the page itself, no worker", ask: async (request) => handle(request) };
 }

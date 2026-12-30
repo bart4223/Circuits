@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–1 done, Phase 2 open
+# Circuits – ToDo (Bart4223) · Phases 0–1 done, Phase 2 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -30,15 +30,19 @@ Question: can a small solver run fast enough in a Web Worker, in the artifact an
   with steps of 0.1 ms. Enough for switching and blinking; fast circuits use slow motion.
   Phase 2 looks for more speed.
 
-## Phase 2 – Core  (open)
+## Phase 2 – Core  (in test)
 Question: does the split into modules and elements hold up?
-- [ ] Module definition (size, pins, settings, elements)
-- [ ] Nets from wires, ground, detection of open and short circuits
-- [ ] Elements: resistor, voltage source, current source, diode, switch
-- [ ] Time steps in the worker
-- [ ] Ratings per part and damage state
-- [ ] Internal resistance of sources
-- [ ] Tests against hand-calculated circuits (voltage divider, parallel resistors, LED)
+- [x] Module definition (size, pins, settings, elements)
+- [x] Nets from wires, ground, detection of open and short circuits
+- [x] Elements: resistor, voltage source, current source, diode, switch
+- [x] Time steps in the worker
+- [x] Ratings per part and damage state
+- [x] Internal resistance of sources
+- [x] Tests against hand-calculated circuits (voltage divider, parallel resistors, LED)
+- [x] Faster solver: elimination is planned once per wiring; 22,000 instead of 5,000 time steps per second
+  at 100 nets (cloud machine), 2 times real time with steps of 0.1 ms
+- [x] Fixed circuit with burn out, "Replace", open and short circuit to try it
+- [ ] Test in the Mac app
 
 ## Phase 3 – Board and wires  (open)
 Question: does building feel good?

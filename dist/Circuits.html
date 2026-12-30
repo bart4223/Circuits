@@ -29,20 +29,21 @@
   dl { display:grid; grid-template-columns:max-content 1fr; gap:2px 16px; margin:0; font-variant-numeric:tabular-nums; }
   dd { margin:0; }
   button { font:inherit; padding:5px 12px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); cursor:pointer; }
-  #warning { color:var(--warn); margin:8px 0 0; }
+  #warning { color:var(--warn); margin:8px 0 0; min-height:1.4em; }
+  [hidden] { display:none; }
   #result { margin:8px 0 0; }
 </style>
 </head>
 <body>
 <main>
   <h1>Circuits</h1>
-  <p class="muted">Phase 1: first light</p>
+  <p class="muted">Phase 2: core</p>
   <section>
     <svg viewBox="0 0 640 260" role="img" aria-label="Supply, resistor and LED in a loop">
       <defs><radialGradient id="halo"><stop offset="0" stop-color="#ff2a1a" stop-opacity=".9"/><stop offset="1" stop-color="#ff2a1a" stop-opacity="0"/></radialGradient></defs>
       <path class="wire" stroke="#d9342b" d="M150 90 C180 30 220 60 250 80"/>
       <path class="wire" stroke="#c77700" d="M390 80 C440 70 490 40 500 90"/>
-      <path class="wire" stroke="#0a66d0" d="M500 160 C480 250 200 250 150 170"/>
+      <path id="back" class="wire" stroke="#0a66d0" d="M500 160 C480 250 200 250 150 170"/>
 
       <rect class="part" x="40" y="50" width="110" height="160" rx="8"/>
       <text x="95" y="76">Supply</text>
@@ -58,10 +59,12 @@
       <rect id="ring3" x="346" y="62" width="8" height="36"/>
       <path class="symbol" d="M366 34 h6 m0 -6 h20 v12 h-20 z m20 6 h6"/>
 
+      <path id="bridge" class="wire" stroke="#d9342b" d="M150 90 C200 110 200 150 150 170" hidden/>
       <circle id="glow" cx="500" cy="125" r="78" fill="url(#halo)" opacity="0"/>
       <line x1="500" y1="90" x2="500" y2="112" stroke="#999" stroke-width="4"/>
       <line x1="500" y1="140" x2="500" y2="160" stroke="#999" stroke-width="4"/>
       <circle id="lens" cx="500" cy="126" r="20" fill="#ff2a1a" stroke="#8a140c" stroke-width="2"/>
+      <path id="cross" d="M486 112 l28 28 m0 -28 l-28 28" stroke="#111" stroke-width="4" hidden/>
       <path class="symbol" d="M548 92 v6 m-8 0 h16 l-8 11 z m0 11 h16 m-8 0 v6 m10 -15 l8 -6 m-6 12 l8 -6"/>
       <text x="320" y="130">resistor</text>
       <text x="570" y="131">LED</text>
@@ -72,7 +75,12 @@
       <input type="range" id="ohms" min="0" step="1">
       <output id="value" for="ohms"></output>
     </div>
-    <p id="warning" hidden>Above the 30 mA rating of the LED. From Phase 3 on it will burn out.</p>
+    <div class="controls">
+      <label><input type="checkbox" id="open"> Remove the wire back</label>
+      <label><input type="checkbox" id="short"> Short the supply</label>
+      <button id="replace" hidden>Replace burnt parts</button>
+    </div>
+    <p id="warning" aria-live="polite"></p>
   </section>
   <section>
     <h2>Readings</h2>
@@ -80,8 +88,9 @@
       <dt>Current</dt><dd id="current">–</dd>
       <dt>Across the resistor</dt><dd id="vr">–</dd>
       <dt>Across the LED</dt><dd id="vled">–</dd>
-      <dt>Reference current</dt><dd id="reference">–</dd>
-      <dt>Solver check</dt><dd id="check">–</dd>
+      <dt>LED heat</dt><dd id="heat">–</dd>
+      <dt>Resistor heat</dt><dd id="rheat">–</dd>
+      <dt>Simulated time</dt><dd id="time">–</dd>
     </dl>
   </section>
   <section>
@@ -93,6 +102,39 @@
 </main>
 <script>"use strict";
 (() => {
+  // src/core/led.ts
+  var VT = 0.02585;
+  var RED_LED = { is: 32e-20, n: 2, maxCurrent: 0.03 };
+
+  // src/core/circuits.ts
+  function firstLight({ ohms: ohms2, on, open, short }) {
+    const circuit = {
+      modules: [
+        { id: "psu1", type: "supply", settings: { on } },
+        { id: "r1", type: "resistor", settings: { ohms: ohms2 } },
+        { id: "d1", type: "led" },
+        { id: "gnd1", type: "ground" }
+      ],
+      wires: [["psu1.plus", "r1.a"], ["r1.b", "d1.anode"], ["psu1.minus", "gnd1.gnd"]]
+    };
+    if (!open) circuit.wires.push(["d1.cathode", "psu1.minus"]);
+    if (short) circuit.wires.push(["psu1.plus", "psu1.minus"]);
+    return circuit;
+  }
+  function resistorGrid(side, volts2) {
+    const net = (x, y) => 1 + y * side + x;
+    const elements = [{ kind: "source", plus: net(0, 0), minus: 0, volts: volts2, ohms: 0.5 }];
+    for (let y = 0; y < side; y++) {
+      for (let x = 0; x < side; x++) {
+        if (x + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x + 1, y), ohms: 100 });
+        if (y + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x, y + 1), ohms: 100 });
+        if ((y * side + x) % 4 === 3) elements.push({ kind: "diode", anode: net(x, y), cathode: 0, model: RED_LED });
+      }
+    }
+    elements.push({ kind: "resistor", a: net(side - 1, side - 1), b: 0, ohms: 1e3 });
+    return { nets: side * side + 1, elements };
+  }
+
   // src/core/colorcode.ts
   var RING_COLORS = ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"];
   function colorRings(ohms2) {
@@ -113,215 +155,404 @@
     return values2;
   }
 
-  // src/core/led.ts
-  var VT = 0.02585;
-  var RED_LED = { is: 32e-20, n: 2, maxCurrent: 0.03 };
-  function ledCurrent(model, volts) {
-    return model.is * (Math.exp(volts / (model.n * VT)) - 1);
-  }
+  // src/core/catalog.ts
+  var RESISTOR = {
+    type: "resistor",
+    width: 4,
+    height: 1,
+    pins: [{ name: "a", x: 0, y: 0 }, { name: "b", x: 4, y: 0 }],
+    settings: { ohms: 330, watts: 0.25 },
+    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],
+    loads: ({ volts: volts2, currents }, s) => [{ what: "power", ratio: Math.abs((volts2[0] - volts2[1]) * currents[0]) / Number(s.watts) }]
+  };
+  var LED = {
+    type: "led",
+    width: 2,
+    height: 2,
+    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],
+    settings: { reverseVolts: 5 },
+    elements: ([anode, cathode]) => [{ kind: "diode", anode, cathode, model: RED_LED }],
+    loads: ({ volts: volts2, currents }, s) => [
+      { what: "current", ratio: currents[0] / RED_LED.maxCurrent },
+      { what: "reverse voltage", ratio: (volts2[1] - volts2[0]) / Number(s.reverseVolts) }
+    ]
+  };
+  var SUPPLY = {
+    type: "supply",
+    width: 6,
+    height: 8,
+    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],
+    settings: { volts: 9, ohms: 0.5, on: true },
+    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }]
+  };
+  var GROUND = {
+    type: "ground",
+    width: 2,
+    height: 1,
+    pins: [{ name: "gnd", x: 1, y: 0 }],
+    settings: {},
+    elements: () => []
+  };
+  var CATALOG = Object.fromEntries(
+    [RESISTOR, LED, SUPPLY, GROUND].map((module) => [module.type, module])
+  );
 
-  // src/core/circuits.ts
-  function firstLight(volts, ohms2) {
+  // src/core/module.ts
+  function readingOf(nets, first, count, solution) {
     return {
-      nets: 3,
-      elements: [
-        { kind: "source", plus: 1, minus: 0, volts },
-        { kind: "resistor", a: 1, b: 2, ohms: ohms2 },
-        { kind: "led", anode: 2, cathode: 0, model: RED_LED }
-      ]
+      volts: nets.map((net) => solution.volts[net]),
+      currents: Array.from(solution.currents.subarray(first, first + count))
     };
   }
-  function referenceCurrent(volts, ohms2, model = RED_LED) {
-    if (volts <= 0) return ledCurrent(model, 0);
-    let low = 0;
-    let high = volts / ohms2;
-    for (let i = 0; i < 100; i++) {
-      const mid = (low + high) / 2;
-      const total = mid * ohms2 + model.n * VT * Math.log(mid / model.is + 1);
-      if (total > volts) high = mid;
-      else low = mid;
-    }
-    return (low + high) / 2;
-  }
-  function resistorGrid(side, volts) {
-    const net = (x, y) => 1 + y * side + x;
-    const elements = [{ kind: "source", plus: net(0, 0), minus: 0, volts }];
-    for (let y = 0; y < side; y++) {
-      for (let x = 0; x < side; x++) {
-        if (x + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x + 1, y), ohms: 100 });
-        if (y + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x, y + 1), ohms: 100 });
-        if ((y * side + x) % 4 === 3) elements.push({ kind: "led", anode: net(x, y), cathode: 0, model: RED_LED });
+
+  // src/core/netlist.ts
+  function compile(circuit) {
+    const parent = /* @__PURE__ */ new Map();
+    const find = (pin) => {
+      const up = parent.get(pin);
+      if (up === void 0) throw new Error(`unknown pin ${pin}`);
+      if (up === pin) return pin;
+      const root = find(up);
+      parent.set(pin, root);
+      return root;
+    };
+    const types = circuit.modules.map((part) => {
+      const type = CATALOG[part.type];
+      if (!type) throw new Error(`unknown module type ${part.type}`);
+      for (const pin of type.pins) {
+        const name = `${part.id}.${pin.name}`;
+        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);
+        parent.set(name, name);
       }
+      return type;
+    });
+    const wired = /* @__PURE__ */ new Set();
+    for (const [from, to] of circuit.wires) {
+      parent.set(find(from), find(to));
+      wired.add(from).add(to);
     }
-    elements.push({ kind: "resistor", a: net(side - 1, side - 1), b: 0, ohms: 1e3 });
-    return { nets: side * side + 1, elements };
+    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));
+    if (!grounds.length) {
+      const supply = circuit.modules.find((part) => part.type === "supply");
+      if (supply) grounds.push(find(`${supply.id}.minus`));
+    }
+    const numbers = new Map(grounds.map((root) => [root, 0]));
+    let nets = 1;
+    const net = (pin) => {
+      const root = find(pin);
+      if (!numbers.has(root)) numbers.set(root, nets++);
+      return numbers.get(root);
+    };
+    const elements = [];
+    const modules = circuit.modules.map((part, i) => {
+      const type = types[i];
+      const settings = { ...type.settings, ...part.settings };
+      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));
+      const own = type.elements(pins, settings);
+      const first = elements.length;
+      elements.push(...own);
+      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };
+    });
+    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };
   }
 
   // src/core/linear.ts
-  function solveLinear(a, b, n) {
-    const used = new Int32Array(n);
-    for (let k = 0; k < n; k++) {
-      let best = k;
-      let max = Math.abs(a[k * n + k]);
-      for (let i = k + 1; i < n; i++) {
-        const v = Math.abs(a[i * n + k]);
-        if (v > max) {
-          max = v;
-          best = i;
+  function plan(size, pairs) {
+    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());
+    for (const [p, q] of pairs) {
+      if (p === q) continue;
+      neighbours[p].add(q);
+      neighbours[q].add(p);
+    }
+    const used = [];
+    for (let i = 0; i < size; i++) {
+      used.push(i * size + i);
+      for (const j of neighbours[i]) used.push(i * size + j);
+    }
+    const order = new Int32Array(size);
+    const ends = new Int32Array(size);
+    const rows = [];
+    const open = new Set(Array.from({ length: size }, (_, i) => i));
+    for (let step = 0; step < size; step++) {
+      let k = -1;
+      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;
+      open.delete(k);
+      order[step] = k;
+      const linked = [...neighbours[k]];
+      for (const i of linked) {
+        rows.push(i);
+        neighbours[i].delete(k);
+        for (const j of linked) {
+          if (i === j || neighbours[i].has(j)) continue;
+          neighbours[i].add(j);
+          used.push(i * size + j);
         }
       }
-      if (max < 1e-15) return false;
-      if (Math.abs(a[k * n + k]) < max * 1e-3) {
-        for (let j = k; j < n; j++) {
-          const t2 = a[k * n + j];
-          a[k * n + j] = a[best * n + j];
-          a[best * n + j] = t2;
-        }
-        const t = b[k];
-        b[k] = b[best];
-        b[best] = t;
-      }
-      let count = 0;
-      for (let j = k + 1; j < n; j++) if (a[k * n + j] !== 0) used[count++] = j;
-      const pivot = a[k * n + k];
-      for (let i = k + 1; i < n; i++) {
-        const factor = a[i * n + k] / pivot;
+      ends[step] = rows.length;
+    }
+    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };
+  }
+  function solvePlanned({ size, order, ends, rows }, a, b) {
+    let start = 0;
+    for (let step = 0; step < size; step++) {
+      const k = order[step];
+      const end = ends[step];
+      const pivot = a[k * size + k];
+      for (let r = start; r < end; r++) {
+        const i = rows[r];
+        const factor = a[i * size + k] / pivot;
         if (factor === 0) continue;
-        for (let c = 0; c < count; c++) a[i * n + used[c]] -= factor * a[k * n + used[c]];
+        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];
         b[i] -= factor * b[k];
       }
+      start = end;
     }
-    for (let k = n - 1; k >= 0; k--) {
+    for (let step = size - 1; step >= 0; step--) {
+      const k = order[step];
       let sum = b[k];
-      for (let j = k + 1; j < n; j++) sum -= a[k * n + j] * b[j];
-      b[k] = sum / a[k * n + k];
+      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];
+      b[k] = sum / a[k * size + k];
     }
-    return true;
   }
 
   // src/core/solver.ts
   var MAX_ITERATIONS = 100;
-  var TOLERANCE = 1e-9;
+  var TOLERANCE = 1e-7;
   var GMIN = 1e-12;
-  function limit(next, last, nvt, is) {
+  var CLOSED_OHMS = 0.01;
+  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];
+  function limit(next, last2, nvt, is) {
     const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));
-    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;
-    if (last <= 0) return nvt * Math.log(next / nvt);
-    const arg = 1 + (next - last) / nvt;
-    return arg > 0 ? last + nvt * Math.log(arg) : critical;
+    if (next <= critical || Math.abs(next - last2) <= 2 * nvt) return next;
+    if (last2 <= 0) return nvt * Math.log(next / nvt);
+    const arg = 1 + (next - last2) / nvt;
+    return arg > 0 ? last2 + nvt * Math.log(arg) : critical;
   }
-  function solve(netlist, previous) {
-    const { nets, elements } = netlist;
-    const sources = elements.filter((e) => e.kind === "source").length;
-    const size = nets - 1 + sources;
-    const a = new Float64Array(size * size);
-    const b = new Float64Array(size);
-    const volts = new Float64Array(nets);
-    if (previous && previous.volts.length === nets) volts.set(previous.volts);
-    const diode = elements.map((e) => e.kind === "led" ? volts[e.anode] - volts[e.cathode] : 0);
-    const currents = new Float64Array(elements.length);
-    const conductance = (p, q, g) => {
-      if (p) a[(p - 1) * size + p - 1] += g;
-      if (q) a[(q - 1) * size + q - 1] += g;
-      if (p && q) {
-        a[(p - 1) * size + q - 1] -= g;
-        a[(q - 1) * size + p - 1] -= g;
+  var Solver = class {
+    netlist;
+    plan;
+    a;
+    base;
+    fixed;
+    x;
+    diode;
+    solution;
+    constructor(netlist) {
+      this.netlist = netlist;
+      const size = netlist.nets - 1;
+      const pairs = [];
+      for (const e of netlist.elements) {
+        const [p, q] = terminals(e);
+        if (p && q) pairs.push([p - 1, q - 1]);
       }
-    };
-    let converged = false;
-    let iterations = 0;
-    let x = new Float64Array(size);
-    while (!converged && iterations < MAX_ITERATIONS) {
-      iterations++;
-      a.fill(0);
-      b.fill(0);
-      for (let net = 1; net < nets; net++) conductance(net, 0, GMIN);
-      let row2 = nets - 1;
-      elements.forEach((e, i) => {
-        if (e.kind === "resistor") {
-          conductance(e.a, e.b, 1 / e.ohms);
+      this.plan = plan(size, pairs);
+      this.a = new Float64Array(size * size);
+      this.base = new Float64Array(size * size);
+      this.fixed = new Float64Array(size);
+      this.x = new Float64Array(size);
+      this.diode = new Float64Array(netlist.elements.length);
+      this.solution = {
+        converged: false,
+        iterations: 0,
+        volts: new Float64Array(netlist.nets),
+        currents: new Float64Array(netlist.elements.length)
+      };
+    }
+    conductance(m, p, q, g) {
+      const size = this.plan.size;
+      if (p) m[(p - 1) * size + p - 1] += g;
+      if (q) m[(q - 1) * size + q - 1] += g;
+      if (p && q && p !== q) {
+        m[(p - 1) * size + q - 1] -= g;
+        m[(q - 1) * size + p - 1] -= g;
+      }
+    }
+    inject(b, from, to, amps2) {
+      if (from) b[from - 1] -= amps2;
+      if (to) b[to - 1] += amps2;
+    }
+    solve() {
+      const { nets, elements } = this.netlist;
+      const { a, base, fixed, x, diode, solution } = this;
+      const { volts: volts2, currents } = solution;
+      const used = this.plan.used;
+      for (let i = 0; i < used.length; i++) base[used[i]] = 0;
+      fixed.fill(0);
+      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);
+      for (const e of elements) {
+        if (e.broken) continue;
+        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);
+        else if (e.kind === "switch") {
+          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);
         } else if (e.kind === "source") {
-          if (e.plus) {
-            a[(e.plus - 1) * size + row2] += 1;
-            a[row2 * size + e.plus - 1] += 1;
-          }
-          if (e.minus) {
-            a[(e.minus - 1) * size + row2] -= 1;
-            a[row2 * size + e.minus - 1] -= 1;
-          }
-          b[row2] = e.volts;
-          row2++;
-        } else {
+          this.conductance(base, e.plus, e.minus, 1 / e.ohms);
+          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);
+        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);
+      }
+      let converged = false;
+      let iterations = 0;
+      while (!converged && iterations < MAX_ITERATIONS) {
+        iterations++;
+        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];
+        x.set(fixed);
+        for (let i = 0; i < elements.length; i++) {
+          const e = elements[i];
+          if (e.kind !== "diode" || e.broken) continue;
           const nvt = e.model.n * VT;
           const exp = Math.exp(diode[i] / nvt);
           const g = e.model.is * exp / nvt + GMIN;
-          const rest = e.model.is * (exp - 1) - g * diode[i];
-          conductance(e.anode, e.cathode, g);
-          if (e.anode) b[e.anode - 1] -= rest;
-          if (e.cathode) b[e.cathode - 1] += rest;
+          this.conductance(a, e.anode, e.cathode, g);
+          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);
         }
-      });
-      x = b.slice();
-      if (!solveLinear(a, x, size)) break;
-      converged = true;
-      for (let net = 1; net < nets; net++) {
-        if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;
-        volts[net] = x[net - 1];
+        solvePlanned(this.plan, a, x);
+        converged = true;
+        for (let net = 1; net < nets; net++) {
+          if (Math.abs(x[net - 1] - volts2[net]) > TOLERANCE) converged = false;
+          volts2[net] = x[net - 1];
+        }
+        for (let i = 0; i < elements.length; i++) {
+          const e = elements[i];
+          if (e.kind !== "diode" || e.broken) continue;
+          const wanted = volts2[e.anode] - volts2[e.cathode];
+          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);
+          if (Math.abs(next - wanted) > TOLERANCE) converged = false;
+          diode[i] = next;
+        }
       }
-      elements.forEach((e, i) => {
-        if (e.kind !== "led") return;
-        const wanted = volts[e.anode] - volts[e.cathode];
-        const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);
-        if (Math.abs(next - wanted) > TOLERANCE) converged = false;
-        diode[i] = next;
-      });
+      for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
+        if (e.broken) currents[i] = 0;
+        else if (e.kind === "resistor") currents[i] = (volts2[e.a] - volts2[e.b]) / e.ohms;
+        else if (e.kind === "switch") currents[i] = e.closed ? (volts2[e.a] - volts2[e.b]) / CLOSED_OHMS : 0;
+        else if (e.kind === "source") currents[i] = (e.volts - (volts2[e.plus] - volts2[e.minus])) / e.ohms;
+        else if (e.kind === "current") currents[i] = e.amps;
+        else currents[i] = e.model.is * (Math.exp((volts2[e.anode] - volts2[e.cathode]) / (e.model.n * VT)) - 1);
+      }
+      solution.converged = converged;
+      solution.iterations = iterations;
+      return solution;
     }
-    let row = nets - 1;
-    elements.forEach((e, i) => {
-      if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;
-      else if (e.kind === "source") currents[i] = -x[row++];
-      else currents[i] = e.model.is * (Math.exp(diode[i] / (e.model.n * VT)) - 1);
-    });
-    return { converged, iterations, volts, currents };
-  }
+  };
+
+  // src/core/simulation.ts
+  var SHORT_AMPS = 1;
+  var OPEN_AMPS = 1e-6;
+  var COOLING = 2;
+  var Simulation = class {
+    compiled;
+    solver;
+    heat = /* @__PURE__ */ new Map();
+    broken = /* @__PURE__ */ new Map();
+    time = 0;
+    constructor(circuit) {
+      this.compiled = compile(circuit);
+      this.solver = new Solver(this.compiled.netlist);
+      this.solver.solve();
+    }
+    part(id) {
+      const part = this.compiled.modules.find((m) => m.id === id);
+      if (!part) throw new Error(`unknown module ${id}`);
+      return part;
+    }
+    /** Changes a setting without touching the wiring. */
+    set(id, key, value) {
+      const part = this.part(id);
+      part.settings[key] = value;
+      const elements = CATALOG[part.type].elements(part.nets, part.settings);
+      elements.forEach((element, i) => {
+        element.broken = this.broken.has(id);
+        this.compiled.netlist.elements[part.first + i] = element;
+      });
+      this.solver.solve();
+    }
+    /** Puts a new part where a broken one was. */
+    replace(id) {
+      const part = this.part(id);
+      this.broken.delete(id);
+      this.heat.delete(id);
+      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;
+      this.solver.solve();
+    }
+    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */
+    step(seconds) {
+      const solution = this.solver.solve();
+      this.time += seconds;
+      let changed = false;
+      for (const part of this.compiled.modules) {
+        const type = CATALOG[part.type];
+        if (!type.loads || this.broken.has(part.id)) continue;
+        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);
+        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);
+        const before = this.heat.get(part.id) ?? 0;
+        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);
+        this.heat.set(part.id, Math.min(1, heat));
+        if (heat >= 1) {
+          this.broken.set(part.id, worst.what);
+          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;
+          changed = true;
+        }
+      }
+      if (changed) this.solver.solve();
+    }
+    state() {
+      const { solution, netlist } = this.solver;
+      const modules = {};
+      const warnings = [];
+      for (const part of this.compiled.modules) {
+        const reading = readingOf(part.nets, part.first, part.count, solution);
+        const current = reading.currents[0] ?? 0;
+        modules[part.id] = {
+          volts: reading.volts,
+          current,
+          heat: this.heat.get(part.id) ?? 0,
+          broken: this.broken.get(part.id)
+        };
+        const source = netlist.elements[part.first];
+        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;
+        if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);
+        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);
+      }
+      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);
+      return { time: this.time, converged: solution.converged, modules, warnings };
+    }
+  };
 
   // src/core/protocol.ts
-  function handle(request, now = () => performance.now()) {
-    if (request.type === "ping") return { type: "pong" };
-    if (request.type === "light") {
-      const s = solve(firstLight(request.volts, request.ohms));
-      return {
-        type: "light",
-        current: s.currents[2],
-        reference: referenceCurrent(request.volts, request.ohms),
-        ledVolts: s.volts[2],
-        iterations: s.iterations,
-        converged: s.converged
-      };
-    }
-    const netlist = resistorGrid(request.side, 9);
-    const source = netlist.elements[0];
-    let solution;
-    let solves = 0;
-    let iterations = 0;
-    let converged = true;
-    const start = now();
-    let elapsed = 0;
-    do {
-      if (source.kind === "source") source.volts = 9 + Math.sin(solves / 50);
-      solution = solve(netlist, solution);
-      solves++;
-      iterations += solution.iterations;
-      converged &&= solution.converged;
-      elapsed = now() - start;
-    } while (elapsed < request.milliseconds);
-    return {
-      type: "speed",
-      nets: netlist.nets - 1,
-      solves,
-      perSecond: solves / elapsed * 1e3,
-      iterations: iterations / solves,
-      converged
+  var STEP = 1;
+  var MAX_TICK = 100;
+  function createHost(now = () => performance.now()) {
+    let simulation;
+    let pending = 0;
+    const speed2 = (side, milliseconds) => {
+      const netlist = resistorGrid(side, 9);
+      const source = netlist.elements[0];
+      const solver = new Solver(netlist);
+      let solves = 0;
+      let iterations = 0;
+      let converged = true;
+      const start = now();
+      let elapsed = 0;
+      do {
+        if (source.kind === "source") source.volts = 9 + Math.sin(solves / 50);
+        const solution = solver.solve();
+        solves++;
+        iterations += solution.iterations;
+        converged &&= solution.converged;
+        elapsed = now() - start;
+      } while (elapsed < milliseconds);
+      return { type: "speed", nets: netlist.nets - 1, solves, perSecond: solves / elapsed * 1e3, iterations: iterations / solves, converged };
+    };
+    return (request) => {
+      if (request.type === "ping") return { type: "pong" };
+      if (request.type === "speed") return speed2(request.side, request.milliseconds);
+      if (request.type === "load") simulation = new Simulation(request.circuit);
+      if (!simulation) return { type: "none" };
+      if (request.type === "set") simulation.set(request.id, request.key, request.value);
+      if (request.type === "replace") simulation.replace(request.id);
+      if (request.type === "tick") {
+        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);
+      }
+      return { type: "state", state: simulation.state() };
     };
   }
 
@@ -356,8 +587,8 @@
   }
   async function startEngine() {
     const routes = [
-      ["Web Worker (blob URL)", () => URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var RED_LED = { is: 32e-20, n: 2, maxCurrent: 0.03 };\n  function ledCurrent(model, volts) {\n    return model.is * (Math.exp(volts / (model.n * VT)) - 1);\n  }\n\n  // src/core/circuits.ts\n  function firstLight(volts, ohms) {\n    return {\n      nets: 3,\n      elements: [\n        { kind: "source", plus: 1, minus: 0, volts },\n        { kind: "resistor", a: 1, b: 2, ohms },\n        { kind: "led", anode: 2, cathode: 0, model: RED_LED }\n      ]\n    };\n  }\n  function referenceCurrent(volts, ohms, model = RED_LED) {\n    if (volts <= 0) return ledCurrent(model, 0);\n    let low = 0;\n    let high = volts / ohms;\n    for (let i = 0; i < 100; i++) {\n      const mid = (low + high) / 2;\n      const total = mid * ohms + model.n * VT * Math.log(mid / model.is + 1);\n      if (total > volts) high = mid;\n      else low = mid;\n    }\n    return (low + high) / 2;\n  }\n  function resistorGrid(side, volts) {\n    const net = (x, y) => 1 + y * side + x;\n    const elements = [{ kind: "source", plus: net(0, 0), minus: 0, volts }];\n    for (let y = 0; y < side; y++) {\n      for (let x = 0; x < side; x++) {\n        if (x + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x + 1, y), ohms: 100 });\n        if (y + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x, y + 1), ohms: 100 });\n        if ((y * side + x) % 4 === 3) elements.push({ kind: "led", anode: net(x, y), cathode: 0, model: RED_LED });\n      }\n    }\n    elements.push({ kind: "resistor", a: net(side - 1, side - 1), b: 0, ohms: 1e3 });\n    return { nets: side * side + 1, elements };\n  }\n\n  // src/core/linear.ts\n  function solveLinear(a, b, n) {\n    const used = new Int32Array(n);\n    for (let k = 0; k < n; k++) {\n      let best = k;\n      let max = Math.abs(a[k * n + k]);\n      for (let i = k + 1; i < n; i++) {\n        const v = Math.abs(a[i * n + k]);\n        if (v > max) {\n          max = v;\n          best = i;\n        }\n      }\n      if (max < 1e-15) return false;\n      if (Math.abs(a[k * n + k]) < max * 1e-3) {\n        for (let j = k; j < n; j++) {\n          const t2 = a[k * n + j];\n          a[k * n + j] = a[best * n + j];\n          a[best * n + j] = t2;\n        }\n        const t = b[k];\n        b[k] = b[best];\n        b[best] = t;\n      }\n      let count = 0;\n      for (let j = k + 1; j < n; j++) if (a[k * n + j] !== 0) used[count++] = j;\n      const pivot = a[k * n + k];\n      for (let i = k + 1; i < n; i++) {\n        const factor = a[i * n + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = 0; c < count; c++) a[i * n + used[c]] -= factor * a[k * n + used[c]];\n        b[i] -= factor * b[k];\n      }\n    }\n    for (let k = n - 1; k >= 0; k--) {\n      let sum = b[k];\n      for (let j = k + 1; j < n; j++) sum -= a[k * n + j] * b[j];\n      b[k] = sum / a[k * n + k];\n    }\n    return true;\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-9;\n  var GMIN = 1e-12;\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  function solve(netlist, previous) {\n    const { nets, elements } = netlist;\n    const sources = elements.filter((e) => e.kind === "source").length;\n    const size = nets - 1 + sources;\n    const a = new Float64Array(size * size);\n    const b = new Float64Array(size);\n    const volts = new Float64Array(nets);\n    if (previous && previous.volts.length === nets) volts.set(previous.volts);\n    const diode = elements.map((e) => e.kind === "led" ? volts[e.anode] - volts[e.cathode] : 0);\n    const currents = new Float64Array(elements.length);\n    const conductance = (p, q, g) => {\n      if (p) a[(p - 1) * size + p - 1] += g;\n      if (q) a[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        a[(p - 1) * size + q - 1] -= g;\n        a[(q - 1) * size + p - 1] -= g;\n      }\n    };\n    let converged = false;\n    let iterations = 0;\n    let x = new Float64Array(size);\n    while (!converged && iterations < MAX_ITERATIONS) {\n      iterations++;\n      a.fill(0);\n      b.fill(0);\n      for (let net = 1; net < nets; net++) conductance(net, 0, GMIN);\n      let row2 = nets - 1;\n      elements.forEach((e, i) => {\n        if (e.kind === "resistor") {\n          conductance(e.a, e.b, 1 / e.ohms);\n        } else if (e.kind === "source") {\n          if (e.plus) {\n            a[(e.plus - 1) * size + row2] += 1;\n            a[row2 * size + e.plus - 1] += 1;\n          }\n          if (e.minus) {\n            a[(e.minus - 1) * size + row2] -= 1;\n            a[row2 * size + e.minus - 1] -= 1;\n          }\n          b[row2] = e.volts;\n          row2++;\n        } else {\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          const rest = e.model.is * (exp - 1) - g * diode[i];\n          conductance(e.anode, e.cathode, g);\n          if (e.anode) b[e.anode - 1] -= rest;\n          if (e.cathode) b[e.cathode - 1] += rest;\n        }\n      });\n      x = b.slice();\n      if (!solveLinear(a, x, size)) break;\n      converged = true;\n      for (let net = 1; net < nets; net++) {\n        if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n        volts[net] = x[net - 1];\n      }\n      elements.forEach((e, i) => {\n        if (e.kind !== "led") return;\n        const wanted = volts[e.anode] - volts[e.cathode];\n        const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n        if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n        diode[i] = next;\n      });\n    }\n    let row = nets - 1;\n    elements.forEach((e, i) => {\n      if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n      else if (e.kind === "source") currents[i] = -x[row++];\n      else currents[i] = e.model.is * (Math.exp(diode[i] / (e.model.n * VT)) - 1);\n    });\n    return { converged, iterations, volts, currents };\n  }\n\n  // src/core/protocol.ts\n  function handle(request, now = () => performance.now()) {\n    if (request.type === "ping") return { type: "pong" };\n    if (request.type === "light") {\n      const s = solve(firstLight(request.volts, request.ohms));\n      return {\n        type: "light",\n        current: s.currents[2],\n        reference: referenceCurrent(request.volts, request.ohms),\n        ledVolts: s.volts[2],\n        iterations: s.iterations,\n        converged: s.converged\n      };\n    }\n    const netlist = resistorGrid(request.side, 9);\n    const source = netlist.elements[0];\n    let solution;\n    let solves = 0;\n    let iterations = 0;\n    let converged = true;\n    const start = now();\n    let elapsed = 0;\n    do {\n      if (source.kind === "source") source.volts = 9 + Math.sin(solves / 50);\n      solution = solve(netlist, solution);\n      solves++;\n      iterations += solution.iterations;\n      converged &&= solution.converged;\n      elapsed = now() - start;\n    } while (elapsed < request.milliseconds);\n    return {\n      type: "speed",\n      nets: netlist.nets - 1,\n      solves,\n      perSecond: solves / elapsed * 1e3,\n      iterations: iterations / solves,\n      converged\n    };\n  }\n\n  // src/worker/worker.ts\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n'], { type: "text/javascript" }))],
-      ["Web Worker (data URL)", () => "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var RED_LED = { is: 32e-20, n: 2, maxCurrent: 0.03 };\n  function ledCurrent(model, volts) {\n    return model.is * (Math.exp(volts / (model.n * VT)) - 1);\n  }\n\n  // src/core/circuits.ts\n  function firstLight(volts, ohms) {\n    return {\n      nets: 3,\n      elements: [\n        { kind: "source", plus: 1, minus: 0, volts },\n        { kind: "resistor", a: 1, b: 2, ohms },\n        { kind: "led", anode: 2, cathode: 0, model: RED_LED }\n      ]\n    };\n  }\n  function referenceCurrent(volts, ohms, model = RED_LED) {\n    if (volts <= 0) return ledCurrent(model, 0);\n    let low = 0;\n    let high = volts / ohms;\n    for (let i = 0; i < 100; i++) {\n      const mid = (low + high) / 2;\n      const total = mid * ohms + model.n * VT * Math.log(mid / model.is + 1);\n      if (total > volts) high = mid;\n      else low = mid;\n    }\n    return (low + high) / 2;\n  }\n  function resistorGrid(side, volts) {\n    const net = (x, y) => 1 + y * side + x;\n    const elements = [{ kind: "source", plus: net(0, 0), minus: 0, volts }];\n    for (let y = 0; y < side; y++) {\n      for (let x = 0; x < side; x++) {\n        if (x + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x + 1, y), ohms: 100 });\n        if (y + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x, y + 1), ohms: 100 });\n        if ((y * side + x) % 4 === 3) elements.push({ kind: "led", anode: net(x, y), cathode: 0, model: RED_LED });\n      }\n    }\n    elements.push({ kind: "resistor", a: net(side - 1, side - 1), b: 0, ohms: 1e3 });\n    return { nets: side * side + 1, elements };\n  }\n\n  // src/core/linear.ts\n  function solveLinear(a, b, n) {\n    const used = new Int32Array(n);\n    for (let k = 0; k < n; k++) {\n      let best = k;\n      let max = Math.abs(a[k * n + k]);\n      for (let i = k + 1; i < n; i++) {\n        const v = Math.abs(a[i * n + k]);\n        if (v > max) {\n          max = v;\n          best = i;\n        }\n      }\n      if (max < 1e-15) return false;\n      if (Math.abs(a[k * n + k]) < max * 1e-3) {\n        for (let j = k; j < n; j++) {\n          const t2 = a[k * n + j];\n          a[k * n + j] = a[best * n + j];\n          a[best * n + j] = t2;\n        }\n        const t = b[k];\n        b[k] = b[best];\n        b[best] = t;\n      }\n      let count = 0;\n      for (let j = k + 1; j < n; j++) if (a[k * n + j] !== 0) used[count++] = j;\n      const pivot = a[k * n + k];\n      for (let i = k + 1; i < n; i++) {\n        const factor = a[i * n + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = 0; c < count; c++) a[i * n + used[c]] -= factor * a[k * n + used[c]];\n        b[i] -= factor * b[k];\n      }\n    }\n    for (let k = n - 1; k >= 0; k--) {\n      let sum = b[k];\n      for (let j = k + 1; j < n; j++) sum -= a[k * n + j] * b[j];\n      b[k] = sum / a[k * n + k];\n    }\n    return true;\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-9;\n  var GMIN = 1e-12;\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  function solve(netlist, previous) {\n    const { nets, elements } = netlist;\n    const sources = elements.filter((e) => e.kind === "source").length;\n    const size = nets - 1 + sources;\n    const a = new Float64Array(size * size);\n    const b = new Float64Array(size);\n    const volts = new Float64Array(nets);\n    if (previous && previous.volts.length === nets) volts.set(previous.volts);\n    const diode = elements.map((e) => e.kind === "led" ? volts[e.anode] - volts[e.cathode] : 0);\n    const currents = new Float64Array(elements.length);\n    const conductance = (p, q, g) => {\n      if (p) a[(p - 1) * size + p - 1] += g;\n      if (q) a[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        a[(p - 1) * size + q - 1] -= g;\n        a[(q - 1) * size + p - 1] -= g;\n      }\n    };\n    let converged = false;\n    let iterations = 0;\n    let x = new Float64Array(size);\n    while (!converged && iterations < MAX_ITERATIONS) {\n      iterations++;\n      a.fill(0);\n      b.fill(0);\n      for (let net = 1; net < nets; net++) conductance(net, 0, GMIN);\n      let row2 = nets - 1;\n      elements.forEach((e, i) => {\n        if (e.kind === "resistor") {\n          conductance(e.a, e.b, 1 / e.ohms);\n        } else if (e.kind === "source") {\n          if (e.plus) {\n            a[(e.plus - 1) * size + row2] += 1;\n            a[row2 * size + e.plus - 1] += 1;\n          }\n          if (e.minus) {\n            a[(e.minus - 1) * size + row2] -= 1;\n            a[row2 * size + e.minus - 1] -= 1;\n          }\n          b[row2] = e.volts;\n          row2++;\n        } else {\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          const rest = e.model.is * (exp - 1) - g * diode[i];\n          conductance(e.anode, e.cathode, g);\n          if (e.anode) b[e.anode - 1] -= rest;\n          if (e.cathode) b[e.cathode - 1] += rest;\n        }\n      });\n      x = b.slice();\n      if (!solveLinear(a, x, size)) break;\n      converged = true;\n      for (let net = 1; net < nets; net++) {\n        if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n        volts[net] = x[net - 1];\n      }\n      elements.forEach((e, i) => {\n        if (e.kind !== "led") return;\n        const wanted = volts[e.anode] - volts[e.cathode];\n        const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n        if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n        diode[i] = next;\n      });\n    }\n    let row = nets - 1;\n    elements.forEach((e, i) => {\n      if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n      else if (e.kind === "source") currents[i] = -x[row++];\n      else currents[i] = e.model.is * (Math.exp(diode[i] / (e.model.n * VT)) - 1);\n    });\n    return { converged, iterations, volts, currents };\n  }\n\n  // src/core/protocol.ts\n  function handle(request, now = () => performance.now()) {\n    if (request.type === "ping") return { type: "pong" };\n    if (request.type === "light") {\n      const s = solve(firstLight(request.volts, request.ohms));\n      return {\n        type: "light",\n        current: s.currents[2],\n        reference: referenceCurrent(request.volts, request.ohms),\n        ledVolts: s.volts[2],\n        iterations: s.iterations,\n        converged: s.converged\n      };\n    }\n    const netlist = resistorGrid(request.side, 9);\n    const source = netlist.elements[0];\n    let solution;\n    let solves = 0;\n    let iterations = 0;\n    let converged = true;\n    const start = now();\n    let elapsed = 0;\n    do {\n      if (source.kind === "source") source.volts = 9 + Math.sin(solves / 50);\n      solution = solve(netlist, solution);\n      solves++;\n      iterations += solution.iterations;\n      converged &&= solution.converged;\n      elapsed = now() - start;\n    } while (elapsed < request.milliseconds);\n    return {\n      type: "speed",\n      nets: netlist.nets - 1,\n      solves,\n      perSecond: solves / elapsed * 1e3,\n      iterations: iterations / solves,\n      converged\n    };\n  }\n\n  // src/worker/worker.ts\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n')]
+      ["Web Worker (blob URL)", () => URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var RED_LED = { is: 32e-20, n: 2, maxCurrent: 0.03 };\n\n  // src/core/circuits.ts\n  function resistorGrid(side, volts) {\n    const net = (x, y) => 1 + y * side + x;\n    const elements = [{ kind: "source", plus: net(0, 0), minus: 0, volts, ohms: 0.5 }];\n    for (let y = 0; y < side; y++) {\n      for (let x = 0; x < side; x++) {\n        if (x + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x + 1, y), ohms: 100 });\n        if (y + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x, y + 1), ohms: 100 });\n        if ((y * side + x) % 4 === 3) elements.push({ kind: "diode", anode: net(x, y), cathode: 0, model: RED_LED });\n      }\n    }\n    elements.push({ kind: "resistor", a: net(side - 1, side - 1), b: 0, ohms: 1e3 });\n    return { nets: side * side + 1, elements };\n  }\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    width: 4,\n    height: 1,\n    pins: [{ name: "a", x: 0, y: 0 }, { name: "b", x: 4, y: 0 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { reverseVolts: 5 },\n    elements: ([anode, cathode]) => [{ kind: "diode", anode, cathode, model: RED_LED }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / RED_LED.maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, ohms: 0.5, on: true },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }]\n  };\n  var GROUND = {\n    type: "ground",\n    width: 2,\n    height: 1,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, LED, SUPPLY, GROUND].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-12;\n  var CLOSED_OHMS = 0.01;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q && p !== q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") currents[i] = (e.volts - (volts[e.plus] - volts[e.minus])) / e.ohms;\n        else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    constructor(circuit) {\n      this.compiled = compile(circuit);\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id)\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost(now = () => performance.now()) {\n    let simulation;\n    let pending = 0;\n    const speed = (side, milliseconds) => {\n      const netlist = resistorGrid(side, 9);\n      const source = netlist.elements[0];\n      const solver = new Solver(netlist);\n      let solves = 0;\n      let iterations = 0;\n      let converged = true;\n      const start = now();\n      let elapsed = 0;\n      do {\n        if (source.kind === "source") source.volts = 9 + Math.sin(solves / 50);\n        const solution = solver.solve();\n        solves++;\n        iterations += solution.iterations;\n        converged &&= solution.converged;\n        elapsed = now() - start;\n      } while (elapsed < milliseconds);\n      return { type: "speed", nets: netlist.nets - 1, solves, perSecond: solves / elapsed * 1e3, iterations: iterations / solves, converged };\n    };\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "speed") return speed(request.side, request.milliseconds);\n      if (request.type === "load") simulation = new Simulation(request.circuit);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n'], { type: "text/javascript" }))],
+      ["Web Worker (data URL)", () => "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var RED_LED = { is: 32e-20, n: 2, maxCurrent: 0.03 };\n\n  // src/core/circuits.ts\n  function resistorGrid(side, volts) {\n    const net = (x, y) => 1 + y * side + x;\n    const elements = [{ kind: "source", plus: net(0, 0), minus: 0, volts, ohms: 0.5 }];\n    for (let y = 0; y < side; y++) {\n      for (let x = 0; x < side; x++) {\n        if (x + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x + 1, y), ohms: 100 });\n        if (y + 1 < side) elements.push({ kind: "resistor", a: net(x, y), b: net(x, y + 1), ohms: 100 });\n        if ((y * side + x) % 4 === 3) elements.push({ kind: "diode", anode: net(x, y), cathode: 0, model: RED_LED });\n      }\n    }\n    elements.push({ kind: "resistor", a: net(side - 1, side - 1), b: 0, ohms: 1e3 });\n    return { nets: side * side + 1, elements };\n  }\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    width: 4,\n    height: 1,\n    pins: [{ name: "a", x: 0, y: 0 }, { name: "b", x: 4, y: 0 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { reverseVolts: 5 },\n    elements: ([anode, cathode]) => [{ kind: "diode", anode, cathode, model: RED_LED }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / RED_LED.maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, ohms: 0.5, on: true },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }]\n  };\n  var GROUND = {\n    type: "ground",\n    width: 2,\n    height: 1,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, LED, SUPPLY, GROUND].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-12;\n  var CLOSED_OHMS = 0.01;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q && p !== q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") currents[i] = (e.volts - (volts[e.plus] - volts[e.minus])) / e.ohms;\n        else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    constructor(circuit) {\n      this.compiled = compile(circuit);\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id)\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost(now = () => performance.now()) {\n    let simulation;\n    let pending = 0;\n    const speed = (side, milliseconds) => {\n      const netlist = resistorGrid(side, 9);\n      const source = netlist.elements[0];\n      const solver = new Solver(netlist);\n      let solves = 0;\n      let iterations = 0;\n      let converged = true;\n      const start = now();\n      let elapsed = 0;\n      do {\n        if (source.kind === "source") source.volts = 9 + Math.sin(solves / 50);\n        const solution = solver.solve();\n        solves++;\n        iterations += solution.iterations;\n        converged &&= solution.converged;\n        elapsed = now() - start;\n      } while (elapsed < milliseconds);\n      return { type: "speed", nets: netlist.nets - 1, solves, perSecond: solves / elapsed * 1e3, iterations: iterations / solves, converged };\n    };\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "speed") return speed(request.side, request.milliseconds);\n      if (request.type === "load") simulation = new Simulation(request.circuit);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n')]
     ];
     for (const [route, url] of routes) {
       try {
@@ -366,59 +597,97 @@
         console.warn(route, error);
       }
     }
+    const handle = createHost();
     return { route: "the page itself, no worker", ask: async (request) => handle(request) };
   }
 
   // src/ui/main.ts
-  var SUPPLY = 9;
+  var TICK = 50;
   var values = e12(47, 1e4);
   var $ = (id) => document.getElementById(id);
-  var slider = $("ohms");
-  var power = $("power");
+  var box = (id) => $(id);
+  var slider = box("ohms");
   var speed = $("speed");
-  var amps = (value) => `${(value * 1e3).toFixed(value < 1e-3 ? 3 : 2)} mA`;
+  var replace = $("replace");
+  var amps = (value) => `${(value * 1e3).toFixed(Math.abs(value) < 1e-3 ? 3 : 2)} mA`;
+  var volts = (value) => `${(Math.abs(value) < 5e-4 ? 0 : value).toFixed(3)} V`;
+  var percent = (value) => `${Math.round(value * 100)} %`;
   var ohms = (value) => value >= 1e3 ? `${value / 1e3} k\u03A9` : `${value} \u03A9`;
+  var show = (id, visible) => $(id).toggleAttribute("hidden", !visible);
   var started = startEngine();
-  var latest = 0;
-  async function update() {
-    const value = values[Number(slider.value)];
-    const volts = power.checked ? SUPPLY : 0;
-    const ticket = ++latest;
-    $("value").textContent = ohms(value);
-    colorRings(value).forEach((color, i) => $(`ring${i}`).setAttribute("class", `ring ${color}`));
-    const engine = await started;
-    const result = await engine.ask({ type: "light", volts, ohms: value });
-    if (ticket !== latest || result.type !== "light") return;
-    const current = Math.max(0, result.current);
+  var speeding = false;
+  function render(state) {
+    const { psu1, r1, d1 } = state.modules;
+    const current = Math.max(0, d1.current);
     const glow = Math.min(1, Math.sqrt(current / RED_LED.maxCurrent));
     $("glow").style.opacity = String(glow);
-    $("lens").style.fillOpacity = String(0.35 + 0.65 * glow);
-    $("supply").textContent = power.checked ? `${SUPPLY} V` : "off";
-    $("current").textContent = amps(current);
-    $("vr").textContent = `${(volts - result.ledVolts).toFixed(3)} V`;
-    $("vled").textContent = `${result.ledVolts.toFixed(3)} V`;
-    $("reference").textContent = amps(result.reference);
-    const deviation = Math.abs(result.current - result.reference);
-    $("check").textContent = result.converged && deviation < 1e-6 ? `matches, ${result.iterations} iterations` : `differs by ${deviation.toExponential(1)} A`;
-    $("warning").hidden = current <= RED_LED.maxCurrent;
+    $("lens").style.fillOpacity = d1.broken ? "0.15" : String(0.35 + 0.65 * glow);
+    show("cross", !!d1.broken);
+    $("supply").textContent = box("power").checked ? volts(psu1.volts[0] - psu1.volts[1]).replace(/\.?0+ V$/, " V") : "off";
+    $("current").textContent = amps(r1.current);
+    $("vr").textContent = volts(r1.volts[0] - r1.volts[1]);
+    $("vled").textContent = volts(d1.volts[0] - d1.volts[1]);
+    $("heat").textContent = d1.broken ? "burnt out" : percent(d1.heat);
+    $("rheat").textContent = r1.broken ? "burnt out" : percent(r1.heat);
+    $("time").textContent = `${state.time.toFixed(1)} s`;
+    const warnings = state.warnings.join(" \xB7 ");
+    if ($("warning").textContent !== warnings) $("warning").textContent = warnings;
+    replace.hidden = !r1.broken && !d1.broken;
+  }
+  async function send(request) {
+    const response = await (await started).ask(request);
+    if (response.type === "state") render(response.state);
+    return response;
+  }
+  function label() {
+    const value = values[Number(slider.value)];
+    $("value").textContent = ohms(value);
+    colorRings(value).forEach((color, i) => $(`ring${i}`).setAttribute("class", `ring ${color}`));
+    return value;
+  }
+  function load() {
+    show("back", !box("open").checked);
+    show("bridge", box("short").checked);
+    send({
+      type: "load",
+      circuit: firstLight({ ohms: label(), on: box("power").checked, open: box("open").checked, short: box("short").checked })
+    });
   }
   speed.addEventListener("click", async () => {
     speed.disabled = true;
+    speeding = true;
     $("result").textContent = "Measuring \u2026";
     await new Promise((done) => setTimeout(done, 50));
-    const engine = await started;
-    const result = await engine.ask({ type: "speed", side: 10, milliseconds: 2e3 });
+    const result = await send({ type: "speed", side: 10, milliseconds: 2e3 });
     speed.disabled = false;
+    speeding = false;
     if (result.type !== "speed") return;
     const perSecond = Math.round(result.perSecond);
     $("result").textContent = `${result.nets} nets: ${perSecond.toLocaleString("en")} time steps per second, ${result.iterations.toFixed(1)} iterations per step${result.converged ? "" : ", not always converged"}. With steps of 0.1 ms that is ${(perSecond * 1e-4).toFixed(1)} times real time.`;
   });
   slider.max = String(values.length - 1);
   slider.value = String(values.indexOf(330));
-  slider.addEventListener("input", update);
-  power.addEventListener("change", update);
+  slider.addEventListener("input", () => send({ type: "set", id: "r1", key: "ohms", value: label() }));
+  box("power").addEventListener("change", () => send({ type: "set", id: "psu1", key: "on", value: box("power").checked }));
+  box("open").addEventListener("change", load);
+  box("short").addEventListener("change", load);
+  replace.addEventListener("click", async () => {
+    await send({ type: "replace", id: "r1" });
+    await send({ type: "replace", id: "d1" });
+  });
+  load();
   started.then((engine) => $("route").textContent = `Solver runs in: ${engine.route}`);
-  update();
+  var last = performance.now();
+  var busy = false;
+  setInterval(async () => {
+    const now = performance.now();
+    const milliseconds = now - last;
+    if (busy || speeding) return;
+    last = now;
+    busy = true;
+    await send({ type: "tick", milliseconds });
+    busy = false;
+  }, TICK);
 })();
 </script>
 </body>

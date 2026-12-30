@@ -4,10 +4,11 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phase 1 (first light) done: a fixed circuit of supply, resistor and LED. See [ToDo.md](ToDo.md).
+**Status:** Phase 2 (core) in test: modules, nets, limits and time steps, shown with a fixed circuit. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. Move the resistor slider and watch the LED.
+Too small a resistor burns the LED out, **Replace** brings a new one. You can also open or short the circuit.
 **Run** measures how fast the solver is.
 
 ## Idea
