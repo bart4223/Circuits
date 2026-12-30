@@ -4,7 +4,11 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phase 0 (planning). There is no code yet. See [ToDo.md](ToDo.md).
+**Status:** Phase 1 (first light): a fixed circuit of supply, resistor and LED. See [ToDo.md](ToDo.md).
+
+## Quick start
+Open `dist/Circuits.html` in a browser. Move the resistor slider and watch the LED.
+**Run** measures how fast the solver is.
 
 ## Idea
 [Sonority](https://github.com/bart4223/Sonority) is a rack of modules with cables. Circuits takes the same
@@ -68,6 +72,13 @@ feel to the electronics bench, with two differences:
 - Radio frequency, tolerances, temperature effects
 
 ## Under the hood (draft)
+### Build
+```
+npm install
+npm test        # core tests
+npm run check   # type check
+npm run build   # dist/Circuits.html
+```
 ### Domain
 | Term | Meaning |
 |---|---|
