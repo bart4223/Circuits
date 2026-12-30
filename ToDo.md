@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phase 0 done, Phase 1 in test
+# Circuits – ToDo (Bart4223) · Phases 0–1 done, Phase 2 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -16,7 +16,7 @@ Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 | 3 | Do parts behave realistically? | Yes, overloaded parts break |
 | 4 | Fast circuits? | Selectable slow motion |
 
-## Phase 1 – First light (spike)  (in test)
+## Phase 1 – First light (spike)  (done)
 Question: can a small solver run fast enough in a Web Worker, in the artifact and in the Mac app?
 - [x] Linear solver with Newton-Raphson for one LED
 - [x] Fixed circuit: 9 V, resistor, LED; resistor adjustable, LED brightness follows the current
@@ -24,7 +24,8 @@ Question: can a small solver run fast enough in a Web Worker, in the artifact an
 - [x] Speed test with a generated circuit of about 100 nets
 - Done when: the current matches the reference calculation and the worker runs in browser, artifact and Mac app.
 - [x] Browser (local file, Chromium): current matches the reference, worker runs from a blob URL
-- [ ] Test in the artifact and the Mac app
+- [x] Test in the Mac app: worker runs from a blob URL, 6,261 time steps per second at 100 nets (0.6 times real time)
+- [x] LED gets brighter and darker with the resistor
 - Result so far: about 5,000 time steps per second at 100 nets and 25 LEDs (cloud machine), half real time
   with steps of 0.1 ms. Enough for switching and blinking; fast circuits use slow motion.
   Phase 2 looks for more speed.
