@@ -45,10 +45,11 @@ export async function startEngine(): Promise<Engine> {
   for (const [route, url] of routes) {
     try {
       return await connect(url(), route);
-    } catch (error) {
-      console.warn(route, error);
+    } catch {
+      // some views forbid workers, that is expected there
     }
   }
+  console.info("No Web Worker here, the simulation runs in the page itself");
   const handle = createHost();
   return { route: "the page itself, no worker", ask: async (request) => handle(request) };
 }
