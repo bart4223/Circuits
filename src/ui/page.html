@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Circuits</title>
-<meta name="claude:search" content="Circuits is a tinkering board for electronic circuits. Place a supply, resistors, LEDs and ground on a grid, wire their pins and watch the circuit run. Too much current burns parts out.">
+<meta name="claude:search" content="Circuits is a tinkering board for electronic circuits. Place a supply, batteries, multimeters, resistors, LEDs and ground on a grid, wire their pins and watch the circuit run. Too much current burns parts out.">
 <style>
   :root { color-scheme:light dark; --bg:#d9d9de; --board:#c9c9d0; --dots:#9b9ba4; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0; --warn:#b3261e; --case:#f4f4f6; }
   @media (prefers-color-scheme:dark) { :root { --bg:#121214; --board:#1c1c1f; --dots:#4a4a52; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#62626b; --accent:#5aa9ff; --warn:#ff6b60; --case:#33333a; } }
@@ -45,6 +45,22 @@
   .module.hot .hit { fill:rgb(255 120 0 / calc(var(--heat) * .55)); }
   .module.blocked .hit { stroke:var(--warn); stroke-dasharray:none; }
   .pot { fill:#3d6ea8; stroke:#1f3d63; stroke-width:1.5; }
+  .cell { fill:#444a55; stroke:#1d2027; stroke-width:1.5; }
+  .cell.c15 { fill:#2f6f4f; } .cell.c45 { fill:#8a5a2b; }
+  #board .module:has(.cell) text:not(.name) { fill:#fff; }
+  #board .module:has(.cell) .symbol { stroke:#fff; }
+  #board .display.second { font-size:12px; fill:var(--muted); }
+  #board .module.limited .display.second { fill:var(--warn); font-weight:700; }
+  .module.broken .cell { fill:#2a1d14; }
+  .screen { fill:#c9d8b6; stroke:#6c7a5a; }
+  #board .screen + .display { fill:#1c2416; }
+  .mode { cursor:pointer; }
+  .mode circle { fill:var(--panel); stroke:var(--line); stroke-width:1.5; }
+  .mode.active circle { fill:var(--accent); stroke:var(--accent); }
+  #board .mode.active text { fill:#fff; }
+  #inspector .presets { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; }
+  #inspector .presets button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #inspector input[type=number] { width:70px; font:inherit; padding:2px 4px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); }
   .knob { cursor:grab; }
   .knob circle { fill:#e8e6df; stroke:#777; stroke-width:1.5; }
   .knob path { stroke:#222; stroke-width:3; stroke-linecap:round; }
@@ -127,7 +143,7 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
+    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group"><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button></span>
   <span class="group">
@@ -169,7 +185,9 @@
       <dt>resistor</dt><dd>pins <code>a</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>watts</code> 0.05 to 100</dd>
       <dt>pot</dt><dd>pins <code>a</code>, <code>wiper</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>position</code> 0 to 100, <code>watts</code> 0.05 to 100</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
-      <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>
+      <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>limit</code> 0.001 to 3 A, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>
+      <dt>battery</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>cell</code> 1.5V, 4.5V, 9V</dd>
+      <dt>meter</dt><dd>pins <code>v</code>, <code>com</code> · <code>mode</code> volts, amps, ohms</dd>
       <dt>ground</dt><dd>pin <code>gnd</code></dd>
       <dt>breadboard</dt><dd>holes <code>a1</code> to <code>j30</code>, rails <code>tp</code>, <code>tn</code> (top), <code>bp</code>, <code>bn</code> (bottom) with 1 to 30. A leg in a hole is connected.</dd>
       <dt>wires</dt><dd>[from, to, colour, bend, thickness], the last two are optional, bend <code>[0, 0]</code> is straight, thickness 3 to 12; pins as <code>"r1.a"</code>; red, blue, yellow, green, orange, violet, black, white</dd>

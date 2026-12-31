@@ -67,10 +67,10 @@ export function compile(circuit: Circuit): Compiled {
     wired.add(from).add(to);
   }
 
-  // Ground symbols decide what 0 V is. Without one it is the minus pole of the first supply.
+  // Ground symbols decide what 0 V is. Without one it is the minus pole of the first supply or battery.
   const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));
   if (!grounds.length) {
-    const supply = circuit.modules.find((part) => part.type === "supply");
+    const supply = circuit.modules.find((part) => part.type === "supply") ?? circuit.modules.find((part) => part.type === "battery");
     if (supply) grounds.push(find(`${supply.id}.minus`));
   }
   const numbers = new Map<string, number>(grounds.map((root) => [root, 0]));

@@ -48,12 +48,63 @@ export const LED: ModuleType = {
 
 export const SUPPLY: ModuleType = {
   type: "supply",
+  upright: true,
   width: 6,
   height: 8,
   pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],
-  settings: { volts: 9, ohms: 0.5, on: true },
-  elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }],
+  settings: { volts: 9, limit: 1, ohms: 0.5, on: true },
+  elements: ([plus, minus], s) =>
+    [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }],
 };
+
+/** Batteries have no limit, only a resistance inside, and suffer if more than `amps` flows. */
+export const CELLS = {
+  "1.5V": { name: "1.5 V AA", volts: 1.5, ohms: 0.2, amps: 3 },
+  "4.5V": { name: "4.5 V flat", volts: 4.5, ohms: 0.5, amps: 2 },
+  "9V": { name: "9 V block", volts: 9, ohms: 2, amps: 1 },
+};
+export type Cell = keyof typeof CELLS;
+
+export const BATTERY: ModuleType = {
+  type: "battery",
+  upright: true,
+  width: 4,
+  height: 6,
+  pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],
+  settings: { cell: "9V" },
+  elements: ([plus, minus], s) => {
+    const { volts, ohms } = CELLS[s.cell as Cell];
+    return [{ kind: "source", plus, minus, volts, ohms }];
+  },
+  loads: ({ currents }, s) => [{ what: "current", ratio: Math.abs(currents[0]) / CELLS[s.cell as Cell].amps }],
+};
+
+export const METER_MODES = ["volts", "amps", "ohms"];
+export const METER = { inputOhms: 1e7, shuntOhms: 0.1, fuseAmps: 0.4, testVolts: 1, testOhms: 1000 };
+
+export const MULTIMETER: ModuleType = {
+  type: "meter",
+  upright: true,
+  width: 6,
+  height: 8,
+  pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],
+  settings: { mode: "volts" },
+  elements: ([a, b], s) => {
+    // to measure a resistance it drives a small current through it
+    if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];
+    return [{ kind: "resistor", a, b, ohms: s.mode === "amps" ? METER.shuntOhms : METER.inputOhms }];
+  },
+  loads: ({ currents }, s) => [{ what: "current", ratio: s.mode === "amps" ? Math.abs(currents[0]) / METER.fuseAmps : 0 }],
+};
+
+/** What the display shows as a number in the unit of its mode, Infinity for out of range. */
+export function meterValue(mode: string, volts: number, current: number): number {
+  if (mode === "volts") return volts;
+  if (mode === "amps") return current;
+  const ohms = volts / current;
+  // a negative value means that there is a voltage from outside
+  return current > 0 && ohms > 2e7 ? Infinity : ohms;
+}
 
 export const GROUND: ModuleType = {
   type: "ground",
@@ -87,5 +138,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [RESISTOR, POT, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [RESISTOR, POT, LED, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

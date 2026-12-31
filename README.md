@@ -6,14 +6,14 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phases 0–4 and 10 done, Phase 5 (bench instruments) next. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–4 and 10 done, Phase 5 (bench instruments) in test. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
 
 | Action | How |
 |---|---|
-| Add a module | **+ Supply**, **+ Resistor**, **+ Potentiometer**, **+ LED**, **+ Ground**, **+ Breadboard** |
+| Add a module | **+ Supply**, **+ Battery**, **+ Multimeter**, **+ Resistor**, **+ Potentiometer**, **+ LED**, **+ Ground**, **+ Breadboard** |
 | Plug in | Drag a resistor, potentiometer, LED or ground onto the breadboard so that its legs sit in holes |
 | Connected holes | Hover over a hole |
 | Move | Drag it, or select it and use the arrow keys |
@@ -24,6 +24,8 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Move a wire | Select it and drag one of its ends to another pin |
 | Shape a wire | Select it and drag its middle; **Straight**, **Hanging** and **All like this** are in the panel |
 | Wire thickness | Select the wire and use the **Thickness** slider |
+| Supply | Turn the **V** and **A limit** knobs type the numbers in the panel or pick 1.5, 3.3, 5, 9, 12 or 24 V |
+| Multimeter | Wire **COM** and **VΩA**, pick **V**, **A** or **Ω** on the meter; **A** goes in series and has a 400 mA fuse |
 | Resistor value | Select the resistor |
 | Potentiometer | Select it, choose the value, turn its knob with the mouse or use the slider |
 | LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |

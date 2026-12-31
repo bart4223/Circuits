@@ -40,7 +40,7 @@ export interface Board {
 
 export const EMPTY: Board = { modules: [], wires: [] };
 export const WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
-const PREFIX: Record<string, string> = { resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb" };
+const PREFIX: Record<string, string> = { resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm" };
 
 export const circuitOf = (board: Board): Circuit => ({
   modules: board.modules,
@@ -195,7 +195,7 @@ export function moveModule(board: Board, id: string, x: number, y: number): Boar
 
 /** Turns a module a quarter clockwise around its middle, and moves it if it no longer fits. */
 export function rotateModule(board: Board, id: string): Board {
-  if (board.modules.some((m) => m.id === id && CATALOG[m.type].holes)) return board;
+  if (board.modules.some((m) => m.id === id && (CATALOG[m.type].holes || CATALOG[m.type].upright))) return board;
   return change(board, id, (module) => {
     const before = sizeOf(module);
     const turned = { ...module, rotation: ((module.rotation + 1) % 4) as Rotation };
@@ -224,7 +224,9 @@ export const setLabel = (board: Board, id: string, label: string): Board =>
 /** Red from the plus pole, blue to the minus pole or ground, otherwise the colours take turns. */
 function colorFor(board: Board, from: string, to: string): number {
   const pins = [from, to];
-  if (pins.some((p) => (p.startsWith("psu") && p.endsWith(".plus")) || /\.[tb]p\d+$/.test(p))) return 0;
+  if (pins.some((p) => /^dmm\d*\.com$/.test(p))) return WIRE_COLORS.indexOf("black");
+  if (pins.some((p) => /^dmm\d*\.v$/.test(p))) return 0;
+  if (pins.some((p) => ((p.startsWith("psu") || p.startsWith("bat")) && p.endsWith(".plus")) || /\.[tb]p\d+$/.test(p))) return 0;
   if (pins.some((p) => p.endsWith(".minus") || p.endsWith(".gnd") || /\.[tb]n\d+$/.test(p))) return 1;
   return 2 + (board.wires.length % 4);
 }

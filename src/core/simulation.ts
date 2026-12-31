@@ -16,6 +16,8 @@ export interface ModuleState {
   /** 0 is cold, 1 burns out. */
   heat: number;
   broken?: Load["what"];
+  /** A supply at its current limit. */
+  limited?: boolean;
 }
 
 export interface State {
@@ -113,10 +115,14 @@ export class Simulation {
         current,
         heat: this.heat.get(part.id) ?? 0,
         broken: this.broken.get(part.id),
+        limited: !!solution.limited[part.first] && netlist.elements[part.first]?.kind === "source",
       };
       const source = netlist.elements[part.first];
       if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;
-      if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);
+      const short = source.plus === source.minus || current > SHORT_AMPS;
+      const limited = modules[part.id].limited;
+      if (short || (limited && Math.abs(reading.volts[0] - reading.volts[1]) < 0.5)) warnings.push(`Short circuit at ${part.id}`);
+      else if (limited) warnings.push(`${part.id} limits the current`);
       else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);
     }
     for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);

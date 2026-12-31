@@ -32,6 +32,8 @@ export interface ModuleType {
   strips?: string[][];
   /** Parts with legs that fit into the holes of a breadboard. */
   pluggable?: boolean;
+  /** Instruments stand upright and cannot be turned. */
+  upright?: boolean;
   /** Its pins are holes that parts can be plugged into. */
   holes?: boolean;
   /** The electrical primitives. `nets` has the net of every pin, in the order of `pins`. */

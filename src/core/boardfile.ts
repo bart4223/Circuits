@@ -1,15 +1,18 @@
 // Circuit files as JSON: writing, and checking with readable messages.
 import { LABEL_LENGTH, WIRE_COLORS, WIRE_WIDTHS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
-import { CATALOG } from "./catalog.ts";
+import { CATALOG, CELLS, METER_MODES } from "./catalog.ts";
 import { LED_COLORS } from "./led.ts";
 import type { Settings } from "./module.ts";
 
+/** Allowed values of the settings that are words. */
+const CHOICES: Record<string, string[]> = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES };
 /** Allowed values of the settings that are numbers. */
 export const LIMITS: Record<string, [number, number]> = {
   ohms: [1, 1e7],
   watts: [0.05, 100],
   position: [0, 100],
   volts: [0, 30],
+  limit: [0.001, 3],
   reverseVolts: [1, 100],
 };
 /** The resistance inside a supply shares its name with the value of a resistor but has its own range. */
@@ -86,8 +89,8 @@ export function check(text: string): Check {
         notes.push(`${id}: the setting "${key}" is ignored`);
         continue;
       }
-      if (key === "color") {
-        if (!(LED_COLORS as unknown[]).includes(value)) errors.push(`${id}: "color" must be one of ${LED_COLORS.join(", ")}`);
+      if (Object.hasOwn(CHOICES, key)) {
+        if (!(CHOICES[key] as unknown[]).includes(value)) errors.push(`${id}: "${key}" must be one of ${CHOICES[key].join(", ")}`);
         else values[key] = value as string;
       } else if (typeof values[key] === "boolean") {
         if (typeof value !== "boolean") errors.push(`${id}: "${key}" must be true or false`);
@@ -98,7 +101,9 @@ export function check(text: string): Check {
         else values[key] = value;
       }
     }
-    let module: BoardModule = { id, type, x: at[0], y: at[1], rotation: ((turn as number) / 90) as Rotation, settings: values };
+    const upright = !!CATALOG[type].upright;
+    if (upright && turn !== 0) notes.push(`${id} cannot be turned and stands upright`);
+    let module: BoardModule = { id, type, x: at[0], y: at[1], rotation: (upright ? 0 : (turn as number) / 90) as Rotation, settings: values };
     if (label.trim()) module.label = label.trim();
     if (!isFree(board, module)) {
       module = freeSpot(board, module);

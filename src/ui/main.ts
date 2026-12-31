@@ -3,7 +3,7 @@ import {
   removeWire, riders, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
-import { CATALOG, potSections } from "../core/catalog.ts";
+import { CATALOG, CELLS, METER, meterValue, potSections } from "../core/catalog.ts";
 import { e12 } from "../core/colorcode.ts";
 import { History } from "../core/history.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
@@ -13,9 +13,11 @@ import type { State } from "../core/simulation.ts";
 import { startEngine } from "./engine.ts";
 import { saveText } from "./files.ts";
 import { drawIcon } from "./icon.ts";
-import { NAMES, UNIT, formatOhms, knobAngle, moduleMarkup, wireMiddle, wirePath } from "./view.ts";
+import { NAMES, UNIT, formatOhms, knobAngle, moduleMarkup, wireMiddle, wirePath, KNOBS, type Knob } from "./view.ts";
 
 const TICK = 50;
+/** The voltages that are used most often. */
+const PRESETS = [1.5, 3.3, 5, 9, 12, 24];
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const svg = $<SVGSVGElement>("board");
 const world = $<SVGGElement>("world");
@@ -61,6 +63,12 @@ function keep() {
 function changed() {
   history.push({ board, name });
   keep();
+  historyButtons();
+}
+
+function historyButtons() {
+  $<HTMLButtonElement>("undo").disabled = !history.canUndo;
+  $<HTMLButtonElement>("redo").disabled = !history.canRedo;
 }
 
 const status = (message: string) => ($("status").textContent = message);
@@ -146,8 +154,7 @@ function draw() {
   const order = [...board.modules].sort((a, b) => Number(!CATALOG[a.type].holes) - Number(!CATALOG[b.type].holes));
   $<SVGGElement>("modules").innerHTML = order.map((m) => moduleMarkup(m, !!breadboardOf(board, m))).join("");
   drawWires();
-  $<HTMLButtonElement>("undo").disabled = !history.canUndo;
-  $<HTMLButtonElement>("redo").disabled = !history.canRedo;
+  historyButtons();
   $("empty").hidden = board.modules.length > 0;
   inspect();
   live();
@@ -169,24 +176,56 @@ function live() {
       element.style.setProperty("--glow", String(glow));
     }
     if (module.type === "supply") {
-      const display = element.querySelector(".display")!;
+      const [display, second] = element.querySelectorAll(".display");
       const volts = s && module.settings.on ? Math.abs(s.volts[0] - s.volts[1]) : 0;
       display.textContent = module.settings.on ? `${volts.toFixed(2)} V` : "off";
+      // when off it shows what is set
+      second.textContent = !module.settings.on ? `${module.settings.volts} V set`
+        : s?.limited ? `CC ${format(s.current, "A")}` : format(s?.current ?? 0, "A");
       element.classList.toggle("on", !!module.settings.on);
+      element.classList.toggle("limited", !!module.settings.on && !!s?.limited);
     }
+    if (module.type === "meter") element.querySelector(".display")!.textContent = metered(module);
   }
   const warnings = state?.warnings.join(" · ") ?? "";
   if ($("warnings").textContent !== warnings) $("warnings").textContent = warnings;
   readings();
 }
 
-/** Turns a potentiometer without drawing anything anew. The caller tells the history when it is done. */
-function turn(id: string, position: number) {
-  board = setSetting(board, id, "position", position);
-  world.querySelector(`.module[data-id="${id}"] .knob`)?.setAttribute("transform", `rotate(${knobAngle(position)} 40 22)`);
-  const slider = document.getElementById("position") as HTMLInputElement | null;
-  if (slider && selected && "module" in selected && selected.module === id) slider.value = String(position);
-  send({ type: "set", id, key: "position", value: position });
+/** A number with its unit and a fitting prefix. */
+function format(value: number, unit: string): string {
+  const size = Math.abs(value);
+  const [factor, prefix] = size >= 1e6 ? [1e-6, "M"] : size >= 1000 ? [1e-3, "k"] : size >= 1 || size < 5e-7 ? [1, ""] : size >= 1e-3 ? [1e3, "m"] : [1e6, "µ"];
+  return `${Number((value * factor).toFixed(size < 5e-7 ? 0 : 3)).toPrecision(4)} ${prefix}${unit}`;
+}
+
+/** What the display of a multimeter says. */
+function metered(module: BoardModule): string {
+  const s = state?.modules[module.id];
+  if (s?.broken) return "FUSE";
+  if (!s) return "";
+  const mode = String(module.settings.mode);
+  const value = meterValue(mode, s.volts[0] - s.volts[1], s.current);
+  if (mode !== "ohms") return format(value, mode === "volts" ? "V" : "A");
+  if (value === Infinity) return "OL";
+  // a voltage from outside drives the current backwards or beyond the test voltage
+  const outside = s.current < 0 || s.volts[0] - s.volts[1] < -0.001 || s.volts[0] - s.volts[1] > METER.testVolts + 0.001;
+  return outside ? "Err" : format(value, "Ω");
+}
+
+/** Turns a knob without drawing anything anew. The caller tells the history when it is done. */
+function turn(id: string, key: Knob, value: number) {
+  board = setSetting(board, id, key, value);
+  const dial = world.querySelector<SVGGElement>(`.module[data-id="${id}"] .knob[data-knob="${key}"]`);
+  dial?.setAttribute("transform", `rotate(${knobAngle(key, value)} ${dial.dataset.center})`);
+  const input = document.getElementById(key) as HTMLInputElement | null;
+  if (input && selected && "module" in selected && selected.module === id) input.value = String(Number((value * Number(input.dataset.scale ?? 1)).toPrecision(4)));
+  if (key === "volts" && selected && "module" in selected && selected.module === id) {
+    for (const preset of inspector.querySelectorAll<HTMLButtonElement>("[data-volts]")) {
+      preset.setAttribute("aria-pressed", String(Number(preset.dataset.volts) === value));
+    }
+  }
+  send({ type: "set", id, key, value });
 }
 
 // ---- inspector ----
@@ -232,7 +271,18 @@ function inspect() {
     settings = `<div class="row">${swatches}</div><p class="muted">About ${FORWARD_VOLTS[color].toFixed(1)} V at 20 mA, at most 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
   }
   if (module.type === "supply") {
-    settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label><p class="muted">${module.settings.volts} V, inside ${module.settings.ohms} Ω</p>`;
+    settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label>
+      <label class="row">Voltage <input type="number" id="volts" min="0" max="30" step="0.1" value="${module.settings.volts}"> V</label>
+      <div class="row presets">${PRESETS.map((v) => `<button data-volts="${v}" aria-pressed="${v === module.settings.volts}">${v} V</button>`).join("")}</div>
+      <label class="row">Limit <input type="number" id="limit" min="1" max="3000" step="1" data-scale="1000" value="${Number(module.settings.limit) * 1000}"> mA</label>
+      <p class="muted">At the limit (CC) the voltage drops. Inside ${module.settings.ohms} Ω</p>`;
+  }
+  if (module.type === "battery") {
+    settings = `<label class="row">Type <select id="cell">${Object.entries(CELLS).map(([key, c]) => `<option value="${key}"${key === module.settings.cell ? " selected" : ""}>${c.name}</option>`).join("")}</select></label>
+      <p class="muted">No current limit: more than ${CELLS[module.settings.cell as keyof typeof CELLS].amps} A damages it. It does not run down.</p>`;
+  }
+  if (module.type === "meter") {
+    settings = `<p class="muted">Wire COM and VΩA to what you want to measure. <b>V</b> across a part, <b>A</b> in series (fuse ${METER.fuseAmps * 1000} mA), <b>Ω</b> on a part without power.</p>`;
   }
   const holes = !!CATALOG[module.type].holes;
   if (holes) settings = `<p class="muted">The five holes of a column are connected, above and below the trough separately. The rails + and − are connected along their whole length.</p>`;
@@ -240,7 +290,7 @@ function inspect() {
   if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
   inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
     <label class="row">Name <input id="label" maxlength="${LABEL_LENGTH}" size="16" placeholder="${module.id}"></label>${settings}<dl id="readings"></dl>
-    <div class="row">${holes ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
+    <div class="row">${holes || CATALOG[module.type].upright ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
   const label = $<HTMLInputElement>("label");
   label.value = module.label ?? "";
   label.addEventListener("change", () => commit(setLabel(board, id, label.value), false));
@@ -250,9 +300,22 @@ function inspect() {
   $("value")?.addEventListener("change", (e) => set(id, "ohms", Number((e.target as HTMLSelectElement).value)));
   // while the slider moves only the knob is redrawn, and Undo gets one step when it is let go
   $("position")?.addEventListener("input", (e) => {
-    turn(id, Number((e.target as HTMLInputElement).value));
+    turn(id, "position", Number((e.target as HTMLInputElement).value));
   });
   $("position")?.addEventListener("change", changed);
+  for (const key of ["volts", "limit"]) {
+    $(key)?.addEventListener("change", (e) => {
+      const input = e.target as HTMLInputElement;
+      const scale = Number(input.dataset.scale ?? 1);
+      const value = Math.min(Number(input.max), Math.max(Number(input.min), Number(input.value) || 0));
+      input.value = String(value);
+      turn(id, key as Knob, value / scale);
+      changed();
+    });
+  }
+  $("cell")?.addEventListener("change", (e) => {
+    set(id, "cell", (e.target as HTMLSelectElement).value);
+  });
   $("on")?.addEventListener("change", (e) => set(id, "on", (e.target as HTMLInputElement).checked));
 }
 
@@ -265,6 +328,7 @@ function readings() {
   if (!module || !s || !list || CATALOG[module.type].holes) return;
   const rows: [string, string][] = [];
   if (module.type === "ground") rows.push(["Voltage", "0 V"]);
+  else if (module.type === "meter") rows.push(["Reading", metered(module)], ["Fuse", s.broken ? "blown" : "ok"]);
   else if (module.type === "pot") {
     const [first, second] = potSections(Number(module.settings.ohms), Number(module.settings.position));
     const ohms = (v: number) => formatOhms(Math.round(v));
@@ -283,7 +347,13 @@ function readings() {
 inspector.addEventListener("click", (event) => {
   const button = (event.target as HTMLElement).closest("button");
   if (!button || !selected) return;
-  if (button.dataset.shape && "wire" in selected) {
+  if (button.dataset.volts && "module" in selected) {
+    const volts = Number(button.dataset.volts);
+    if (board.modules.find((m) => m.id === (selected as { module: string }).module)?.settings.volts === volts) return;
+    turn(selected.module, "volts", volts);
+    changed();
+  }
+  else if (button.dataset.shape && "wire" in selected) {
     const { wire } = selected;
     const shape = button.dataset.shape;
     commit(shape === "all" ? styleAll(board, wire) : bendWire(board, wire, shape === "straight" ? [0, 0] : undefined), false);
@@ -304,7 +374,7 @@ type Drag =
   | { kind: "module"; module: BoardModule; x: number; y: number; to: { x: number; y: number } }
   | { kind: "wire"; from: string; moved: boolean; origin: string }
   | { kind: "bend"; index: number; before: Board }
-  | { kind: "knob"; id: string; center: { x: number; y: number }; angle: number; position: number; start: number };
+  | { kind: "knob"; id: string; key: Knob; center: { x: number; y: number }; angle: number; turned: number; start: number };
 
 let drag: Drag | undefined;
 /** The pin of a wire that was started by a click. */
@@ -369,6 +439,12 @@ svg.addEventListener("pointerdown", (event) => {
   drop();
   const power = target.closest<SVGElement>("[data-power]")?.dataset.power;
   if (power) return set(power, "on", !board.modules.find((m) => m.id === power)!.settings.on);
+  const mode = target.closest<SVGElement>("[data-mode]");
+  if (mode) {
+    const meter = mode.closest<SVGElement>(".module")!.dataset.id!;
+    selected = { module: meter };
+    return set(meter, "mode", mode.dataset.mode!);
+  }
 
   const bend = target.dataset.bend;
   if (bend !== undefined) {
@@ -383,13 +459,14 @@ svg.addEventListener("pointerdown", (event) => {
   const id = target.closest<SVGElement>(".module")?.dataset.id;
   const start = local(event);
   svg.setPointerCapture(event.pointerId);
-  const knob = target.closest(".knob");
+  const knob = target.closest<SVGElement>(".knob");
   if (id && knob) {
     const box = knob.querySelector("circle")!.getBoundingClientRect();
     const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-    const position = Number(board.modules.find((m) => m.id === id)!.settings.position);
+    const key = knob.dataset.knob as Knob;
+    const value = Number(board.modules.find((m) => m.id === id)!.settings[key]);
     selected = { module: id };
-    drag = { kind: "knob", id, center, angle: bearing(event, center), position, start: position };
+    drag = { kind: "knob", id, key, center, angle: bearing(event, center), turned: Math.min(1, KNOBS[key].toTurn(value)), start: value };
     drawWires();
     inspect();
     live();
@@ -436,8 +513,8 @@ svg.addEventListener("pointermove", (event) => {
     const angle = bearing(event, drag.center);
     const step = ((angle - drag.angle + 540) % 360) - 180;
     drag.angle = angle;
-    drag.position = Math.min(100, Math.max(0, drag.position + step / 2.7));
-    turn(drag.id, Math.round(drag.position));
+    drag.turned = Math.min(1, Math.max(0, drag.turned + step / 270));
+    turn(drag.id, drag.key, KNOBS[drag.key].fromTurn(drag.turned));
   } else if (drag.kind === "wire") {
     drag.moved = true;
     preview(inWorld(p));
@@ -477,7 +554,7 @@ svg.addEventListener("pointerup", (event) => {
     if (board !== done.before) changed();
     draw();
   } else if (done.kind === "knob") {
-    if (Math.round(done.position) !== done.start) changed();
+    if (Number(board.modules.find((m) => m.id === done.id)?.settings[done.key]) !== done.start) changed();
   } else if (done.kind === "wire") {
     const pin = document.elementFromPoint(event.clientX, event.clientY)?.closest<SVGElement>("[data-pin]")?.dataset.pin;
     // a click without dragging keeps the wire in the hand until the next pin

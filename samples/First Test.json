@@ -1,16 +1,17 @@
 {
   "circuits": 1,
-  "name": "First light",
+  "name": "Dimmer",
   "modules": [
-    { "id": "psu1", "type": "supply", "label": "Saft", "at": [2, 3] },
+    { "id": "psu1", "type": "supply", "label": "Saft", "at": [-4, 5], "settings": { "volts": 5 } },
     { "id": "bb1", "type": "breadboard", "label": "Testboard", "at": [12, 1] },
     { "id": "r1", "type": "resistor", "label": "R1", "at": [17, 6] },
-    { "id": "d1", "type": "led", "label": "LED", "at": [21, 7], "settings": { "color": "green" } }
+    { "id": "d1", "type": "led", "label": "LED", "at": [26, 6] }
   ],
   "wires": [
-    ["psu1.plus", "bb1.tp1", "red"],
-    ["psu1.minus", "bb1.tn1", "blue"],
-    ["bb1.tp5", "bb1.a5", "red"],
-    ["bb1.a11", "bb1.tn11", "blue"]
+    ["psu1.plus", "bb1.tp1", "red", [0, 0], 3],
+    ["psu1.minus", "bb1.tn1", "blue", [0, 0], 3],
+    ["bb1.tp5", "bb1.a5", "red", [0, 0], 3],
+    ["d1.cathode", "bb1.tn16", "blue", [0, 0], 3],
+    ["d1.anode", "bb1.c9", "green", [0, 0], 3]
   ]
 }

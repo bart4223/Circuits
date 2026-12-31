@@ -8,7 +8,8 @@ import { VT, type LedModel } from "./led.ts";
 export type Element = { broken?: boolean } & (
   | { kind: "resistor"; a: number; b: number; ohms: number }
   | { kind: "switch"; a: number; b: number; closed: boolean }
-  | { kind: "source"; plus: number; minus: number; volts: number; ohms: number }
+  /** With a `limit` it never delivers more current than that, and lets its voltage drop instead. */
+  | { kind: "source"; plus: number; minus: number; volts: number; ohms: number; limit?: number }
   | { kind: "current"; from: number; to: number; amps: number }
   | { kind: "diode"; anode: number; cathode: number; model: LedModel }
 );
@@ -25,6 +26,8 @@ export interface Solution {
   volts: Float64Array;
   /** Current through every element: a to b, anode to cathode, from to to, or out of the plus pole. */
   currents: Float64Array;
+  /** 1 for a source that is at its current limit. */
+  limited: Uint8Array;
 }
 
 const MAX_ITERATIONS = 100;
@@ -32,6 +35,8 @@ const TOLERANCE = 1e-7;
 /** A very high resistance from every net to ground, so that an unconnected part does not break the system. */
 const GMIN = 1e-11;
 const CLOSED_OHMS = 0.01;
+/** A source at its limit is not an ideal current source, so that two of them in a row stay solvable. */
+const LIMITED_SIEMENS = 1e-6;
 
 const terminals = (e: Element): [number, number] =>
   e.kind === "source" ? [e.plus, e.minus]
@@ -81,6 +86,7 @@ export class Solver {
       iterations: 0,
       volts: new Float64Array(netlist.nets),
       currents: new Float64Array(netlist.elements.length),
+      limited: new Uint8Array(netlist.elements.length),
     };
   }
 
@@ -104,7 +110,7 @@ export class Solver {
   solve(): Solution {
     const { nets, elements } = this.netlist;
     const { a, base, fixed, x, diode, solution } = this;
-    const { volts, currents } = solution;
+    const { volts, currents, limited } = solution;
     const used = this.plan.used;
 
     // everything that is linear does not change while iterating
@@ -117,6 +123,8 @@ export class Solver {
       else if (e.kind === "switch") {
         if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);
       } else if (e.kind === "source") {
+        // one with a limit changes its behaviour while iterating
+        if (e.limit !== undefined) continue;
         this.conductance(base, e.plus, e.minus, 1 / e.ohms);
         this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);
       } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);
@@ -128,6 +136,15 @@ export class Solver {
       iterations++;
       for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];
       x.set(fixed);
+      for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
+        if (e.kind !== "source" || e.limit === undefined || e.broken) continue;
+        const g = limited[i] ? LIMITED_SIEMENS : 1 / e.ohms;
+        // the current at 0 V between the poles
+        const amps = limited[i] ? e.limit + g * (e.volts - e.limit * e.ohms) : e.volts / e.ohms;
+        this.conductance(a, e.plus, e.minus, g);
+        this.inject(x, e.minus, e.plus, amps);
+      }
       for (let i = 0; i < elements.length; i++) {
         const e = elements[i];
         if (e.kind !== "diode" || e.broken) continue;
@@ -147,6 +164,15 @@ export class Solver {
       }
       for (let i = 0; i < elements.length; i++) {
         const e = elements[i];
+        if (e.kind !== "source" || e.limit === undefined || e.broken) continue;
+        // above this voltage the limit is not reached
+        const over = volts[e.plus] - volts[e.minus] > e.volts - e.limit * e.ohms + TOLERANCE;
+        const next = over ? 0 : 1;
+        if (next !== limited[i]) converged = false;
+        limited[i] = next;
+      }
+      for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
         if (e.kind !== "diode" || e.broken) continue;
         const wanted = volts[e.anode] - volts[e.cathode];
         const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);
@@ -160,7 +186,12 @@ export class Solver {
       if (e.broken) currents[i] = 0;
       else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;
       else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;
-      else if (e.kind === "source") currents[i] = (e.volts - (volts[e.plus] - volts[e.minus])) / e.ohms;
+      else if (e.kind === "source") {
+        const v = volts[e.plus] - volts[e.minus];
+        currents[i] = limited[i] && e.limit !== undefined
+          ? e.limit + LIMITED_SIEMENS * (e.volts - e.limit * e.ohms - v)
+          : (e.volts - v) / e.ohms;
+      }
       else if (e.kind === "current") currents[i] = e.amps;
       else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);
     }

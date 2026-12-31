@@ -1,4 +1,4 @@
-import { WIRE_COLORS, type Board, type BoardModule, type Rotation } from "./board.ts";
+import { WIRE_COLORS, type Bend, type Board, type BoardModule, type Rotation } from "./board.ts";
 import { CATALOG } from "./catalog.ts";
 import type { Settings } from "./module.ts";
 
@@ -13,9 +13,9 @@ export interface Sample {
 const part = (id: string, type: string, x: number, y: number, settings: Settings = {}, rotation: Rotation = 0): BoardModule =>
   ({ id, type, x, y, rotation, settings: { ...CATALOG[type].settings, ...settings } });
 
-const board = (modules: BoardModule[], wires: [string, string, string][]): Board => ({
+const board = (modules: BoardModule[], wires: [string, string, string, Bend?][]): Board => ({
   modules,
-  wires: wires.map(([from, to, color]) => ({ from, to, color: WIRE_COLORS.indexOf(color) })),
+  wires: wires.map(([from, to, color, bend]) => ({ from, to, color: WIRE_COLORS.indexOf(color), ...(bend ? { bend } : {}) })),
 });
 
 /** A supply at the left, its poles wired to the rails of a breadboard. */
@@ -98,6 +98,37 @@ export const SAMPLES: Sample[] = [
         named(plug("p1", "pot", "d", 9, { ohms: 1000 }), "Dimmer"), named(plug("d1", "led", "d", 17), "Lamp"),
       ],
       [...RAILS, ...feed(5, 19), ["bb1.a11", "bb1.a17", "yellow"]],
+    ),
+  },
+  {
+    id: "measure", name: "Measuring", hint: "One meter measures the voltage across Protect, the other the current through everything.",
+    board: board(
+      [
+        named(supply, "Power"), breadboard, named(plug("r1", "resistor", "c", 5, { ohms: 330 }), "Protect"),
+        named(plug("d1", "led", "d", 9), "Lamp"),
+        named(part("dmm2", "meter", 12, -8, { mode: "amps" }), "Current"), named(part("dmm1", "meter", 24, -8), "Voltage"),
+      ],
+      [
+        ...RAILS, ["bb1.tp5", "dmm2.v", "red", [0, 0]], ["dmm2.com", "bb1.a5", "black", [0, 0]], ["bb1.a11", "bb1.tn11", "blue"],
+        ["dmm1.v", "bb1.b5", "yellow", [0, 0]], ["dmm1.com", "bb1.b9", "black", [0, 0]],
+      ],
+    ),
+  },
+  {
+    id: "limit", name: "Current limit", hint: "No resistor, and the LED survives: the supply allows only 15 mA. Turn up its A limit knob to see why that matters.",
+    board: board(
+      [named({ ...supply, settings: { ...supply.settings, limit: 0.015 } }, "Power"), breadboard, named(plug("d1", "led", "d", 9), "Lamp")],
+      [...RAILS, ...feed(9, 11)],
+    ),
+  },
+  {
+    id: "battery", name: "On battery", hint: "A 9 V block instead of the supply. Select it to choose another battery.",
+    board: board(
+      [
+        named(part("bat1", "battery", 4, 4), "Battery"), breadboard,
+        named(plug("r1", "resistor", "c", 5, { ohms: 470 }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
+      ],
+      [["bat1.plus", "bb1.tp1", "red", [0, -3]], ["bat1.minus", "bb1.tn1", "blue", [0, -1.5]], ...feed(5, 11)],
     ),
   },
   {
