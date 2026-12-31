@@ -1,5 +1,6 @@
 import type { BoardModule } from "../core/board.ts";
 import { CATALOG, CELLS, isPolar, type Cell } from "../core/catalog.ts";
+import { BULBS, type Bulb } from "../core/devices.ts";
 import { BLOCK_HALF, HALF, type Block, type Diagram, type Symbol } from "../core/schematic.ts";
 import { formatFarads, formatOhms } from "./view.ts";
 
@@ -25,7 +26,10 @@ function path(module: BoardModule): string {
     case "supply":
     case "battery": return "M0 -16 V-4 M-11 -4 H11 M-5 3 H5 M0 3 V16 M7 -11 h6 m-3 -3 v6";
     case "generator": return `${CIRCLE} M-7 0 q3.5 -8 7 0 t7 0`;
-    case "meter": return CIRCLE;
+    case "meter":
+    case "motor": return CIRCLE;
+    case "lamp": return `${CIRCLE} M-8 -8 L8 8 M8 -8 L-8 8`;
+    case "buzzer": return "M0 -16 V-5 H2 M0 16 V5 H2 M2 -10 V10 M2 -10 a11 10 0 0 1 0 20";
     case "npn":
     case "pnp": return `M-14 0 H-7 M-7 -9 V9 M-7 -4 L0 -11 V-16 M-7 4 L0 11 V16`;
     default: return "M0 -16 V16";
@@ -40,6 +44,7 @@ function value(module: BoardModule): string {
   if (module.type === "resistor" || module.type === "pot") return formatOhms(Number(s.ohms));
   if (module.type === "capacitor") return formatFarads(Number(s.farads));
   if (module.type === "supply") return `${s.volts} V`;
+  if (module.type === "lamp") return `${BULBS[s.bulb as Bulb].volts} V`;
   if (module.type === "battery") return `${CELLS[s.cell as Cell].name.split(" V ")[0]} V`;
   return "";
 }
@@ -49,7 +54,8 @@ function symbol(at: Symbol, module: BoardModule): string {
   const d = transistor ? `${path(module)} ${arrow(at.type)}` : path(module);
   // a transistor is mirrored, its base stays on the left; everything else is turned
   const turn = !at.flipped ? "" : transistor || at.type === "pot" ? "scale(1 -1)" : "rotate(180)";
-  const mode = at.type === "meter" ? `<text class="mode" y="4">${{ volts: "V", amps: "A", ohms: "Ω" }[String(module.settings.mode)]}</text>` : "";
+  const letter = at.type === "meter" ? { volts: "V", amps: "A", ohms: "Ω" }[String(module.settings.mode)] : at.type === "motor" ? "M" : "";
+  const mode = letter ? `<text class="mode" y="4">${letter}</text>` : "";
   const name = module.label ?? module.id;
   return `<g class="part" data-part="${module.id}" transform="translate(${at.x} ${at.y})">
     <rect x="-20" y="${-HALF - 4}" width="56" height="${2 * HALF + 8}" rx="4"/>

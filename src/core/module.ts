@@ -21,7 +21,17 @@ export interface Reading {
   currents: number[];
 }
 
-/** What a chip remembers between two time steps. */
+/** What a module shows of itself besides voltages and currents. */
+export interface Outward {
+  /** How hot the filament of a lamp is, 1 is its normal light. */
+  glow?: number;
+  sound?: { hz: number; level: number };
+  /** Of a motor: 1 is about its speed at 6 V, negative backwards; the angle of its shaft in degrees. */
+  speed?: number;
+  angle?: number;
+}
+
+/** What a module remembers between two time steps. */
 export type Memory = Record<string, number>;
 
 export interface ModuleType {
@@ -50,6 +60,12 @@ export interface ModuleType {
   react?(volts: number[], memory: Memory, settings: Settings, count: boolean): number[];
   /** The voltage of its first element, a source, at a moment. */
   drive?(settings: Settings, seconds: number): number;
+  /** Sets its first element from what the module remembers, before the circuit is solved. */
+  live?(element: Element, memory: Memory, settings: Settings): void;
+  /** Takes what has happened in a time step into the memory. */
+  advance?(reading: Reading, settings: Settings, memory: Memory, seconds: number): void;
+  /** What there is to see or hear, asked once for every picture. */
+  report?(memory: Memory, settings: Settings): Outward;
   /** How close the module is to its limits. Without this function nothing can break it. */
   loads?(reading: Reading, settings: Settings): Load[];
 }

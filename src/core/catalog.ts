@@ -1,6 +1,7 @@
 import { DIODE as SILICON, LED_MODELS, type LedColor } from "./led.ts";
 import type { ModuleType, Settings } from "./module.ts";
 import { CHIPS } from "./chips.ts";
+import { DEVICES } from "./devices.ts";
 import { transistorCurrents } from "./solver.ts";
 
 export const RESISTOR: ModuleType = {
@@ -142,7 +143,10 @@ export const SWITCH: ModuleType = {
   pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],
   settings: { closed: false },
   elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.closed }],
+  loads: ({ currents }) => [{ what: "current", ratio: Math.abs(currents[0]) / SWITCH_AMPS.switch }],
 };
+/** What the contacts stand. */
+export const SWITCH_AMPS = { switch: 2, button: 0.5 };
 
 /** Closed only as long as it is held down. */
 export const BUTTON: ModuleType = {
@@ -150,6 +154,7 @@ export const BUTTON: ModuleType = {
   type: "button",
   settings: { pressed: false },
   elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.pressed }],
+  loads: ({ currents }) => [{ what: "current", ratio: Math.abs(currents[0]) / SWITCH_AMPS.button }],
 };
 
 export const WAVES = ["square", "sine", "triangle"];
@@ -162,6 +167,9 @@ export function wave(shape: string, hz: number, amplitude: number, offset: numbe
     : 1 - 4 * Math.abs(((phase + 0.25) % 1) - 0.5);
   return offset + amplitude * value;
 }
+
+/** What the output of the generator can deliver. */
+export const GENERATOR_AMPS = 0.15;
 
 /** The ranges of the generator, in Hz. */
 export const RANGES = [1, 1000, 1e6];
@@ -179,6 +187,7 @@ export const GENERATOR: ModuleType = {
   settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false, size: 1 },
   elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: 50 }],
   drive: (s, seconds) => (s.on ? wave(String(s.wave), Number(s.hz), Number(s.amplitude), Number(s.offset), seconds) : 0),
+  loads: ({ currents }) => [{ what: "current", ratio: Math.abs(currents[0]) / GENERATOR_AMPS }],
 };
 
 /** Seconds per division and volts per division that can be chosen. */
@@ -275,5 +284,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [...CHIPS, RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [...CHIPS, ...DEVICES, RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

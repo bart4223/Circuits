@@ -1,7 +1,8 @@
 import { CATALOG } from "./catalog.ts";
-import { readingOf, type Load } from "./module.ts";
+import { Flow } from "./flow.ts";
+import { readingOf, type Load, type Outward } from "./module.ts";
 import { compile, type Circuit, type Compiled, type Placed } from "./netlist.ts";
-import { Solver, type Element } from "./solver.ts";
+import { Solver, transistorCurrents, type Element } from "./solver.ts";
 import type { Memory } from "./module.ts";
 
 /** Current from a supply above this counts as a short circuit. */
@@ -10,13 +11,15 @@ const OPEN_AMPS = 1e-6;
 /** Seconds to cool down from the edge of burning out. */
 const COOLING = 2;
 
-export interface ModuleState {
+export interface ModuleState extends Outward {
   volts: number[];
   /** Current of its first element, 0 for modules without one. */
   current: number;
   /** 0 is cold, 1 burns out. */
   heat: number;
   broken?: Load["what"];
+  /** While it is more than the module stands: what, and how much of it is in use. */
+  overload?: Load;
   /** A supply at its current limit. */
   limited?: boolean;
   /** Current of an LED, averaged since the last state: a fast blinking one looks dimmer. */
@@ -34,6 +37,8 @@ export interface State {
   converged: boolean;
   modules: Record<string, ModuleState>;
   warnings: string[];
+  /** The current in every wire of the circuit, positive from its first end, since the last state. */
+  wires: number[];
 }
 
 /** Points across the screen of a scope. */
@@ -75,6 +80,14 @@ export class Simulation {
   private readonly sums = new Map<string, { amps: number; steps: number }>();
   private readonly memories = new Map<string, Memory>();
   private readonly glows = new Map<string, number[]>();
+  /** The latest overload of the parts that are still warm from one. */
+  private readonly stress = new Map<string, Load>();
+  private readonly flow: Flow;
+  /** For every module: the number of its first pin, and its elements with pins in place of nets. */
+  private readonly terminals: { pin: number; elements: Element[] }[];
+  /** What flows out of every pin into the wiring, added up over the steps since the last state. */
+  private readonly into: Float64Array;
+  private steps = 0;
   time = 0;
 
   /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */
@@ -93,11 +106,30 @@ export class Simulation {
         const old = previous.compiled.modules.find((m) => m.id === part.id)!;
         this.keepCharge(previous.compiled.netlist.elements[old.first], part);
         if (heat !== undefined) this.heat.set(part.id, heat);
+        const stress = previous.stress.get(part.id);
+        if (stress) this.stress.set(part.id, stress);
         if (broken === undefined) continue;
         this.broken.set(part.id, broken);
         for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;
       }
     }
+    let pins = 0;
+    const numbers = new Map<string, number>();
+    const joined: number[][] = [];
+    const grounds: number[] = [];
+    this.terminals = this.compiled.modules.map((part) => {
+      const type = CATALOG[part.type];
+      const pin = pins;
+      pins += type.pins.length;
+      type.pins.forEach((p, i) => numbers.set(`${part.id}.${p.name}`, pin + i));
+      for (const strip of type.strips ?? []) joined.push(strip.map((name) => numbers.get(`${part.id}.${name}`)!));
+      // ground symbols are connected to each other without a wire
+      if (part.type === "ground") grounds.push(pin);
+      return { pin, elements: type.elements(type.pins.map((_, i) => i), part.settings) };
+    });
+    if (grounds.length) joined.push(grounds);
+    this.flow = new Flow(pins, joined, circuit.wires.map(([a, b]) => [numbers.get(a)!, numbers.get(b)!]));
+    this.into = new Float64Array(pins);
     this.solver = new Solver(this.compiled.netlist);
     this.drive();
     this.settle(false);
@@ -139,11 +171,60 @@ export class Simulation {
     if (old?.kind === "capacitor" && element?.kind === "capacitor") element.volts = old.volts;
   }
 
-  /** Sets the sources whose voltage changes with time. */
+  private memory(id: string): Memory {
+    let memory = this.memories.get(id);
+    if (!memory) this.memories.set(id, (memory = {}));
+    return memory;
+  }
+
+  /** Adds what every element passes on to the wiring at its pins. */
+  private feed(): void {
+    const { elements } = this.compiled.netlist;
+    const { volts, currents } = this.solver.solution;
+    const into = this.into;
+    this.steps++;
+    this.compiled.modules.forEach((part, n) => {
+      const { pin, elements: shape } = this.terminals[n];
+      for (let i = 0; i < part.count; i++) {
+        const element = elements[part.first + i];
+        const at = shape[i];
+        const amps = currents[part.first + i];
+        if (element.broken) continue;
+        const pass = (from: number, to: number, value: number) => {
+          into[pin + from] -= value;
+          into[pin + to] += value;
+        };
+        if (at.kind === "resistor" || at.kind === "switch" || at.kind === "capacitor") pass(at.a, at.b, amps);
+        else if (at.kind === "diode") pass(at.anode, at.cathode, amps);
+        else if (at.kind === "source") pass(at.minus, at.plus, amps);
+        else if (at.kind === "current") pass(at.from, at.to, amps);
+        else if (at.kind === "drive" && element.kind === "drive") pass(element.level ? at.high : at.low, at.pin, amps);
+        else if (at.kind === "opamp") pass(at.vneg, at.out, amps);
+        else if (at.kind === "transistor" && element.kind === "transistor") {
+          const { collector, base } = transistorCurrents(element.sign, volts[element.c], volts[element.b], volts[element.e]);
+          pass(at.c, at.e, collector);
+          pass(at.b, at.e, base);
+        }
+      }
+    });
+  }
+
+  private wireCurrents(): number[] {
+    // without a step since the last state the present instant is all there is
+    if (!this.steps) this.feed();
+    for (let i = 0; i < this.into.length; i++) this.into[i] /= this.steps;
+    const currents = this.flow.currents(this.into);
+    this.into.fill(0);
+    this.steps = 0;
+    return currents;
+  }
+
+  /** Sets the sources whose voltage changes with time, and what depends on the memory of a module. */
   private drive(): void {
     for (const part of this.compiled.modules) {
       const source = this.compiled.netlist.elements[part.first];
       const type = CATALOG[part.type];
+      type.live?.(source, this.memory(part.id), part.settings);
       if (type.drive && source.kind === "source") source.volts = type.drive(part.settings, this.time);
     }
   }
@@ -179,7 +260,9 @@ export class Simulation {
     this.broken.delete(id);
     this.heat.delete(id);
     this.memories.delete(id);
+    this.stress.delete(id);
     for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;
+    this.drive();
     this.settle();
   }
 
@@ -193,12 +276,17 @@ export class Simulation {
     for (const part of this.compiled.modules) {
       const type = CATALOG[part.type];
       // an instant without a solution says nothing about what a part has to stand
-      if (!solution.converged || !type.loads || this.broken.has(part.id)) continue;
-      const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);
+      if (!solution.converged || this.broken.has(part.id)) continue;
+      const reading = readingOf(part.nets, part.first, part.count, solution);
+      type.advance?.(reading, part.settings, this.memory(part.id), seconds);
+      if (!type.loads) continue;
+      const loads = type.loads(reading, part.settings);
       const worst = loads.reduce((a, b) => (b.ratio > a.ratio ? b : a));
       const before = this.heat.get(part.id) ?? 0;
       const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);
       this.heat.set(part.id, Math.min(1, heat));
+      if (worst.ratio > 1) this.stress.set(part.id, worst);
+      else if (heat === 0) this.stress.delete(part.id);
       if (heat >= 1) {
         this.broken.set(part.id, worst.what);
         for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;
@@ -221,6 +309,7 @@ export class Simulation {
     for (const element of this.compiled.netlist.elements) {
       if (element.kind === "capacitor") element.volts = element.broken ? 0 : solution.volts[element.a] - solution.volts[element.b];
     }
+    this.feed();
     if (changed) this.solver.solve();
     this.react(true);
   }
@@ -263,17 +352,29 @@ export class Simulation {
       this.sums.delete(part.id);
       const glow = this.glows.get(part.id);
       this.glows.delete(part.id);
+      const type = CATALOG[part.type];
+      const broken = this.broken.has(part.id);
+      const outward = type.report?.(this.memory(part.id), part.settings);
+      if (outward && broken) Object.assign(outward, { glow: 0, sound: undefined, speed: 0 });
+      const heat = this.heat.get(part.id) ?? 0;
+      // a part that is hardly warm yet is not worth a warning, it may only have been switched on
+      const overload = !broken && heat > 0.02 ? this.stress.get(part.id) : undefined;
+      if (overload) warnings.push(`${part.id} is overloaded (${overload.what}, ${Math.round(overload.ratio * 100)} %) and gets hot`);
       modules[part.id] = {
+        ...outward,
+        ...(overload ? { overload } : {}),
         ...(sum ? { average: sum.amps / sum.steps } : {}),
         ...(record ? { trace: screen(record) } : {}),
         ...(part.type === "display" ? { glows: glow ? glow.slice(0, -1).map((a) => a / glow[part.count]) : reading.currents } : {}),
         volts: reading.volts,
         current,
-        heat: this.heat.get(part.id) ?? 0,
+        heat,
         broken: this.broken.get(part.id),
         limited: !!solution.limited[part.first] && netlist.elements[part.first]?.kind === "source",
       };
       const source = netlist.elements[part.first];
+      // the current of a motor is the one that flows into it
+      if (part.type === "motor") modules[part.id].current = -current;
       if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;
       const short = source.plus === source.minus || current > SHORT_AMPS;
       const limited = modules[part.id].limited;
@@ -282,6 +383,6 @@ export class Simulation {
       else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);
     }
     for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);
-    return { time: this.time, converged: solution.converged, modules, warnings };
+    return { time: this.time, converged: solution.converged, modules, warnings, wires: this.wireCurrents() };
   }
 }

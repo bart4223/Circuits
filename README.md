@@ -6,7 +6,7 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phases 0–10 done. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–10 done, Phase 11 in test. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
@@ -49,9 +49,12 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Save, load | **Save** or `Cmd/Ctrl+S`, **Load** (JSON files) |
 | Edit as text | **Editor**: change the JSON, then **Apply** |
 | Keep the board for the next start | **Restore** (on by default) |
+| Lamp, buzzer, motor | **+ Lamp**, **+ Buzzer** (active with its own tone, or passive for a generator or 555), **+ Motor** with a **Load** slider |
+| Current | Dots wander along the wires from plus to minus, faster with more current; the box **Current** hides them |
+| Sound | Buzzers are heard after the first click; the box **Sound** switches them off |
 | Type commands | **Console** or Ctrl+K / ⌘K, see below |
 
-Too much current burns a part out. **Replace** in its inspector brings a new one, so does **Undo**.
+Too much current burns a part out. Before that a blinking **!** and a line in the footer warn you. **Replace** in its inspector brings a new one, so does **Undo**.
 **New**, **Load**, a sample and **Apply** of another circuit ask first if something is not saved.
 
 A circuit file:

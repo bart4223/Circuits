@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–10 done
+# Circuits – ToDo (Bart4223) · Phases 0–10 done, Phase 11 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -130,10 +130,12 @@ Question: do plugging and wiring work together?
 - [x] App icon: browser tab, Dock of the Mac app, button to install it
 - [x] Test in the Mac app: save, load, restore after a restart, Dock icon
 
-## Phase 11 – Feedback  (open)
-- [ ] Damage for all further parts, warning before it happens (heat)
-- [ ] Lamp, buzzer (audible), motor
-- [ ] Current flow shown on the wires
+## Phase 11 – Feedback  (in test)
+- [x] Damage for switch, push button and generator; blinking warning and footer text before a part burns out
+- [x] Lamp (cold and hot filament), active and passive buzzer with sound, motor with back EMF and load
+- [x] Current flow shown on the wires
+- [x] Samples: Light bulb, Motor, Doorbell, Tones
+- [ ] Test in the Mac app
 
 ## Phase 12 – Wiki  (open)
 - [ ] One short GIF per phase, GitHub wiki

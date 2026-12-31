@@ -1,12 +1,13 @@
 import { pinPosition, scaleOf, sizeOf, type BoardModule } from "../core/board.ts";
 import { CATALOG, CELLS, COLUMNS, ROWS, TIMEBASES, WAVES, isPolar, rangeLimits, rangeOf, type Cell } from "../core/catalog.ts";
 import { GATE_KINDS } from "../core/chips.ts";
+import { BULBS, type Bulb } from "../core/devices.ts";
 import { colorRings } from "../core/colorcode.ts";
 
 /** Pixels per grid unit at zoom 1. */
 export const UNIT = 20;
 
-export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", timer: "555 timer", gate: "Logic gates", inverter: "Inverters", opamp: "Op-amp", ring: "Decade counter 4017", counter: "Counter 4026", display: "7-segment display", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard" };
+export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", timer: "555 timer", gate: "Logic gates", inverter: "Inverters", opamp: "Op-amp", ring: "Decade counter 4017", counter: "Counter 4026", display: "7-segment display", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard", lamp: "Lamp", buzzer: "Buzzer", motor: "Motor" };
 
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
@@ -39,6 +40,9 @@ const SYMBOLS: Record<string, string> = {
   npn: "M0 10 H11 M11 3 V17 M11 7 L23 0 M11 13 L23 20 M23 20 L16 19 M23 20 L21 13",
   pnp: "M0 10 H11 M11 3 V17 M11 7 L23 0 M11 13 L23 20 M11 13 L18 14 M11 13 L13 20",
   ldr: "M0 12 H6 M26 12 H32 M6 7 H26 V17 H6 Z M8 0 L14 6 M10 6 H14 V2 M17 0 L23 6 M19 6 H23 V2",
+  lamp: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M10 4 L22 16 M22 4 L10 16",
+  buzzer: "M0 15 H32 M7 15 a9 10 0 0 1 18 0",
+  motor: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M12 14 V6 L16 11 L20 6 V14",
   ground: "M16 0 V8 M6 8 H26 M10 13 H22 M14 18 H18",
 };
 
@@ -131,6 +135,18 @@ function artwork(module: BoardModule): string {
   if (module.type === "pot") {
     return `<path class="leg" d="M0 20 H80 M40 20 V0"/><circle class="pot" cx="40" cy="22" r="16"/>
       ${knob("position", Number(module.settings.position), 40, 22)}`;
+  }
+  if (module.type === "lamp") {
+    return `<line class="leg" x1="0" y1="20" x2="80" y2="20"/><circle class="halo" cx="40" cy="16" r="56" fill="url(#halo-lamp)"/>
+      <rect class="socket" x="29" y="22" width="22" height="12" rx="2"/><circle class="glass" cx="40" cy="14" r="15"/><path class="filament" d="M34 23 V14 l3 -5 l3 6 l3 -6 l3 5 V23"/>`;
+  }
+  if (module.type === "buzzer") {
+    return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="buzzer" cx="20" cy="20" r="17"/><circle class="hole-of-buzzer" cx="20" cy="20" r="4"/>
+      <path class="waves" d="M10 -2 q10 -8 20 0 M6 -8 q14 -12 28 0"/>`;
+  }
+  if (module.type === "motor") {
+    return `<path class="leg" d="M0 20 H24 M0 60 H24"/><rect class="case" x="14" y="2" width="104" height="76" rx="30"/>
+      <circle class="shaft-plate" cx="68" cy="40" r="28"/><g class="rotor" data-center="68 40"><path d="M68 18 V62 M46 40 H90"/><circle cx="68" cy="23" r="5"/></g><circle class="shaft" cx="68" cy="40" r="6"/>`;
   }
   if (module.type === "led") {
     return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
@@ -313,7 +329,10 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   }
   const value = module.type === "resistor" || module.type === "pot" ? ` · ${formatOhms(Number(module.settings.ohms))}`
     : module.type === "capacitor" ? ` · ${formatFarads(Number(module.settings.farads))}`
-    : module.type === "ldr" ? ` · ${module.settings.light} % light` : "";
+    : module.type === "ldr" ? ` · ${module.settings.light} % light`
+    : module.type === "lamp" ? ` · ${BULBS[module.settings.bulb as Bulb].volts} V`
+    : module.type === "motor" && module.settings.load ? ` · ${module.settings.load} % load`
+    : module.type === "buzzer" && module.settings.sound === "passive" ? " · passive" : "";
   const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : transistor ? "translate(46 6)" : `translate(${w - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
@@ -329,6 +348,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     <path class="burn" d="M${w / 2 - 12} ${h / 2 - 12} l24 24 m0 -24 l-24 24"/>
     <text class="name" x="${w / 2}" y="${h + 20}">${escape(module.label ?? module.id)}${value}</text>
     ${pins}
+    ${type.loads ? `<g class="caution" transform="translate(${w / 2 - 9} -24)"><path d="M9 0 L18 16 H0 Z"/><text x="9" y="13">!</text></g>` : ""}
     ${"size" in type.settings ? `<path class="resize" data-resize="${module.id}" d="M${w + 8} ${h - 8} V${h + 8} H${w - 8} Z"><title>Drag to resize</title></path>` : ""}
   </g>`;
 }

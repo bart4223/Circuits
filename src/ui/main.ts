@@ -8,6 +8,8 @@ import { TRANSISTOR, transistorCurrents } from "../core/solver.ts";
 import { e12 } from "../core/colorcode.ts";
 import { GATE_KINDS, SEGMENTS } from "../core/chips.ts";
 import { History } from "../core/history.ts";
+import { BULBS, SOUNDS } from "../core/devices.ts";
+import { speaker } from "./sound.ts";
 import type { DarkMode, Host } from "../core/console.ts";
 import { consoleView } from "./console.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
@@ -160,12 +162,17 @@ const at = (pin: string, on = board) => {
   return { x: p.x * UNIT, y: p.y * UNIT };
 };
 
+/** Below this a wire counts as without current. */
+const FLOWING = 2e-5;
+const audio = speaker();
+let muted = false;
+
 function drawWires(on = board) {
   $<SVGGElement>("wires").innerHTML = on.wires.map((wire, i) => {
     const d = wirePath(at(wire.from, on), at(wire.to, on), wire.bend);
     const active = selected && "wire" in selected && selected.wire === i ? " selected" : "";
     const width = `style="--w:${wire.width ?? WIRE_WIDTH}px"`;
-    return `<path class="wire edge${active}" ${width} d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" ${width} data-wire="${i}" d="${d}"/>`;
+    return `<path class="wire edge${active}" ${width} d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" ${width} data-wire="${i}" d="${d}"/><path class="flow" data-flow="${i}" ${width} d="${d}"/>`;
   }).join("");
   // the ends of a selected wire can be taken and plugged in elsewhere
   if (selected && "wire" in selected && on.wires[selected.wire]) {
@@ -209,6 +216,13 @@ function live() {
     element.classList.toggle("broken", !!s?.broken);
     element.style.setProperty("--heat", String(s?.heat ?? 0));
     element.classList.toggle("hot", (s?.heat ?? 0) > 0.02);
+    element.classList.toggle("overloaded", !!s?.overload);
+    if (module.type === "lamp") element.style.setProperty("--glow", String(Math.min(1, (s?.glow ?? 0) ** 1.5)));
+    if (module.type === "buzzer") element.classList.toggle("sounding", !paused && (s?.sound?.level ?? 0) > 0.02);
+    if (module.type === "motor") {
+      const rotor = element.querySelector<SVGGElement>(".rotor")!;
+      rotor.setAttribute("transform", `rotate(${s?.angle ?? 0} ${rotor.dataset.center})`);
+    }
     if (module.type === "led") {
       // brightness grows quickly at small currents, as the eye sees it
       const glow = Math.min(1, Math.sqrt(Math.max(0, s?.average ?? s?.current ?? 0) / RED_LED.maxCurrent));
@@ -245,6 +259,11 @@ function live() {
       });
     }
   }
+  // in slow motion a tone sounds lower
+  audio.play(board.modules.flatMap((m) => {
+    const sound = state?.modules[m.id]?.sound;
+    return sound ? [{ id: m.id, hz: sound.hz * speed(), level: muted || paused || document.hidden ? 0 : sound.level }] : [];
+  }));
   const time = state?.time ?? 0;
   const rate = state?.rate ?? 1;
   // fast signals need so many steps that the time slows down by itself
@@ -367,6 +386,18 @@ function inspect() {
       <p class="muted">Rated for ${module.settings.rating} V. From 1 µF it has a plus and a minus side.</p>`;
   }
   if (module.type === "switch") settings = `<label class="row"><input type="checkbox" id="closed"${module.settings.closed ? " checked" : ""}> Closed</label>`;
+  if (module.type === "lamp") {
+    settings = `<label class="row">Bulb ${select("bulb", Object.keys(BULBS), (v) => BULBS[v as keyof typeof BULBS].name)}</label>
+      <p class="muted">Cold it takes far more current than when it glows.</p>`;
+  }
+  if (module.type === "buzzer") {
+    settings = `<label class="row">Type ${select("sound", SOUNDS, String)}</label>
+      <p class="muted">${module.settings.sound === "active" ? "Sounds on its own from about 2 V, plus to plus." : "Sounds with the frequency of its signal, from a generator or a 555."}</p>`;
+  }
+  if (module.type === "motor") {
+    settings = `<label class="row">Load <input type="range" id="brake" min="0" max="100" value="${module.settings.load}"> %</label>
+      <p class="muted">A 6 V motor. The more it has to move, the more current it takes; blocked it gets hot.</p>`;
+  }
   if (module.type === "button") settings = `<p class="muted">Closed as long as you hold the red cap on the board.</p>`;
   if (module.type === "generator") {
     const range = rangeOf(Number(module.settings.hz));
@@ -429,9 +460,17 @@ function inspect() {
     send({ type: "set", id, key: "light", value });
   });
   $("light")?.addEventListener("change", changed);
+  $("brake")?.addEventListener("input", (e) => {
+    const value = Number((e.target as HTMLInputElement).value);
+    board = setSetting(board, id, "load", value);
+    const name = world.querySelector(`.module[data-id="${id}"] .name`);
+    if (name) name.textContent = `${board.modules.find((m) => m.id === id)!.label ?? id}${value ? ` · ${value} % load` : ""}`;
+    send({ type: "set", id, key: "load", value });
+  });
+  $("brake")?.addEventListener("change", changed);
   for (const choice of inspector.querySelectorAll<HTMLSelectElement>("[data-setting]")) {
     const key = choice.dataset.setting!;
-    choice.addEventListener("change", () => set(id, key, key === "wave" || key === "kind" ? choice.value : Number(choice.value)));
+    choice.addEventListener("change", () => set(id, key, ["wave", "kind", "bulb", "sound"].includes(key) ? choice.value : Number(choice.value)));
   }
   // only the drawing changes, the circuit stays the same
   $("size")?.addEventListener("change", (e) => commit(resizeModule(board, id, Number((e.target as HTMLSelectElement).value)), false));
@@ -491,6 +530,8 @@ function readings() {
   }
   else {
     rows.push(["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`], ["Current", `${(s.current * 1000).toFixed(2)} mA`]);
+    if (module.type === "motor") rows.push(["Speed", `${Math.round((s.speed ?? 0) * 100)} %`]);
+    if (module.type === "buzzer") rows.push(["Tone", s.sound && s.sound.level > 0.02 ? formatHz(Math.round(s.sound.hz)) : "silent"]);
     if (CATALOG[module.type].loads) rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
   }
   const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
@@ -1143,6 +1184,8 @@ for (const [id, apply] of [
   ["symbols", (on: boolean) => document.body.classList.toggle("no-symbols", !on)],
   ["plan", (on: boolean) => { diagram.hidden = !on; }],
   ["modern", (on: boolean) => document.body.classList.toggle("modern", on)],
+  ["flow", (on: boolean) => document.body.classList.toggle("no-flow", !on)],
+  ["sound", (on: boolean) => { muted = !on; }],
 ] as const) {
   const box = $<HTMLInputElement>(id);
   try {
@@ -1193,6 +1236,7 @@ function pause(on: boolean) {
   paused = on;
   $("pause").setAttribute("aria-pressed", String(paused));
   $<HTMLButtonElement>("step").disabled = !paused;
+  live();
 }
 $("pause").addEventListener("click", () => pause(!paused));
 // one step is as much time as passes between two pictures
@@ -1211,3 +1255,24 @@ setInterval(async () => {
   await send({ type: "tick", milliseconds, speed: speed() });
   busy = false;
 }, TICK);
+
+// ---- current on the wires ----
+
+/** Dots that wander from plus to minus, faster with more current. */
+const offsets: number[] = [];
+let drawnAt = performance.now();
+function flow(now: number) {
+  const seconds = Math.min(0.1, (now - drawnAt) / 1000);
+  drawnAt = now;
+  for (const path of world.querySelectorAll<SVGPathElement>(".flow")) {
+    const i = Number(path.dataset.flow);
+    const amps = state?.wires[i] ?? 0;
+    const flowing = Math.abs(amps) > FLOWING;
+    path.style.display = flowing ? "" : "none";
+    if (!flowing) continue;
+    if (!paused) offsets[i] = ((offsets[i] ?? 0) - Math.sign(amps) * 14 * Math.log10(Math.abs(amps) / (FLOWING / 2)) * seconds) % 14;
+    path.style.strokeDashoffset = String(offsets[i] ?? 0);
+  }
+  requestAnimationFrame(flow);
+}
+requestAnimationFrame(flow);

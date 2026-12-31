@@ -27,7 +27,7 @@ const RAILS: [string, string, string][] = [["psu1.plus", "bb1.tp1", "red"], ["ps
 
 /** Parts plugged in so that the leg in column `column` of a row is their first one. */
 const inRow = { a: 4, b: 5, c: 6, d: 7, g: 12, h: 13, i: 14, j: 15 };
-const plug = (id: string, type: "resistor" | "pot" | "led" | "capacitor" | "switch" | "button" | "diode" | "npn" | "pnp" | "ldr", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
+const plug = (id: string, type: "resistor" | "pot" | "led" | "capacitor" | "switch" | "button" | "diode" | "npn" | "pnp" | "ldr" | "lamp" | "buzzer", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
   part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
 
 /** A chip across the trough, its pin 1 in row f of column `column`. */
@@ -173,7 +173,7 @@ export const SAMPLES: Sample[] = [
     board: board(
       [
         named(part("psu1", "supply", 2, 2), "First 9 V"), named(part("psu2", "supply", 2, 12), "Second 9 V"), breadboard,
-        named(plug("r1", "resistor", "c", 5, { ohms: 820 }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
+        named(plug("r1", "resistor", "c", 5, { ohms: 1200 }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
       ],
       [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "psu2.plus", "orange"], ["psu2.minus", "bb1.tn1", "blue"], ...feed(5, 11)],
     ),
@@ -444,6 +444,50 @@ export const SAMPLES: Sample[] = [
         ["gen1.out", "bb1.j14", "yellow"], ["gen1.gnd", "bb1.bn1", "black"],
         ["osc1.ch1", "bb1.g14", "yellow", [0, 3]], ["osc1.ch2", "bb1.b14", "green", [0, -3]], ["osc1.gnd", "bb1.tn30", "black"],
       ],
+    ),
+  },
+  {
+    id: "bulb", name: "Light bulb",
+    hint: "Close the switch: the cold filament takes a lot of current for an instant. Try 9 V and 12 V at the supply and mind the warning.",
+    board: board(
+      [
+        named({ ...supply, settings: { ...supply.settings, volts: 6 } }, "Power"), breadboard,
+        named(plug("s1", "switch", "c", 5), "Switch"), named(plug("la1", "lamp", "d", 9), "Lamp"),
+      ],
+      [...RAILS, ...feed(5, 13)],
+    ),
+  },
+  {
+    id: "motor", name: "Motor",
+    hint: "Select the motor and move Load: it slows down and takes more current. Blocked it gets hot. Swap its wires to turn it backwards.",
+    board: board(
+      [
+        named({ ...supply, settings: { ...supply.settings, volts: 6 } }, "Power"), breadboard,
+        named(plug("s1", "switch", "c", 5, { closed: true }), "Switch"), part("m1", "motor", 46, 7),
+      ],
+      [...RAILS, ["bb1.tp5", "bb1.a5", "red"], ["bb1.a9", "m1.plus", "yellow"], ["m1.minus", "bb1.tn30", "black"]],
+    ),
+  },
+  {
+    id: "doorbell", name: "Doorbell",
+    hint: "Hold the button, or Shift-click it. The box Sound switches the buzzer off.",
+    board: board(
+      [
+        named({ ...supply, settings: { ...supply.settings, volts: 5 } }, "Power"), breadboard,
+        named(plug("btn1", "button", "c", 5), "Bell"), named(plug("bz1", "buzzer", "d", 9), "Buzzer"),
+      ],
+      [...RAILS, ...feed(5, 11)],
+    ),
+  },
+  {
+    id: "tone", name: "Tones",
+    hint: "A passive buzzer sounds with the frequency of the generator: turn its Freq. knob. Click somewhere first, browsers stay silent until then.",
+    board: board(
+      [
+        part("gen1", "generator", 2, 3, { hz: 440 }), breadboard,
+        named(plug("bz1", "buzzer", "d", 9, { sound: "passive" }), "Buzzer"),
+      ],
+      [["gen1.out", "bb1.a9", "yellow"], ["gen1.gnd", "bb1.tn1", "black"], ["bb1.a11", "bb1.tn11", "blue"]],
     ),
   },
   {

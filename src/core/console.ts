@@ -63,12 +63,12 @@ interface Command {
 /** Other names a type can be added with. */
 const TYPE_NAMES: Record<string, string> = {
   "555": "timer", "4017": "ring", "4026": "counter", "7segment": "display", psu: "supply", multimeter: "meter",
-  potentiometer: "pot", oscilloscope: "scope", cap: "capacitor", transistor: "npn",
+  potentiometer: "pot", oscilloscope: "scope", cap: "capacitor", transistor: "npn", bulb: "lamp",
 };
 /** The setting that "add" takes as its last argument. */
 const MAIN_SETTING: Record<string, string> = {
   resistor: "ohms", pot: "ohms", capacitor: "farads", led: "color", display: "color", supply: "volts", battery: "cell",
-  generator: "hz", meter: "mode", gate: "kind", ldr: "light", switch: "closed",
+  generator: "hz", meter: "mode", gate: "kind", ldr: "light", switch: "closed", lamp: "bulb", buzzer: "sound", motor: "load",
 };
 const SETTING_NAMES: Record<string, string> = { voltage: "volts", resistance: "ohms", capacitance: "farads", frequency: "hz", colour: "color", current: "limit" };
 const SPEEDS: Record<string, number> = { "1": 1, "1/10": 0.1, "1/100": 0.01, "1/1000": 0.001 };
