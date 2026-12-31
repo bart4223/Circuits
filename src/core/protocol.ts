@@ -7,7 +7,8 @@ export type Request =
   | { type: "load"; circuit: Circuit; fresh?: boolean }
   | { type: "set"; id: string; key: string; value: number | boolean | string }
   | { type: "replace"; id: string }
-  | { type: "tick"; milliseconds: number };
+  /** `speed` below 1 is slow motion: less time passes in the circuit than outside, in finer steps. */
+  | { type: "tick"; milliseconds: number; speed?: number };
 
 export type Response =
   | { type: "pong" }
@@ -15,7 +16,7 @@ export type Response =
   | { type: "none" };
 
 /** Length of one time step of the simulation, in milliseconds. */
-export const STEP = 1;
+export const STEP = 0.1;
 /** A tick never catches up more than this, so a sleeping tab does not freeze when it wakes. */
 const MAX_TICK = 100;
 
@@ -32,7 +33,8 @@ export function createHost(): (request: Request) => Response {
     if (request.type === "replace") simulation.replace(request.id);
     if (request.type === "tick") {
       // what does not fill a whole step is kept for the next tick
-      for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1000);
+      const speed = request.speed ?? 1;
+      for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP - 1e-9; pending -= STEP) simulation.step((STEP / 1000) * speed);
     }
     return { type: "state", state: simulation.state() };
   };

@@ -25,7 +25,7 @@ const RAILS: [string, string, string][] = [["psu1.plus", "bb1.tp1", "red"], ["ps
 
 /** Parts plugged in so that the leg in column `column` of a row is their first one. */
 const inRow = { a: 4, b: 5, c: 6, d: 7 };
-const plug = (id: string, type: "resistor" | "pot" | "led", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
+const plug = (id: string, type: "resistor" | "pot" | "led" | "capacitor" | "switch" | "button", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
   part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
 
 /** Feeds column `from` from the plus rail and leads column `to` back to the minus rail. */
@@ -216,6 +216,64 @@ export const SAMPLES: Sample[] = [
         named(plug("r1", "resistor", "c", 5, { ohms: 470 }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
       ],
       [["bat1.plus", "bb1.tp1", "red", [0, -3]], ["bat1.minus", "bb1.tn1", "blue", [0, -1.5]], ...feed(5, 11)],
+    ),
+  },
+  {
+    id: "charge", name: "Charging a capacitor",
+    hint: "Close the switch and watch the scope: the capacitor charges. Open it and it discharges again, more slowly.",
+    board: board(
+      [
+        named(supply, "Power"), breadboard,
+        named(plug("s1", "switch", "c", 3), "Switch"), named(plug("r1", "resistor", "c", 9, { ohms: 10000 }), "Charge"),
+        named(plug("c1", "capacitor", "c", 15), "C"), named(plug("r2", "resistor", "c", 19, { ohms: 47000 }), "Discharge"),
+        part("osc1", "scope", 18, -11, { timebase: 0.5, vdiv1: 2, vdiv2: 2 }),
+      ],
+      [
+        ...RAILS, ...feed(3, 17), lead("bb1.b7", "bb1.b9", "green"), lead("bb1.b13", "bb1.b15", "orange"),
+        ["bb1.d15", "bb1.d19", "orange"], ["bb1.a23", "bb1.tn23", "blue"],
+        ["osc1.ch1", "bb1.a15", "yellow"], ["osc1.ch2", "bb1.a9", "green"], ["osc1.gnd", "bb1.tn28", "black"],
+      ],
+    ),
+  },
+  {
+    id: "afterglow", name: "Afterglow",
+    hint: "Hold the red button: the LED lights up. Let go, and the capacitor keeps it glowing for a while.",
+    board: board(
+      [
+        named(supply, "Power"), breadboard,
+        named(plug("btn1", "button", "c", 3), "Push"), named(plug("c1", "capacitor", "c", 9, { farads: 1e-3 }), "Store"),
+        named(plug("r1", "resistor", "c", 13, { ohms: 1000 }), "Protect"), named(plug("d1", "led", "d", 17), "Lamp"),
+      ],
+      [
+        ...RAILS, ...feed(3, 19), lead("bb1.b7", "bb1.b9", "green"), ["bb1.a11", "bb1.tn11", "blue"],
+        ["bb1.a9", "bb1.a13", "orange"],
+      ],
+    ),
+  },
+  {
+    id: "blink", name: "Blinking",
+    hint: "The function generator switches the LED on and off. Turn its Hz knob, or slow down time.",
+    board: board(
+      [
+        part("gen1", "generator", 2, 3), breadboard,
+        named(plug("r1", "resistor", "c", 5, { ohms: 330 }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
+      ],
+      [["gen1.out", "bb1.tp1", "red"], ["gen1.gnd", "bb1.tn1", "blue"], ...feed(5, 11)],
+    ),
+  },
+  {
+    id: "lowpass", name: "Low-pass filter",
+    hint: "Yellow goes in, blue comes out rounded. Choose a sine and raise the frequency: the output gets smaller.",
+    board: board(
+      [
+        part("gen1", "generator", 2, 3, { hz: 100 }), breadboard,
+        named(plug("r1", "resistor", "c", 5, { ohms: 1000 }), "R"), named(plug("c1", "capacitor", "d", 9, { farads: 1e-6 }), "C"),
+        part("osc1", "scope", 24, -11, { timebase: 0.002, vdiv1: 2, vdiv2: 2 }),
+      ],
+      [
+        ["gen1.out", "bb1.tp1", "red"], ["gen1.gnd", "bb1.tn1", "blue"], ...feed(5, 11),
+        ["osc1.ch1", "bb1.b5", "yellow"], ["osc1.ch2", "bb1.b9", "green"], ["osc1.gnd", "bb1.tn28", "black"],
+      ],
     ),
   },
   {

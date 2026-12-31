@@ -1,11 +1,11 @@
 // Circuit files as JSON: writing, and checking with readable messages.
 import { LABEL_LENGTH, WIRE_COLORS, WIRE_WIDTHS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
-import { CATALOG, CELLS, METER_MODES } from "./catalog.ts";
+import { CATALOG, CELLS, METER_MODES, WAVES } from "./catalog.ts";
 import { LED_COLORS } from "./led.ts";
 import type { Settings } from "./module.ts";
 
 /** Allowed values of the settings that are words. */
-const CHOICES: Record<string, string[]> = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES };
+const CHOICES: Record<string, string[]> = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES };
 /** Allowed values of the settings that are numbers. */
 export const LIMITS: Record<string, [number, number]> = {
   ohms: [1, 1e7],
@@ -14,6 +14,14 @@ export const LIMITS: Record<string, [number, number]> = {
   volts: [0, 30],
   limit: [0.001, 3],
   reverseVolts: [1, 100],
+  farads: [1e-9, 1],
+  rating: [1, 1000],
+  hz: [0.1, 1000],
+  amplitude: [0, 10],
+  offset: [-10, 10],
+  timebase: [0.001, 1],
+  vdiv1: [0.1, 20],
+  vdiv2: [0.1, 20],
 };
 /** The resistance inside a supply shares its name with the value of a resistor but has its own range. */
 const limitsOf = (type: string, key: string): [number, number] =>

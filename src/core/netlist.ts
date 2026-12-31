@@ -70,8 +70,11 @@ export function compile(circuit: Circuit): Compiled {
   // Ground symbols decide what 0 V is. Without one it is the minus pole of the first supply or battery.
   const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));
   if (!grounds.length) {
-    const supply = circuit.modules.find((part) => part.type === "supply") ?? circuit.modules.find((part) => part.type === "battery");
+    const of = (type: string) => circuit.modules.find((part) => part.type === type);
+    const supply = of("supply") ?? of("battery");
+    const generator = of("generator");
     if (supply) grounds.push(find(`${supply.id}.minus`));
+    else if (generator) grounds.push(find(`${generator.id}.gnd`));
   }
   const numbers = new Map<string, number>(grounds.map((root) => [root, 0]));
   let nets = 1;

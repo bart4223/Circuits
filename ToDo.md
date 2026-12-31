@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–5 and 10 done, Phase 6 open
+# Circuits – ToDo (Bart4223) · Phases 0–5 and 10 done, Phase 6 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -87,11 +87,14 @@ Question: do plugging and wiring work together?
 - [x] Samples for series and parallel resistance with the ohmmeter
 - [x] Test supply, battery and multimeter in the Mac app
 
-## Phase 6 – Time  (open)
-- [ ] Capacitor, switch, push button
-- [ ] Oscilloscope with two channels
-- [ ] Function generator
-- [ ] Slow motion (selectable speed), pause, single step
+## Phase 6 – Time  (in test)
+
+- [x] Capacitor (bursts above 25 V or the wrong way round), switch, push button
+- [x] Oscilloscope with two channels and a rising-edge trigger
+- [x] Function generator: square, sine, triangle, 0.1 Hz to 1 kHz
+- [x] Slow motion (1/10, 1/100, 1/1000), pause, single step
+- [x] Samples "Charging a capacitor", "Afterglow", "Blinking" and "Low-pass filter"
+- [ ] Test capacitor, switch, button, generator, oscilloscope and slow motion in the Mac app
 
 ## Phase 7 – Semiconductors  (open)
 - [ ] Diode, NPN and PNP transistor

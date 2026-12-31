@@ -4,6 +4,7 @@ import { VT, type LedModel } from "./led.ts";
 /**
  * Nets are numbered, net 0 is ground. A source always has an internal resistance.
  * Elements can be changed between two solves (ohms, volts, closed, broken), their nets cannot.
+ * A resistance or capacitance per time step is part of the matrix, so the step may change too.
  */
 export type Element = { broken?: boolean } & (
   | { kind: "resistor"; a: number; b: number; ohms: number }
@@ -12,6 +13,8 @@ export type Element = { broken?: boolean } & (
   | { kind: "source"; plus: number; minus: number; volts: number; ohms: number; limit?: number }
   | { kind: "current"; from: number; to: number; amps: number }
   | { kind: "diode"; anode: number; cathode: number; model: LedModel }
+  /** `volts` is its charge, the voltage from a to b that the last time step left behind. */
+  | { kind: "capacitor"; a: number; b: number; farads: number; volts: number }
 );
 
 export interface Netlist {
@@ -31,6 +34,8 @@ export interface Solution {
 }
 
 const MAX_ITERATIONS = 100;
+/** A solve without a time step looks at this short instant, in which no capacitor changes its charge. */
+const INSTANT = 1e-9;
 const TOLERANCE = 1e-7;
 /** A very high resistance from every net to ground, so that an unconnected part does not break the system. */
 const GMIN = 1e-11;
@@ -107,7 +112,8 @@ export class Solver {
     if (to) b[to - 1] += amps;
   }
 
-  solve(): Solution {
+  /** Solves for the end of a time step of `seconds`. The charge of the capacitors stays as it is. */
+  solve(seconds = INSTANT): Solution {
     const { nets, elements } = this.netlist;
     const { a, base, fixed, x, diode, solution } = this;
     const { volts, currents, limited } = solution;
@@ -128,6 +134,11 @@ export class Solver {
         this.conductance(base, e.plus, e.minus, 1 / e.ohms);
         this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);
       } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);
+      else if (e.kind === "capacitor") {
+        // backward Euler: a resistor and a current source that hold the last charge
+        this.conductance(base, e.a, e.b, e.farads / seconds);
+        this.inject(fixed, e.b, e.a, (e.farads / seconds) * e.volts);
+      }
     }
 
     let converged = false;
@@ -193,6 +204,7 @@ export class Solver {
           : (e.volts - v) / e.ohms;
       }
       else if (e.kind === "current") currents[i] = e.amps;
+      else if (e.kind === "capacitor") currents[i] = (e.farads / seconds) * (volts[e.a] - volts[e.b] - e.volts);
       else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);
     }
     solution.converged = converged;

@@ -85,6 +85,18 @@
   .power { cursor:pointer; }
   .module.on .power circle { fill:#178a3a; stroke:#0f5f28; }
   .module.on .power path { stroke:#fff; }
+  #time { min-width:64px; text-align:right; font-variant-numeric:tabular-nums; }
+  .base { fill:#4a4e57; stroke:#23262c; stroke-width:1.5; }
+  .toggle, .press { cursor:pointer; }
+  .toggle rect { fill:#b9bcc4; stroke:#23262c; } .toggle.closed rect { fill:#178a3a; } .toggle circle { fill:#fff; stroke:#23262c; stroke-width:1.5; }
+  .press circle { fill:#d9342b; stroke:#7c1712; stroke-width:2; } .press.down circle { fill:#8f1a13; }
+  .can { fill:#2c4f86; stroke:#16294a; stroke-width:1.5; } .stripe { fill:#c9d4e8; } .disc { fill:#d8862f; stroke:#8a5210; stroke-width:1.5; }
+  .module.broken .can, .module.broken .disc { fill:#2a1d14; }
+  .mode path { fill:none; stroke:var(--ink); stroke-width:2; stroke-linejoin:round; pointer-events:none; }
+  .mode.active path { stroke:#fff; }
+  .tube { fill:#10231c; stroke:#000; } #board .legend { fill:#9fc7b2; font-size:10px; }
+  .graticule { fill:none; stroke:#2f5244; stroke-width:1; } .zero { stroke:#7fa894; stroke-width:1; }
+  .trace { fill:none; stroke-width:2; stroke-linejoin:round; pointer-events:none; } .trace.one { stroke:#ffd21f; } .trace.two { stroke:#45d5ff; }
   .symbol { fill:none; stroke:var(--muted); stroke-width:2; stroke-linejoin:round; pointer-events:none; }
   .no-symbols .symbol { display:none; }
   .burn { stroke:#111; stroke-width:5; stroke-linecap:round; display:none; pointer-events:none; }
@@ -143,7 +155,7 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
+    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="capacitor">+ Capacitor</button><button data-add="switch">+ Switch</button><button data-add="button">+ Button</button><button data-add="generator">+ Generator</button><button data-add="scope">+ Scope</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group"><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button></span>
   <span class="group">
@@ -152,6 +164,9 @@
     <label><input type="checkbox" id="restore" checked> Restore</label>
     <input type="file" id="file" hidden>
   </span>
+  <span class="group"><button id="pause" aria-pressed="false">Pause</button><button id="step" disabled>Step</button>
+    <select id="speed" aria-label="Speed"><option value="1">Real time</option><option value="0.1">1/10</option><option value="0.01">1/100</option><option value="0.001">1/1000</option></select>
+    <span id="time" title="Time that has passed in the circuit">0 s</span></span>
   <span class="group"><button id="out" aria-label="Zoom out">−</button><span id="zoom">100 %</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></span>
   <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label><label><input type="checkbox" id="modern"> Modern look</label></span>
 </header>
@@ -184,6 +199,11 @@
       <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>label</code> (a name of your own), <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
       <dt>resistor</dt><dd>pins <code>a</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>watts</code> 0.05 to 100</dd>
       <dt>pot</dt><dd>pins <code>a</code>, <code>wiper</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>position</code> 0 to 100, <code>watts</code> 0.05 to 100</dd>
+      <dt>capacitor</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>farads</code> 1e-9 to 1 (polarised from 1e-6), <code>rating</code> in V</dd>
+      <dt>switch</dt><dd>pins <code>a</code>, <code>b</code> · <code>closed</code></dd>
+      <dt>button</dt><dd>pins <code>a</code>, <code>b</code>, closed while held</dd>
+      <dt>generator</dt><dd>pins <code>out</code>, <code>gnd</code> · <code>wave</code> square, sine, triangle, <code>hz</code> 0.1 to 1000, <code>amplitude</code>, <code>offset</code>, <code>on</code>, <code>swapped</code>, <code>left</code></dd>
+      <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 0.001 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>limit</code> 0.001 to 3 A, <code>ohms</code> inside 0.01 to 1000, <code>on</code>, <code>swapped</code>, <code>left</code> (sockets on the left)</dd>
       <dt>battery</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>cell</code> 1.5V, 4.5V, 9V, <code>swapped</code></dd>
@@ -313,6 +333,66 @@
     settings: {},
     elements: () => []
   };
+  var CAPACITOR = {
+    type: "capacitor",
+    pluggable: true,
+    width: 2,
+    height: 2,
+    pins: [{ name: "plus", x: 0, y: 1 }, { name: "minus", x: 2, y: 1 }],
+    settings: { farads: 1e-4, rating: 25 },
+    elements: ([a, b], s) => [{ kind: "capacitor", a, b, farads: Number(s.farads), volts: 0 }],
+    loads: ({ volts }, s) => [
+      { what: "voltage", ratio: Math.abs(volts[0] - volts[1]) / Number(s.rating) },
+      // from 1 µF on it is an electrolytic one, which does not like to be the wrong way round
+      { what: "reverse voltage", ratio: isPolar(s) ? volts[1] - volts[0] : 0 }
+    ]
+  };
+  var isPolar = (settings) => Number(settings.farads) >= 1e-6;
+  var SWITCH = {
+    type: "switch",
+    pluggable: true,
+    width: 4,
+    height: 2,
+    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],
+    settings: { closed: false },
+    elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.closed }]
+  };
+  var BUTTON = {
+    ...SWITCH,
+    type: "button",
+    settings: { pressed: false },
+    elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.pressed }]
+  };
+  var WAVES = ["square", "sine", "triangle"];
+  function wave(shape, hz, amplitude, offset, seconds) {
+    const phase = seconds * hz % 1;
+    const value = shape === "square" ? phase < 0.5 ? 1 : -1 : shape === "sine" ? Math.sin(2 * Math.PI * phase) : 1 - 4 * Math.abs((phase + 0.25) % 1 - 0.5);
+    return offset + amplitude * value;
+  }
+  var GENERATOR = {
+    type: "generator",
+    upright: true,
+    width: 6,
+    height: 8,
+    pins: [{ name: "out", x: 6, y: 2 }, { name: "gnd", x: 6, y: 6 }],
+    settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false },
+    elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: 50 }],
+    drive: (s, seconds) => s.on ? wave(String(s.wave), Number(s.hz), Number(s.amplitude), Number(s.offset), seconds) : 0
+  };
+  var TIMEBASES = [1e-3, 2e-3, 5e-3, 0.02, 0.1, 0.5, 1];
+  var VDIVS = [0.5, 1, 2, 5, 10];
+  var SCOPE = {
+    type: "scope",
+    upright: true,
+    width: 12,
+    height: 11,
+    pins: [{ name: "ch1", x: 2, y: 11 }, { name: "ch2", x: 6, y: 11 }, { name: "gnd", x: 10, y: 11 }],
+    settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2 },
+    elements: ([a, b, gnd]) => [
+      { kind: "resistor", a, b: gnd, ohms: METER.inputOhms },
+      { kind: "resistor", a: b, b: gnd, ohms: METER.inputOhms }
+    ]
+  };
   var COLUMNS = 30;
   var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };
   var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);
@@ -331,7 +411,7 @@
     elements: () => []
   };
   var CATALOG = Object.fromEntries(
-    [RESISTOR, POT, LED, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module])
+    [RESISTOR, POT, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module])
   );
 
   // src/core/board.ts
@@ -340,7 +420,7 @@
   var WIRE_WIDTHS = [3, 12];
   var EMPTY = { modules: [], wires: [] };
   var WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
-  var PREFIX = { resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm" };
+  var PREFIX = { capacitor: "c", switch: "s", button: "btn", generator: "gen", scope: "osc", resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm" };
   var circuitOf = (board3) => ({
     modules: board3.modules,
     wires: [...board3.wires.map((w) => [w.from, w.to]), ...plugs(board3)]
@@ -480,6 +560,10 @@
   });
   function colorFor(board3, from, to) {
     const pins = [from, to];
+    if (pins.some((p) => /^osc\d*\.ch1$/.test(p))) return WIRE_COLORS.indexOf("yellow");
+    if (pins.some((p) => /^osc\d*\.ch2$/.test(p))) return WIRE_COLORS.indexOf("green");
+    if (pins.some((p) => /^osc\d*\.gnd$/.test(p))) return WIRE_COLORS.indexOf("black");
+    if (pins.some((p) => /^gen\d*\.out$/.test(p))) return 0;
     if (pins.some((p) => /^dmm\d*\.com$/.test(p))) return WIRE_COLORS.indexOf("black");
     if (pins.some((p) => /^dmm\d*\.v$/.test(p))) return 0;
     if (pins.some((p) => (p.startsWith("psu") || p.startsWith("bat")) && p.endsWith(".plus") || /\.[tb]p\d+$/.test(p))) return 0;
@@ -526,14 +610,22 @@
   });
 
   // src/core/boardfile.ts
-  var CHOICES = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES };
+  var CHOICES = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES };
   var LIMITS = {
     ohms: [1, 1e7],
     watts: [0.05, 100],
     position: [0, 100],
     volts: [0, 30],
     limit: [1e-3, 3],
-    reverseVolts: [1, 100]
+    reverseVolts: [1, 100],
+    farads: [1e-9, 1],
+    rating: [1, 1e3],
+    hz: [0.1, 1e3],
+    amplitude: [0, 10],
+    offset: [-10, 10],
+    timebase: [1e-3, 1],
+    vdiv1: [0.1, 20],
+    vdiv2: [0.1, 20]
   };
   var limitsOf = (type, key) => type === "supply" && key === "ohms" ? [0.01, 1e3] : LIMITS[key];
   function stringify(board3, name2) {
@@ -995,6 +1087,91 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       )
     },
     {
+      id: "charge",
+      name: "Charging a capacitor",
+      hint: "Close the switch and watch the scope: the capacitor charges. Open it and it discharges again, more slowly.",
+      board: board(
+        [
+          named(supply, "Power"),
+          breadboard,
+          named(plug("s1", "switch", "c", 3), "Switch"),
+          named(plug("r1", "resistor", "c", 9, { ohms: 1e4 }), "Charge"),
+          named(plug("c1", "capacitor", "c", 15), "C"),
+          named(plug("r2", "resistor", "c", 19, { ohms: 47e3 }), "Discharge"),
+          part("osc1", "scope", 18, -11, { timebase: 0.5, vdiv1: 2, vdiv2: 2 })
+        ],
+        [
+          ...RAILS,
+          ...feed(3, 17),
+          lead("bb1.b7", "bb1.b9", "green"),
+          lead("bb1.b13", "bb1.b15", "orange"),
+          ["bb1.d15", "bb1.d19", "orange"],
+          ["bb1.a23", "bb1.tn23", "blue"],
+          ["osc1.ch1", "bb1.a15", "yellow"],
+          ["osc1.ch2", "bb1.a9", "green"],
+          ["osc1.gnd", "bb1.tn28", "black"]
+        ]
+      )
+    },
+    {
+      id: "afterglow",
+      name: "Afterglow",
+      hint: "Hold the red button: the LED lights up. Let go, and the capacitor keeps it glowing for a while.",
+      board: board(
+        [
+          named(supply, "Power"),
+          breadboard,
+          named(plug("btn1", "button", "c", 3), "Push"),
+          named(plug("c1", "capacitor", "c", 9, { farads: 1e-3 }), "Store"),
+          named(plug("r1", "resistor", "c", 13, { ohms: 1e3 }), "Protect"),
+          named(plug("d1", "led", "d", 17), "Lamp")
+        ],
+        [
+          ...RAILS,
+          ...feed(3, 19),
+          lead("bb1.b7", "bb1.b9", "green"),
+          ["bb1.a11", "bb1.tn11", "blue"],
+          ["bb1.a9", "bb1.a13", "orange"]
+        ]
+      )
+    },
+    {
+      id: "blink",
+      name: "Blinking",
+      hint: "The function generator switches the LED on and off. Turn its Hz knob, or slow down time.",
+      board: board(
+        [
+          part("gen1", "generator", 2, 3),
+          breadboard,
+          named(plug("r1", "resistor", "c", 5, { ohms: 330 }), "Protect"),
+          named(plug("d1", "led", "d", 9), "Lamp")
+        ],
+        [["gen1.out", "bb1.tp1", "red"], ["gen1.gnd", "bb1.tn1", "blue"], ...feed(5, 11)]
+      )
+    },
+    {
+      id: "lowpass",
+      name: "Low-pass filter",
+      hint: "Yellow goes in, blue comes out rounded. Choose a sine and raise the frequency: the output gets smaller.",
+      board: board(
+        [
+          part("gen1", "generator", 2, 3, { hz: 100 }),
+          breadboard,
+          named(plug("r1", "resistor", "c", 5, { ohms: 1e3 }), "R"),
+          named(plug("c1", "capacitor", "d", 9, { farads: 1e-6 }), "C"),
+          part("osc1", "scope", 24, -11, { timebase: 2e-3, vdiv1: 2, vdiv2: 2 })
+        ],
+        [
+          ["gen1.out", "bb1.tp1", "red"],
+          ["gen1.gnd", "bb1.tn1", "blue"],
+          ...feed(5, 11),
+          ["osc1.ch1", "bb1.b5", "yellow"],
+          ["osc1.ch2", "bb1.b9", "green"],
+          ["osc1.gnd", "bb1.tn28", "black"]
+        ]
+      )
+    },
+    {
       id: "burn",
       name: "Too much",
       hint: "47 \u03A9 is far too little: switch the supply on and watch the LED, then pick a better value and press Replace.",
@@ -1043,8 +1220,11 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     }
     const grounds = circuit.modules.filter((part2) => part2.type === "ground").map((part2) => find(`${part2.id}.gnd`));
     if (!grounds.length) {
-      const supply2 = circuit.modules.find((part2) => part2.type === "supply") ?? circuit.modules.find((part2) => part2.type === "battery");
+      const of = (type) => circuit.modules.find((part2) => part2.type === type);
+      const supply2 = of("supply") ?? of("battery");
+      const generator = of("generator");
       if (supply2) grounds.push(find(`${supply2.id}.minus`));
+      else if (generator) grounds.push(find(`${generator.id}.gnd`));
     }
     const numbers = new Map(grounds.map((root) => [root, 0]));
     let nets = 1;
@@ -1127,6 +1307,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
 
   // src/core/solver.ts
   var MAX_ITERATIONS = 100;
+  var INSTANT = 1e-9;
   var TOLERANCE = 1e-7;
   var GMIN = 1e-11;
   var CLOSED_OHMS = 0.01;
@@ -1184,7 +1365,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       if (from) b[from - 1] -= amps;
       if (to) b[to - 1] += amps;
     }
-    solve() {
+    /** Solves for the end of a time step of `seconds`. The charge of the capacitors stays as it is. */
+    solve(seconds = INSTANT) {
       const { nets, elements } = this.netlist;
       const { a, base, fixed, x, diode, solution } = this;
       const { volts, currents, limited } = solution;
@@ -1202,6 +1384,10 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
           this.conductance(base, e.plus, e.minus, 1 / e.ohms);
           this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);
         } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);
+        else if (e.kind === "capacitor") {
+          this.conductance(base, e.a, e.b, e.farads / seconds);
+          this.inject(fixed, e.b, e.a, e.farads / seconds * e.volts);
+        }
       }
       let converged = false;
       let iterations = 0;
@@ -1258,6 +1444,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
           const v = volts[e.plus] - volts[e.minus];
           currents[i] = limited[i] && e.limit !== void 0 ? e.limit + LIMITED_SIEMENS * (e.volts - e.limit * e.ohms - v) : (e.volts - v) / e.ohms;
         } else if (e.kind === "current") currents[i] = e.amps;
+        else if (e.kind === "capacitor") currents[i] = e.farads / seconds * (volts[e.a] - volts[e.b] - e.volts);
         else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);
       }
       solution.converged = converged;
@@ -1270,11 +1457,29 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   var SHORT_AMPS = 1;
   var OPEN_AMPS = 1e-6;
   var COOLING = 2;
+  var POINTS = 200;
+  var TRIGGERED = 0.02;
+  function screen({ timebase, a, b }) {
+    let start = Math.max(0, a.length - POINTS);
+    if (timebase <= TRIGGERED) {
+      const low = Math.min(...a);
+      const high = Math.max(...a);
+      for (let i = start; high - low > 0.1 && i > 0; i--) {
+        if (a[i - 1] < (low + high) / 2 && a[i] >= (low + high) / 2) {
+          start = i;
+          break;
+        }
+      }
+    }
+    return [a.slice(start, start + POINTS), b.slice(start, start + POINTS)];
+  }
   var Simulation = class {
     compiled;
     solver;
     heat = /* @__PURE__ */ new Map();
     broken = /* @__PURE__ */ new Map();
+    records = /* @__PURE__ */ new Map();
+    sums = /* @__PURE__ */ new Map();
     time = 0;
     /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */
     constructor(circuit, previous) {
@@ -1285,6 +1490,10 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
           if (!previous.compiled.modules.some((m) => m.id === part2.id && m.type === part2.type)) continue;
           const heat = previous.heat.get(part2.id);
           const broken = previous.broken.get(part2.id);
+          const record = previous.records.get(part2.id);
+          if (record) this.records.set(part2.id, record);
+          const old = previous.compiled.modules.find((m) => m.id === part2.id);
+          this.keepCharge(previous.compiled.netlist.elements[old.first], part2);
           if (heat !== void 0) this.heat.set(part2.id, heat);
           if (broken === void 0) continue;
           this.broken.set(part2.id, broken);
@@ -1292,7 +1501,21 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
         }
       }
       this.solver = new Solver(this.compiled.netlist);
+      this.drive();
       this.solver.solve();
+    }
+    /** A capacitor takes its charge with it when its element is made anew. */
+    keepCharge(old, part2) {
+      const element = this.compiled.netlist.elements[part2.first];
+      if (old?.kind === "capacitor" && element?.kind === "capacitor") element.volts = old.volts;
+    }
+    /** Sets the sources whose voltage changes with time. */
+    drive() {
+      for (const part2 of this.compiled.modules) {
+        const source2 = this.compiled.netlist.elements[part2.first];
+        const type = CATALOG[part2.type];
+        if (type.drive && source2.kind === "source") source2.volts = type.drive(part2.settings, this.time);
+      }
     }
     part(id) {
       const part2 = this.compiled.modules.find((m) => m.id === id);
@@ -1306,8 +1529,12 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       const elements = CATALOG[part2.type].elements(part2.nets, part2.settings);
       elements.forEach((element, i) => {
         element.broken = this.broken.has(id);
+        const old = this.compiled.netlist.elements[part2.first + i];
         this.compiled.netlist.elements[part2.first + i] = element;
+        if (i === 0) this.keepCharge(old, part2);
       });
+      if (key === "timebase") this.records.delete(id);
+      this.drive();
       this.solver.solve();
     }
     /** Puts a new part where a broken one was. */
@@ -1320,8 +1547,10 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     }
     /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */
     step(seconds) {
-      const solution = this.solver.solve();
       this.time += seconds;
+      this.drive();
+      const solution = this.solver.solve(seconds);
+      this.record(solution.volts);
       let changed2 = false;
       for (const part2 of this.compiled.modules) {
         const type = CATALOG[part2.type];
@@ -1337,7 +1566,35 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
           changed2 = true;
         }
       }
+      for (const part2 of this.compiled.modules) {
+        if (part2.type === "led") {
+          const sum = this.sums.get(part2.id) ?? { amps: 0, steps: 0 };
+          this.sums.set(part2.id, { amps: sum.amps + solution.currents[part2.first], steps: sum.steps + 1 });
+        }
+      }
+      for (const element of this.compiled.netlist.elements) {
+        if (element.kind === "capacitor") element.volts = element.broken ? 0 : solution.volts[element.a] - solution.volts[element.b];
+      }
       if (changed2) this.solver.solve();
+    }
+    record(volts) {
+      for (const part2 of this.compiled.modules) {
+        if (part2.type !== "scope") continue;
+        const timebase = Number(part2.settings.timebase);
+        const interval = 10 * timebase / POINTS;
+        const record = this.records.get(part2.id) ?? { timebase, next: this.time, a: [], b: [] };
+        this.records.set(part2.id, record);
+        const [a, b, gnd] = part2.nets;
+        for (; this.time >= record.next - 1e-9; record.next += interval) {
+          record.a.push(volts[a] - volts[gnd]);
+          record.b.push(volts[b] - volts[gnd]);
+        }
+        const spare = record.a.length - 2 * POINTS;
+        if (spare > 0) {
+          record.a.splice(0, spare);
+          record.b.splice(0, spare);
+        }
+      }
     }
     state() {
       const { solution, netlist } = this.solver;
@@ -1346,7 +1603,12 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       for (const part2 of this.compiled.modules) {
         const reading = readingOf(part2.nets, part2.first, part2.count, solution);
         const current = reading.currents[0] ?? 0;
+        const sum = this.sums.get(part2.id);
+        const record = this.records.get(part2.id);
+        this.sums.delete(part2.id);
         modules[part2.id] = {
+          ...sum ? { average: sum.amps / sum.steps } : {},
+          ...record ? { trace: screen(record) } : {},
           volts: reading.volts,
           current,
           heat: this.heat.get(part2.id) ?? 0,
@@ -1367,7 +1629,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   };
 
   // src/core/protocol.ts
-  var STEP = 1;
+  var STEP = 0.1;
   var MAX_TICK = 100;
   function createHost() {
     let simulation;
@@ -1379,7 +1641,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       if (request.type === "set") simulation.set(request.id, request.key, request.value);
       if (request.type === "replace") simulation.replace(request.id);
       if (request.type === "tick") {
-        for (pending2 += Math.min(request.milliseconds, MAX_TICK); pending2 >= STEP; pending2 -= STEP) simulation.step(STEP / 1e3);
+        const speed2 = request.speed ?? 1;
+        for (pending2 += Math.min(request.milliseconds, MAX_TICK); pending2 >= STEP - 1e-9; pending2 -= STEP) simulation.step(STEP / 1e3 * speed2);
       }
       return { type: "state", state: simulation.state() };
     };
@@ -1416,8 +1679,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   async function startEngine() {
     const routes = [
-      ["Web Worker (blob URL)", () => URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var potSections = (ohms, position) => [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];\n  var POT = {\n    type: "pot",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    // the wiper comes last: the two ends give the length of the part\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],\n    settings: { ohms: 1e4, position: 50, watts: 0.25 },\n    elements: ([a, b, wiper], s) => {\n      const [first, second] = potSections(Number(s.ohms), Number(s.position));\n      return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];\n    },\n    // the track stands as much current in a short section as in the whole of it\n    loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }]\n  };\n  var CELLS = {\n    "1.5V": { name: "1.5 V AA", volts: 1.5, ohms: 0.2, amps: 3 },\n    "4.5V": { name: "4.5 V flat", volts: 4.5, ohms: 0.5, amps: 2 },\n    "9V": { name: "9 V block", volts: 9, ohms: 2, amps: 1 }\n  };\n  var BATTERY = {\n    type: "battery",\n    upright: true,\n    width: 4,\n    height: 6,\n    pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],\n    settings: { cell: "9V", swapped: false },\n    elements: ([plus, minus], s) => {\n      const { volts, ohms } = CELLS[s.cell];\n      return [{ kind: "source", plus, minus, volts, ohms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: Math.abs(currents[0]) / CELLS[s.cell].amps }]\n  };\n  var METER = { inputOhms: 1e7, shuntOhms: 0.1, fuseAmps: 0.4, testVolts: 1, testOhms: 1e3 };\n  var MULTIMETER = {\n    type: "meter",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],\n    settings: { mode: "volts", swapped: false },\n    elements: ([a, b], s) => {\n      if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];\n      return [{ kind: "resistor", a, b, ohms: s.mode === "amps" ? METER.shuntOhms : METER.inputOhms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: s.mode === "amps" ? Math.abs(currents[0]) / METER.fuseAmps : 0 }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, POT, LED, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply") ?? circuit.modules.find((part) => part.type === "battery");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var LIMITED_SIEMENS = 1e-6;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length),\n        limited: new Uint8Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents, limited } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          if (e.limit !== void 0) continue;\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const g = limited[i] ? LIMITED_SIEMENS : 1 / e.ohms;\n          const amps = limited[i] ? e.limit + g * (e.volts - e.limit * e.ohms) : e.volts / e.ohms;\n          this.conductance(a, e.plus, e.minus, g);\n          this.inject(x, e.minus, e.plus, amps);\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const over = volts[e.plus] - volts[e.minus] > e.volts - e.limit * e.ohms + TOLERANCE;\n          const next = over ? 0 : 1;\n          if (next !== limited[i]) converged = false;\n          limited[i] = next;\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") {\n          const v = volts[e.plus] - volts[e.minus];\n          currents[i] = limited[i] && e.limit !== void 0 ? e.limit + LIMITED_SIEMENS * (e.volts - e.limit * e.ohms - v) : (e.volts - v) / e.ohms;\n        } else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id),\n          limited: !!solution.limited[part.first] && netlist.elements[part.first]?.kind === "source"\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        const short = source.plus === source.minus || current > SHORT_AMPS;\n        const limited = modules[part.id].limited;\n        if (short || limited && Math.abs(reading.volts[0] - reading.volts[1]) < 0.5) warnings.push(`Short circuit at ${part.id}`);\n        else if (limited) warnings.push(`${part.id} limits the current`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n'], { type: "text/javascript" }))],
-      ["Web Worker (data URL)", () => "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var potSections = (ohms, position) => [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];\n  var POT = {\n    type: "pot",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    // the wiper comes last: the two ends give the length of the part\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],\n    settings: { ohms: 1e4, position: 50, watts: 0.25 },\n    elements: ([a, b, wiper], s) => {\n      const [first, second] = potSections(Number(s.ohms), Number(s.position));\n      return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];\n    },\n    // the track stands as much current in a short section as in the whole of it\n    loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }]\n  };\n  var CELLS = {\n    "1.5V": { name: "1.5 V AA", volts: 1.5, ohms: 0.2, amps: 3 },\n    "4.5V": { name: "4.5 V flat", volts: 4.5, ohms: 0.5, amps: 2 },\n    "9V": { name: "9 V block", volts: 9, ohms: 2, amps: 1 }\n  };\n  var BATTERY = {\n    type: "battery",\n    upright: true,\n    width: 4,\n    height: 6,\n    pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],\n    settings: { cell: "9V", swapped: false },\n    elements: ([plus, minus], s) => {\n      const { volts, ohms } = CELLS[s.cell];\n      return [{ kind: "source", plus, minus, volts, ohms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: Math.abs(currents[0]) / CELLS[s.cell].amps }]\n  };\n  var METER = { inputOhms: 1e7, shuntOhms: 0.1, fuseAmps: 0.4, testVolts: 1, testOhms: 1e3 };\n  var MULTIMETER = {\n    type: "meter",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],\n    settings: { mode: "volts", swapped: false },\n    elements: ([a, b], s) => {\n      if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];\n      return [{ kind: "resistor", a, b, ohms: s.mode === "amps" ? METER.shuntOhms : METER.inputOhms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: s.mode === "amps" ? Math.abs(currents[0]) / METER.fuseAmps : 0 }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, POT, LED, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply") ?? circuit.modules.find((part) => part.type === "battery");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var LIMITED_SIEMENS = 1e-6;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length),\n        limited: new Uint8Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents, limited } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          if (e.limit !== void 0) continue;\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const g = limited[i] ? LIMITED_SIEMENS : 1 / e.ohms;\n          const amps = limited[i] ? e.limit + g * (e.volts - e.limit * e.ohms) : e.volts / e.ohms;\n          this.conductance(a, e.plus, e.minus, g);\n          this.inject(x, e.minus, e.plus, amps);\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const over = volts[e.plus] - volts[e.minus] > e.volts - e.limit * e.ohms + TOLERANCE;\n          const next = over ? 0 : 1;\n          if (next !== limited[i]) converged = false;\n          limited[i] = next;\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") {\n          const v = volts[e.plus] - volts[e.minus];\n          currents[i] = limited[i] && e.limit !== void 0 ? e.limit + LIMITED_SIEMENS * (e.volts - e.limit * e.ohms - v) : (e.volts - v) / e.ohms;\n        } else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id),\n          limited: !!solution.limited[part.first] && netlist.elements[part.first]?.kind === "source"\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        const short = source.plus === source.minus || current > SHORT_AMPS;\n        const limited = modules[part.id].limited;\n        if (short || limited && Math.abs(reading.volts[0] - reading.volts[1]) < 0.5) warnings.push(`Short circuit at ${part.id}`);\n        else if (limited) warnings.push(`${part.id} limits the current`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n')]
+      ["Web Worker (blob URL)", () => URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var potSections = (ohms, position) => [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];\n  var POT = {\n    type: "pot",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    // the wiper comes last: the two ends give the length of the part\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],\n    settings: { ohms: 1e4, position: 50, watts: 0.25 },\n    elements: ([a, b, wiper], s) => {\n      const [first, second] = potSections(Number(s.ohms), Number(s.position));\n      return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];\n    },\n    // the track stands as much current in a short section as in the whole of it\n    loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }]\n  };\n  var CELLS = {\n    "1.5V": { name: "1.5 V AA", volts: 1.5, ohms: 0.2, amps: 3 },\n    "4.5V": { name: "4.5 V flat", volts: 4.5, ohms: 0.5, amps: 2 },\n    "9V": { name: "9 V block", volts: 9, ohms: 2, amps: 1 }\n  };\n  var BATTERY = {\n    type: "battery",\n    upright: true,\n    width: 4,\n    height: 6,\n    pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],\n    settings: { cell: "9V", swapped: false },\n    elements: ([plus, minus], s) => {\n      const { volts, ohms } = CELLS[s.cell];\n      return [{ kind: "source", plus, minus, volts, ohms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: Math.abs(currents[0]) / CELLS[s.cell].amps }]\n  };\n  var METER = { inputOhms: 1e7, shuntOhms: 0.1, fuseAmps: 0.4, testVolts: 1, testOhms: 1e3 };\n  var MULTIMETER = {\n    type: "meter",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],\n    settings: { mode: "volts", swapped: false },\n    elements: ([a, b], s) => {\n      if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];\n      return [{ kind: "resistor", a, b, ohms: s.mode === "amps" ? METER.shuntOhms : METER.inputOhms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: s.mode === "amps" ? Math.abs(currents[0]) / METER.fuseAmps : 0 }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var CAPACITOR = {\n    type: "capacitor",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "plus", x: 0, y: 1 }, { name: "minus", x: 2, y: 1 }],\n    settings: { farads: 1e-4, rating: 25 },\n    elements: ([a, b], s) => [{ kind: "capacitor", a, b, farads: Number(s.farads), volts: 0 }],\n    loads: ({ volts }, s) => [\n      { what: "voltage", ratio: Math.abs(volts[0] - volts[1]) / Number(s.rating) },\n      // from 1 \xB5F on it is an electrolytic one, which does not like to be the wrong way round\n      { what: "reverse voltage", ratio: isPolar(s) ? volts[1] - volts[0] : 0 }\n    ]\n  };\n  var isPolar = (settings) => Number(settings.farads) >= 1e-6;\n  var SWITCH = {\n    type: "switch",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { closed: false },\n    elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.closed }]\n  };\n  var BUTTON = {\n    ...SWITCH,\n    type: "button",\n    settings: { pressed: false },\n    elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.pressed }]\n  };\n  function wave(shape, hz, amplitude, offset, seconds) {\n    const phase = seconds * hz % 1;\n    const value = shape === "square" ? phase < 0.5 ? 1 : -1 : shape === "sine" ? Math.sin(2 * Math.PI * phase) : 1 - 4 * Math.abs((phase + 0.25) % 1 - 0.5);\n    return offset + amplitude * value;\n  }\n  var GENERATOR = {\n    type: "generator",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "out", x: 6, y: 2 }, { name: "gnd", x: 6, y: 6 }],\n    settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false },\n    elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: 50 }],\n    drive: (s, seconds) => s.on ? wave(String(s.wave), Number(s.hz), Number(s.amplitude), Number(s.offset), seconds) : 0\n  };\n  var SCOPE = {\n    type: "scope",\n    upright: true,\n    width: 12,\n    height: 11,\n    pins: [{ name: "ch1", x: 2, y: 11 }, { name: "ch2", x: 6, y: 11 }, { name: "gnd", x: 10, y: 11 }],\n    settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2 },\n    elements: ([a, b, gnd]) => [\n      { kind: "resistor", a, b: gnd, ohms: METER.inputOhms },\n      { kind: "resistor", a: b, b: gnd, ohms: METER.inputOhms }\n    ]\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, POT, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const of = (type) => circuit.modules.find((part) => part.type === type);\n      const supply = of("supply") ?? of("battery");\n      const generator = of("generator");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n      else if (generator) grounds.push(find(`${generator.id}.gnd`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var INSTANT = 1e-9;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var LIMITED_SIEMENS = 1e-6;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length),\n        limited: new Uint8Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    /** Solves for the end of a time step of `seconds`. The charge of the capacitors stays as it is. */\n    solve(seconds = INSTANT) {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents, limited } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          if (e.limit !== void 0) continue;\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n        else if (e.kind === "capacitor") {\n          this.conductance(base, e.a, e.b, e.farads / seconds);\n          this.inject(fixed, e.b, e.a, e.farads / seconds * e.volts);\n        }\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const g = limited[i] ? LIMITED_SIEMENS : 1 / e.ohms;\n          const amps = limited[i] ? e.limit + g * (e.volts - e.limit * e.ohms) : e.volts / e.ohms;\n          this.conductance(a, e.plus, e.minus, g);\n          this.inject(x, e.minus, e.plus, amps);\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const over = volts[e.plus] - volts[e.minus] > e.volts - e.limit * e.ohms + TOLERANCE;\n          const next = over ? 0 : 1;\n          if (next !== limited[i]) converged = false;\n          limited[i] = next;\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") {\n          const v = volts[e.plus] - volts[e.minus];\n          currents[i] = limited[i] && e.limit !== void 0 ? e.limit + LIMITED_SIEMENS * (e.volts - e.limit * e.ohms - v) : (e.volts - v) / e.ohms;\n        } else if (e.kind === "current") currents[i] = e.amps;\n        else if (e.kind === "capacitor") currents[i] = e.farads / seconds * (volts[e.a] - volts[e.b] - e.volts);\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var POINTS = 200;\n  var TRIGGERED = 0.02;\n  function screen({ timebase, a, b }) {\n    let start = Math.max(0, a.length - POINTS);\n    if (timebase <= TRIGGERED) {\n      const low = Math.min(...a);\n      const high = Math.max(...a);\n      for (let i = start; high - low > 0.1 && i > 0; i--) {\n        if (a[i - 1] < (low + high) / 2 && a[i] >= (low + high) / 2) {\n          start = i;\n          break;\n        }\n      }\n    }\n    return [a.slice(start, start + POINTS), b.slice(start, start + POINTS)];\n  }\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    records = /* @__PURE__ */ new Map();\n    sums = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          const record = previous.records.get(part.id);\n          if (record) this.records.set(part.id, record);\n          const old = previous.compiled.modules.find((m) => m.id === part.id);\n          this.keepCharge(previous.compiled.netlist.elements[old.first], part);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.drive();\n      this.solver.solve();\n    }\n    /** A capacitor takes its charge with it when its element is made anew. */\n    keepCharge(old, part) {\n      const element = this.compiled.netlist.elements[part.first];\n      if (old?.kind === "capacitor" && element?.kind === "capacitor") element.volts = old.volts;\n    }\n    /** Sets the sources whose voltage changes with time. */\n    drive() {\n      for (const part of this.compiled.modules) {\n        const source = this.compiled.netlist.elements[part.first];\n        const type = CATALOG[part.type];\n        if (type.drive && source.kind === "source") source.volts = type.drive(part.settings, this.time);\n      }\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        const old = this.compiled.netlist.elements[part.first + i];\n        this.compiled.netlist.elements[part.first + i] = element;\n        if (i === 0) this.keepCharge(old, part);\n      });\n      if (key === "timebase") this.records.delete(id);\n      this.drive();\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      this.time += seconds;\n      this.drive();\n      const solution = this.solver.solve(seconds);\n      this.record(solution.volts);\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      for (const part of this.compiled.modules) {\n        if (part.type === "led") {\n          const sum = this.sums.get(part.id) ?? { amps: 0, steps: 0 };\n          this.sums.set(part.id, { amps: sum.amps + solution.currents[part.first], steps: sum.steps + 1 });\n        }\n      }\n      for (const element of this.compiled.netlist.elements) {\n        if (element.kind === "capacitor") element.volts = element.broken ? 0 : solution.volts[element.a] - solution.volts[element.b];\n      }\n      if (changed) this.solver.solve();\n    }\n    record(volts) {\n      for (const part of this.compiled.modules) {\n        if (part.type !== "scope") continue;\n        const timebase = Number(part.settings.timebase);\n        const interval = 10 * timebase / POINTS;\n        const record = this.records.get(part.id) ?? { timebase, next: this.time, a: [], b: [] };\n        this.records.set(part.id, record);\n        const [a, b, gnd] = part.nets;\n        for (; this.time >= record.next - 1e-9; record.next += interval) {\n          record.a.push(volts[a] - volts[gnd]);\n          record.b.push(volts[b] - volts[gnd]);\n        }\n        const spare = record.a.length - 2 * POINTS;\n        if (spare > 0) {\n          record.a.splice(0, spare);\n          record.b.splice(0, spare);\n        }\n      }\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        const sum = this.sums.get(part.id);\n        const record = this.records.get(part.id);\n        this.sums.delete(part.id);\n        modules[part.id] = {\n          ...sum ? { average: sum.amps / sum.steps } : {},\n          ...record ? { trace: screen(record) } : {},\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id),\n          limited: !!solution.limited[part.first] && netlist.elements[part.first]?.kind === "source"\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        const short = source.plus === source.minus || current > SHORT_AMPS;\n        const limited = modules[part.id].limited;\n        if (short || limited && Math.abs(reading.volts[0] - reading.volts[1]) < 0.5) warnings.push(`Short circuit at ${part.id}`);\n        else if (limited) warnings.push(`${part.id} limits the current`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 0.1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        const speed = request.speed ?? 1;\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP - 1e-9; pending -= STEP) simulation.step(STEP / 1e3 * speed);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n'], { type: "text/javascript" }))],
+      ["Web Worker (data URL)", () => "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var potSections = (ohms, position) => [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];\n  var POT = {\n    type: "pot",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    // the wiper comes last: the two ends give the length of the part\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],\n    settings: { ohms: 1e4, position: 50, watts: 0.25 },\n    elements: ([a, b, wiper], s) => {\n      const [first, second] = potSections(Number(s.ohms), Number(s.position));\n      return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];\n    },\n    // the track stands as much current in a short section as in the whole of it\n    loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }]\n  };\n  var CELLS = {\n    "1.5V": { name: "1.5 V AA", volts: 1.5, ohms: 0.2, amps: 3 },\n    "4.5V": { name: "4.5 V flat", volts: 4.5, ohms: 0.5, amps: 2 },\n    "9V": { name: "9 V block", volts: 9, ohms: 2, amps: 1 }\n  };\n  var BATTERY = {\n    type: "battery",\n    upright: true,\n    width: 4,\n    height: 6,\n    pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],\n    settings: { cell: "9V", swapped: false },\n    elements: ([plus, minus], s) => {\n      const { volts, ohms } = CELLS[s.cell];\n      return [{ kind: "source", plus, minus, volts, ohms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: Math.abs(currents[0]) / CELLS[s.cell].amps }]\n  };\n  var METER = { inputOhms: 1e7, shuntOhms: 0.1, fuseAmps: 0.4, testVolts: 1, testOhms: 1e3 };\n  var MULTIMETER = {\n    type: "meter",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],\n    settings: { mode: "volts", swapped: false },\n    elements: ([a, b], s) => {\n      if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];\n      return [{ kind: "resistor", a, b, ohms: s.mode === "amps" ? METER.shuntOhms : METER.inputOhms }];\n    },\n    loads: ({ currents }, s) => [{ what: "current", ratio: s.mode === "amps" ? Math.abs(currents[0]) / METER.fuseAmps : 0 }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var CAPACITOR = {\n    type: "capacitor",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "plus", x: 0, y: 1 }, { name: "minus", x: 2, y: 1 }],\n    settings: { farads: 1e-4, rating: 25 },\n    elements: ([a, b], s) => [{ kind: "capacitor", a, b, farads: Number(s.farads), volts: 0 }],\n    loads: ({ volts }, s) => [\n      { what: "voltage", ratio: Math.abs(volts[0] - volts[1]) / Number(s.rating) },\n      // from 1 \xB5F on it is an electrolytic one, which does not like to be the wrong way round\n      { what: "reverse voltage", ratio: isPolar(s) ? volts[1] - volts[0] : 0 }\n    ]\n  };\n  var isPolar = (settings) => Number(settings.farads) >= 1e-6;\n  var SWITCH = {\n    type: "switch",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { closed: false },\n    elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.closed }]\n  };\n  var BUTTON = {\n    ...SWITCH,\n    type: "button",\n    settings: { pressed: false },\n    elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.pressed }]\n  };\n  function wave(shape, hz, amplitude, offset, seconds) {\n    const phase = seconds * hz % 1;\n    const value = shape === "square" ? phase < 0.5 ? 1 : -1 : shape === "sine" ? Math.sin(2 * Math.PI * phase) : 1 - 4 * Math.abs((phase + 0.25) % 1 - 0.5);\n    return offset + amplitude * value;\n  }\n  var GENERATOR = {\n    type: "generator",\n    upright: true,\n    width: 6,\n    height: 8,\n    pins: [{ name: "out", x: 6, y: 2 }, { name: "gnd", x: 6, y: 6 }],\n    settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false },\n    elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: 50 }],\n    drive: (s, seconds) => s.on ? wave(String(s.wave), Number(s.hz), Number(s.amplitude), Number(s.offset), seconds) : 0\n  };\n  var SCOPE = {\n    type: "scope",\n    upright: true,\n    width: 12,\n    height: 11,\n    pins: [{ name: "ch1", x: 2, y: 11 }, { name: "ch2", x: 6, y: 11 }, { name: "gnd", x: 10, y: 11 }],\n    settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2 },\n    elements: ([a, b, gnd]) => [\n      { kind: "resistor", a, b: gnd, ohms: METER.inputOhms },\n      { kind: "resistor", a: b, b: gnd, ohms: METER.inputOhms }\n    ]\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, POT, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const of = (type) => circuit.modules.find((part) => part.type === type);\n      const supply = of("supply") ?? of("battery");\n      const generator = of("generator");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n      else if (generator) grounds.push(find(`${generator.id}.gnd`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var INSTANT = 1e-9;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var LIMITED_SIEMENS = 1e-6;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length),\n        limited: new Uint8Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    /** Solves for the end of a time step of `seconds`. The charge of the capacitors stays as it is. */\n    solve(seconds = INSTANT) {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents, limited } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          if (e.limit !== void 0) continue;\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n        else if (e.kind === "capacitor") {\n          this.conductance(base, e.a, e.b, e.farads / seconds);\n          this.inject(fixed, e.b, e.a, e.farads / seconds * e.volts);\n        }\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const g = limited[i] ? LIMITED_SIEMENS : 1 / e.ohms;\n          const amps = limited[i] ? e.limit + g * (e.volts - e.limit * e.ohms) : e.volts / e.ohms;\n          this.conductance(a, e.plus, e.minus, g);\n          this.inject(x, e.minus, e.plus, amps);\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "source" || e.limit === void 0 || e.broken) continue;\n          const over = volts[e.plus] - volts[e.minus] > e.volts - e.limit * e.ohms + TOLERANCE;\n          const next = over ? 0 : 1;\n          if (next !== limited[i]) converged = false;\n          limited[i] = next;\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") {\n          const v = volts[e.plus] - volts[e.minus];\n          currents[i] = limited[i] && e.limit !== void 0 ? e.limit + LIMITED_SIEMENS * (e.volts - e.limit * e.ohms - v) : (e.volts - v) / e.ohms;\n        } else if (e.kind === "current") currents[i] = e.amps;\n        else if (e.kind === "capacitor") currents[i] = e.farads / seconds * (volts[e.a] - volts[e.b] - e.volts);\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var POINTS = 200;\n  var TRIGGERED = 0.02;\n  function screen({ timebase, a, b }) {\n    let start = Math.max(0, a.length - POINTS);\n    if (timebase <= TRIGGERED) {\n      const low = Math.min(...a);\n      const high = Math.max(...a);\n      for (let i = start; high - low > 0.1 && i > 0; i--) {\n        if (a[i - 1] < (low + high) / 2 && a[i] >= (low + high) / 2) {\n          start = i;\n          break;\n        }\n      }\n    }\n    return [a.slice(start, start + POINTS), b.slice(start, start + POINTS)];\n  }\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    records = /* @__PURE__ */ new Map();\n    sums = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          const record = previous.records.get(part.id);\n          if (record) this.records.set(part.id, record);\n          const old = previous.compiled.modules.find((m) => m.id === part.id);\n          this.keepCharge(previous.compiled.netlist.elements[old.first], part);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.drive();\n      this.solver.solve();\n    }\n    /** A capacitor takes its charge with it when its element is made anew. */\n    keepCharge(old, part) {\n      const element = this.compiled.netlist.elements[part.first];\n      if (old?.kind === "capacitor" && element?.kind === "capacitor") element.volts = old.volts;\n    }\n    /** Sets the sources whose voltage changes with time. */\n    drive() {\n      for (const part of this.compiled.modules) {\n        const source = this.compiled.netlist.elements[part.first];\n        const type = CATALOG[part.type];\n        if (type.drive && source.kind === "source") source.volts = type.drive(part.settings, this.time);\n      }\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        const old = this.compiled.netlist.elements[part.first + i];\n        this.compiled.netlist.elements[part.first + i] = element;\n        if (i === 0) this.keepCharge(old, part);\n      });\n      if (key === "timebase") this.records.delete(id);\n      this.drive();\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      this.time += seconds;\n      this.drive();\n      const solution = this.solver.solve(seconds);\n      this.record(solution.volts);\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      for (const part of this.compiled.modules) {\n        if (part.type === "led") {\n          const sum = this.sums.get(part.id) ?? { amps: 0, steps: 0 };\n          this.sums.set(part.id, { amps: sum.amps + solution.currents[part.first], steps: sum.steps + 1 });\n        }\n      }\n      for (const element of this.compiled.netlist.elements) {\n        if (element.kind === "capacitor") element.volts = element.broken ? 0 : solution.volts[element.a] - solution.volts[element.b];\n      }\n      if (changed) this.solver.solve();\n    }\n    record(volts) {\n      for (const part of this.compiled.modules) {\n        if (part.type !== "scope") continue;\n        const timebase = Number(part.settings.timebase);\n        const interval = 10 * timebase / POINTS;\n        const record = this.records.get(part.id) ?? { timebase, next: this.time, a: [], b: [] };\n        this.records.set(part.id, record);\n        const [a, b, gnd] = part.nets;\n        for (; this.time >= record.next - 1e-9; record.next += interval) {\n          record.a.push(volts[a] - volts[gnd]);\n          record.b.push(volts[b] - volts[gnd]);\n        }\n        const spare = record.a.length - 2 * POINTS;\n        if (spare > 0) {\n          record.a.splice(0, spare);\n          record.b.splice(0, spare);\n        }\n      }\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        const sum = this.sums.get(part.id);\n        const record = this.records.get(part.id);\n        this.sums.delete(part.id);\n        modules[part.id] = {\n          ...sum ? { average: sum.amps / sum.steps } : {},\n          ...record ? { trace: screen(record) } : {},\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id),\n          limited: !!solution.limited[part.first] && netlist.elements[part.first]?.kind === "source"\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        const short = source.plus === source.minus || current > SHORT_AMPS;\n        const limited = modules[part.id].limited;\n        if (short || limited && Math.abs(reading.volts[0] - reading.volts[1]) < 0.5) warnings.push(`Short circuit at ${part.id}`);\n        else if (limited) warnings.push(`${part.id} limits the current`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 0.1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        const speed = request.speed ?? 1;\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP - 1e-9; pending -= STEP) simulation.step(STEP / 1e3 * speed);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n')]
     ];
     for (const [route, url] of routes) {
       try {
@@ -1499,8 +1762,9 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
 
   // src/ui/view.ts
   var UNIT = 20;
-  var NAMES = { resistor: "Resistor", pot: "Potentiometer", led: "LED", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard" };
+  var NAMES = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard" };
   var formatOhms = (value) => value >= 1e6 ? `${value / 1e6} M\u03A9` : value >= 1e3 ? `${value / 1e3} k\u03A9` : `${value} \u03A9`;
+  var formatFarads = (value) => value >= 1e-6 ? `${Number((value * 1e6).toPrecision(3))} \xB5F` : `${Number((value * 1e9).toPrecision(3))} nF`;
   var escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   var SYMBOLS = {
     resistor: "M0 10 H6 M26 10 H32 M6 5 H26 V15 H6 Z",
@@ -1509,10 +1773,20 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     supply: "M0 10 H12 M20 10 H32 M12 1 V19 M20 5 V15",
     battery: "M0 10 H8 M24 10 H32 M8 2 V18 M13 6 V14 M19 2 V18 M24 6 V14",
     meter: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M12 14 L20 6",
+    capacitor: "M0 10 H13 M19 10 H32 M13 2 V18 M19 2 V18",
+    switch: "M0 12 H9 M23 12 H32 M9 12 L23 3",
+    button: "M0 14 H9 M23 14 H32 M9 8 H23 M16 8 V2 M12 2 H20",
+    generator: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M11 10 q2.5 -6 5 0 t5 0",
+    scope: "M5 2 H27 V18 H5 Z M8 12 H12 V7 H18 V12 H24",
     ground: "M16 0 V8 M6 8 H26 M10 13 H22 M14 18 H18"
   };
   var KNOBS = {
     position: { toTurn: (v) => v / 100, fromTurn: (t) => Math.round(t * 100) },
+    hz: {
+      toTurn: (v) => Math.log(v / 0.1) / Math.log(1e4),
+      fromTurn: (t) => Number((0.1 * 1e4 ** t).toPrecision(2))
+    },
+    amplitude: { toTurn: (v) => v / 10, fromTurn: (t) => Math.round(t * 100) / 10 },
     volts: { toTurn: (v) => v / 30, fromTurn: (t) => Math.round(t * 300) / 10 },
     // from 5 mA to 3 A, with fine steps where the values are small
     limit: {
@@ -1525,6 +1799,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     return `<g class="knob" data-knob="${key}" data-center="${x} ${y}" transform="rotate(${knobAngle(key, value)} ${x} ${y})">
     <circle cx="${x}" cy="${y}" r="11"/><path d="M${x} ${y - 9} v6"/><title>Turn</title></g>`;
   }
+  var ZERO = 148;
+  var tracePoints = (values, vdiv) => values.map((v, i) => `${20 + i},${Math.min(188, Math.max(28, ZERO - v / vdiv * 20)).toFixed(1)}`).join(" ");
   function artwork(module) {
     if (module.type === "resistor") {
       const rings = colorRings(Number(module.settings.ohms)).map((color, i) => `<rect class="ring ${color}" x="${[24, 33, 42, 54][i]}" y="9" width="5" height="22"/>`).join("");
@@ -1538,8 +1814,15 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
       <circle class="lens" cx="20" cy="20" r="13"/><path class="flat" d="M31 13 V27"/>`;
     }
-    if (module.type === "supply" || module.type === "meter") {
+    if (module.type === "supply" || module.type === "meter" || module.type === "generator") {
       return `<rect class="case" x="0" y="0" width="120" height="160" rx="8"/>`;
+    }
+    if (module.type === "scope") return `<rect class="case" x="0" y="0" width="240" height="220" rx="8"/>`;
+    if (module.type === "capacitor") {
+      return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/>${isPolar(module.settings) ? `<circle class="can" cx="20" cy="20" r="14"/><path class="stripe" d="M29 9 A14 14 0 0 1 29 31 Z"/>` : `<ellipse class="disc" cx="20" cy="20" rx="11" ry="13"/>`}`;
+    }
+    if (module.type === "switch" || module.type === "button") {
+      return `<line class="leg" x1="0" y1="20" x2="80" y2="20"/><rect class="base" x="14" y="7" width="52" height="26" rx="6"/>`;
     }
     if (module.type === "battery") {
       return `<path class="leg" d="M20 0 V16 M60 0 V16"/><rect class="cell c${String(module.settings.cell).replace(/\D/g, "")}" x="4" y="14" width="72" height="106" rx="8"/>`;
@@ -1596,11 +1879,13 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       const at2 = pinPosition(module, pin.name);
       const x = (at2.x - module.x) * UNIT;
       const y = (at2.y - module.y) * UNIT;
-      const sign = { plus: "+", minus: "\u2212", anode: "+", cathode: "\u2212", v: "V\u03A9A", com: "COM" }[pin.name];
+      const signs = { plus: "+", minus: "\u2212", anode: "+", cathode: "\u2212", v: "V\u03A9A", com: "COM", out: "OUT", ch1: "CH1", ch2: "CH2" };
+      if (type.upright) signs.gnd = "GND";
+      const sign = module.type === "capacitor" && !isPolar(module.settings) ? void 0 : signs[pin.name];
       const inward = !!type.upright;
       const sideways = Math.abs(x - w / 2) > Math.abs(y - h / 2);
-      const sx = inward ? x + Math.sign(w / 2 - x) * 14 : sideways ? x : x + 13;
-      const sy = inward ? y + Math.sign(h / 2 - y) * (module.type === "battery" ? 22 : 14) : sideways ? y - 10 : y;
+      const sx = inward ? module.type === "scope" ? x : x + Math.sign(w / 2 - x) * (module.type === "generator" ? 16 : 14) : sideways ? x : x + 13;
+      const sy = inward ? module.type === "generator" ? y - 12 : y + Math.sign(h / 2 - y) * (module.type === "battery" ? 22 : 14) : sideways ? y - 10 : y;
       const text = sign ? `<text class="sign" x="${sx}" y="${sy + 4}">${sign}</text>` : "";
       return `${text}<circle class="pin" data-pin="${module.id}.${pin.name}" cx="${x}" cy="${y}" r="6"><title>${module.id}.${pin.name}</title></circle>`;
     }).join("");
@@ -1616,12 +1901,37 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       const [voltage, ...kind] = CELLS[module.settings.cell].name.split(" V ");
       face = `<text class="display" x="40" y="66">${voltage} V</text><text x="40" y="86">${kind.join("")}</text>`;
     }
+    if (module.type === "switch") {
+      const x = module.settings.closed ? 50 : 30;
+      face = `<g class="toggle${module.settings.closed ? " closed" : ""}" data-toggle="${module.id}"><rect x="20" y="11" width="40" height="18" rx="9"/><circle cx="${x}" cy="20" r="8"/><title>Open or close</title></g>`;
+    }
+    if (module.type === "button") {
+      face = `<g class="press" data-press="${module.id}"><circle cx="40" cy="20" r="11"/><title>Hold to close</title></g>`;
+    }
+    if (module.type === "generator") {
+      const c = module.settings.left ? 66 : 54;
+      const shapes = { square: "M-6 4 V-4 H0 V4 H6 V-4", sine: "M-7 0 q3.5 -8 7 0 t7 0", triangle: "M-7 4 L-3 -4 L3 4 L7 -4" };
+      const buttons = WAVES.map((shape, i) => `<g class="mode${module.settings.wave === shape ? " active" : ""}" data-wave="${shape}" transform="translate(${c - 28 + i * 28} 80)"><circle r="11"/><path d="${shapes[shape]}"/><title>${shape}</title></g>`).join("");
+      face = `<text x="${c}" y="22">Generator</text><text class="display" x="${c}" y="46"></text><text class="display second" x="${c}" y="62"></text>${buttons}
+      ${knob("hz", Number(module.settings.hz), c - 20, 108)}${knob("amplitude", Number(module.settings.amplitude), c + 22, 108)}
+      <text class="print" x="${c - 20}" y="132">Hz</text><text class="print" x="${c + 22}" y="132">Ampl.</text>
+      <g class="power" data-power="${module.id}" transform="translate(${c} 147)"><circle r="10"/><path d="M0 -5 V0 M-3.5 -3 A5 5 0 1 0 3.5 -3"/><title>Generator on or off</title></g>`;
+    }
+    if (module.type === "scope") {
+      const { timebase, vdiv1, vdiv2 } = module.settings;
+      const lines = Array.from({ length: 9 }, (_, i) => `M${40 + i * 20} 28 v160`).join("") + Array.from({ length: 7 }, (_, i) => `M20 ${48 + i * 20} h200`).join("");
+      const time = Number(timebase) < 1 ? `${Number(timebase) * 1e3} ms` : `${timebase} s`;
+      face = `<text x="120" y="19">Oscilloscope</text><rect class="tube" x="20" y="28" width="200" height="160" rx="3"/>
+      <path class="graticule" d="${lines}"/><path class="zero" d="M20 ${ZERO} h200"/>
+      <polyline class="trace one"/><polyline class="trace two"/>
+      <text class="legend" x="120" y="41">${time}/div \xB7 CH1 ${vdiv1} V \xB7 CH2 ${vdiv2} V</text>`;
+    }
     if (module.type === "meter") {
       const buttons = [["volts", "V"], ["amps", "A"], ["ohms", "\u03A9"]].map(([mode, sign], i) => `<g class="mode${module.settings.mode === mode ? " active" : ""}" data-mode="${mode}" transform="translate(${30 + i * 30} 96)"><circle r="12"/><text y="4">${sign}</text><title>Measure ${mode}</title></g>`).join("");
       face = `<text x="60" y="22">Multimeter</text><rect class="screen" x="10" y="34" width="100" height="36" rx="4"/><text class="display" x="60" y="58"></text>${buttons}`;
     }
-    const value = module.type === "resistor" || module.type === "pot" ? ` \xB7 ${formatOhms(Number(module.settings.ohms))}` : "";
-    const symbol = type.upright ? module.type === "battery" ? `translate(${w / 2 - 12} 100)` : `translate(${module.settings.left ? w - 30 : 6} 6)` : `translate(${w - 14} -17)`;
+    const value = module.type === "resistor" || module.type === "pot" ? ` \xB7 ${formatOhms(Number(module.settings.ohms))}` : module.type === "capacitor" ? ` \xB7 ${formatFarads(Number(module.settings.farads))}` : "";
+    const symbol = type.upright ? module.type === "battery" ? `translate(${w / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w - 30 : 6} 6)` : `translate(${w - 14} -17)`;
     const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
     const light3 = module.type === "led" ? ` ${module.settings.color}` : "";
     return `<g class="module${light3}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
@@ -1775,7 +2085,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       element.style.setProperty("--heat", String(s?.heat ?? 0));
       element.classList.toggle("hot", (s?.heat ?? 0) > 0.02);
       if (module.type === "led") {
-        const glow = Math.min(1, Math.sqrt(Math.max(0, s?.current ?? 0) / RED_LED.maxCurrent));
+        const glow = Math.min(1, Math.sqrt(Math.max(0, s?.average ?? s?.current ?? 0) / RED_LED.maxCurrent));
         element.style.setProperty("--glow", String(glow));
       }
       if (module.type === "supply") {
@@ -1787,7 +2097,20 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
         element.classList.toggle("limited", !!module.settings.on && !!s?.limited);
       }
       if (module.type === "meter") element.querySelector(".display").textContent = metered(module);
+      if (module.type === "generator") {
+        const [display, second] = element.querySelectorAll(".display");
+        const { hz, amplitude, offset, on } = module.settings;
+        display.textContent = on ? `${hz} Hz` : "off";
+        second.textContent = `\xB1${amplitude} V ${Number(offset) < 0 ? "\u2212" : "+"} ${Math.abs(Number(offset))} V`;
+        element.classList.toggle("on", !!on);
+      }
+      if (module.type === "scope") {
+        element.querySelectorAll(".trace").forEach((line, i) => {
+          line.setAttribute("points", tracePoints(s?.trace?.[i] ?? [], Number(module.settings[`vdiv${i + 1}`])));
+        });
+      }
     }
+    $("time").textContent = `${(state?.time ?? 0).toFixed(speed() < 0.05 ? 4 : 1)} s`;
     const warnings = state?.warnings.join(" \xB7 ") ?? "";
     if ($("warnings").textContent !== warnings) $("warnings").textContent = warnings;
     readings();
@@ -1865,6 +2188,30 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       <label class="row">Limit <input type="number" id="limit" min="1" max="3000" step="1" data-scale="1000" value="${Number(module.settings.limit) * 1e3}"> mA</label>
       <p class="muted">At the limit (CC) the voltage drops. Inside ${module.settings.ohms} \u03A9</p>`;
     }
+    const select = (key, values, text) => `<select id="${key}" data-setting="${key}">${values.map((v) => `<option value="${v}"${v === module.settings[key] ? " selected" : ""}>${text(v)}</option>`).join("")}</select>`;
+    const number = (key, min, max) => `<input type="number" id="${key}" min="${min}" max="${max}" step="0.1" value="${module.settings[key]}">`;
+    if (module.type === "capacitor") {
+      const values = [1e-7, 1e-6, 1e-5, 47e-6, 1e-4, 47e-5, 1e-3];
+      if (!values.includes(Number(module.settings.farads))) values.push(Number(module.settings.farads));
+      settings = `<label class="row">Value ${select("farads", values.sort((a, b) => a - b), (v) => formatFarads(Number(v)))}</label>
+      <p class="muted">Rated for ${module.settings.rating} V. From 1 \xB5F it has a plus and a minus side.</p>`;
+    }
+    if (module.type === "switch") settings = `<label class="row"><input type="checkbox" id="closed"${module.settings.closed ? " checked" : ""}> Closed</label>`;
+    if (module.type === "button") settings = `<p class="muted">Closed as long as you hold the red cap on the board.</p>`;
+    if (module.type === "generator") {
+      settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label>
+      <label class="row">Wave ${select("wave", WAVES, String)}</label>
+      <label class="row">Frequency ${number("hz", 0.1, 1e3)} Hz</label>
+      <label class="row">Amplitude ${number("amplitude", 0, 10)} V</label>
+      <label class="row">Offset ${number("offset", -10, 10)} V</label><p class="muted">Inside 50 \u03A9</p>`;
+    }
+    if (module.type === "scope") {
+      const time = (v) => Number(v) < 1 ? `${Number(v) * 1e3} ms` : `${v} s`;
+      settings = `<label class="row">Time ${select("timebase", TIMEBASES, time)} /div</label>
+      <label class="row">CH1 ${select("vdiv1", VDIVS, String)} V/div</label>
+      <label class="row">CH2 ${select("vdiv2", VDIVS, String)} V/div</label>
+      <p class="muted">Both channels are measured against GND.</p>`;
+    }
     if (module.type === "battery") {
       settings = `<label class="row">Type <select id="cell">${Object.entries(CELLS).map(([key, c]) => `<option value="${key}"${key === module.settings.cell ? " selected" : ""}>${c.name}</option>`).join("")}</select></label>
       <p class="muted">No current limit: more than ${CELLS[module.settings.cell].amps} A damages it. It does not run down.</p>`;
@@ -1878,7 +2225,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
     inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
     <label class="row">Name <input id="label" maxlength="${LABEL_LENGTH}" size="16" placeholder="${module.id}"></label>${settings}<dl id="readings"></dl>
-    ${CATALOG[module.type].upright ? `<div class="row"><button data-do="swap" title="Let the two sockets trade places">\u21C4 Swap sockets</button>${module.type === "supply" ? `<button data-do="side">Sockets ${module.settings.left ? "right" : "left"}</button>` : ""}</div>` : ""}
+    ${"swapped" in CATALOG[module.type].settings ? `<div class="row"><button data-do="swap" title="Let the two sockets trade places">\u21C4 Swap sockets</button>${"left" in CATALOG[module.type].settings ? `<button data-do="side">Sockets ${module.settings.left ? "right" : "left"}</button>` : ""}</div>` : ""}
     <div class="row">${holes2 || CATALOG[module.type].upright ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
     const label = $("label");
     label.value = module.label ?? "";
@@ -1891,7 +2238,17 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       turn(id, "position", Number(e.target.value));
     });
     $("position")?.addEventListener("change", changed);
-    for (const key of ["volts", "limit"]) {
+    for (const choice of inspector.querySelectorAll("[data-setting]")) {
+      const key = choice.dataset.setting;
+      choice.addEventListener("change", () => set(id, key, key === "wave" ? choice.value : Number(choice.value)));
+    }
+    $("closed")?.addEventListener("change", (e) => set(id, "closed", e.target.checked));
+    $("offset")?.addEventListener("change", (e) => {
+      const value = Math.min(10, Math.max(-10, Number(e.target.value) || 0));
+      e.target.value = String(value);
+      set(id, "offset", value);
+    });
+    for (const key of ["volts", "limit", "hz", "amplitude"]) {
       $(key)?.addEventListener("change", (e) => {
         const input = e.target;
         const scale = Number(input.dataset.scale ?? 1);
@@ -1915,6 +2272,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if (!module || !s || !list || CATALOG[module.type].holes) return;
     const rows = [];
     if (module.type === "ground") rows.push(["Voltage", "0 V"]);
+    else if (module.type === "scope") rows.push(["CH1", `${(s.volts[0] - s.volts[2]).toFixed(3)} V`], ["CH2", `${(s.volts[1] - s.volts[2]).toFixed(3)} V`]);
     else if (module.type === "meter") rows.push(["Reading", metered(module)], ["Fuse", s.broken ? "blown" : "ok"]);
     else if (module.type === "pot") {
       const [first, second] = potSections(Number(module.settings.ohms), Number(module.settings.position));
@@ -1928,7 +2286,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       );
     } else {
       rows.push(["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`], ["Current", `${(s.current * 1e3).toFixed(2)} mA`]);
-      if (module.type !== "supply") rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+      if (CATALOG[module.type].loads) rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
     }
     const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
     if (list.innerHTML !== html) list.innerHTML = html;
@@ -2008,6 +2366,24 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     drop();
     const power = target.closest("[data-power]")?.dataset.power;
     if (power) return set(power, "on", !board2.modules.find((m) => m.id === power).settings.on);
+    const toggle = target.closest("[data-toggle]")?.dataset.toggle;
+    if (toggle) {
+      selected = { module: toggle };
+      return set(toggle, "closed", !board2.modules.find((m) => m.id === toggle).settings.closed);
+    }
+    const press = target.closest("[data-press]");
+    if (press) {
+      pressed = press.dataset.press;
+      press.classList.add("down");
+      send({ type: "set", id: pressed, key: "pressed", value: true });
+      return;
+    }
+    const shape = target.closest("[data-wave]");
+    if (shape) {
+      const generator = shape.closest(".module").dataset.id;
+      selected = { module: generator };
+      return set(generator, "wave", shape.dataset.wave);
+    }
     const mode = target.closest("[data-mode]");
     if (mode) {
       const meter2 = mode.closest(".module").dataset.id;
@@ -2049,6 +2425,14 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       drag = { kind: "pan", x: start.x, y: start.y, moved: false };
     }
   });
+  var pressed;
+  function release() {
+    if (!pressed) return;
+    send({ type: "set", id: pressed, key: "pressed", value: false });
+    world.querySelector(`[data-press="${pressed}"]`)?.classList.remove("down");
+    pressed = void 0;
+  }
+  for (const event of ["pointerup", "pointercancel", "blur"]) window.addEventListener(event, release);
   var lit = "";
   function light2(pin = "") {
     if (pin === lit) return;
@@ -2366,6 +2750,17 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   draw();
   fit();
   load(true);
+  function speed() {
+    return Number($("speed").value);
+  }
+  var paused = false;
+  $("pause").addEventListener("click", () => {
+    paused = !paused;
+    $("pause").setAttribute("aria-pressed", String(paused));
+    $("step").disabled = !paused;
+  });
+  $("step").addEventListener("click", () => void send({ type: "tick", milliseconds: TICK, speed: speed() }));
+  $("speed").addEventListener("change", live);
   var last = performance.now();
   var busy = false;
   setInterval(async () => {
@@ -2373,8 +2768,9 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const now = performance.now();
     const milliseconds = now - last;
     last = now;
+    if (paused) return;
     busy = true;
-    await send({ type: "tick", milliseconds });
+    await send({ type: "tick", milliseconds, speed: speed() });
     busy = false;
   }, TICK);
 })();

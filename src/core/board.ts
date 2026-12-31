@@ -40,7 +40,7 @@ export interface Board {
 
 export const EMPTY: Board = { modules: [], wires: [] };
 export const WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
-const PREFIX: Record<string, string> = { resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm" };
+const PREFIX: Record<string, string> = { capacitor: "c", switch: "s", button: "btn", generator: "gen", scope: "osc", resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm" };
 
 export const circuitOf = (board: Board): Circuit => ({
   modules: board.modules,
@@ -227,6 +227,10 @@ export const setLabel = (board: Board, id: string, label: string): Board =>
 /** Red from the plus pole, blue to the minus pole or ground, otherwise the colours take turns. */
 function colorFor(board: Board, from: string, to: string): number {
   const pins = [from, to];
+  if (pins.some((p) => /^osc\d*\.ch1$/.test(p))) return WIRE_COLORS.indexOf("yellow");
+  if (pins.some((p) => /^osc\d*\.ch2$/.test(p))) return WIRE_COLORS.indexOf("green");
+  if (pins.some((p) => /^osc\d*\.gnd$/.test(p))) return WIRE_COLORS.indexOf("black");
+  if (pins.some((p) => /^gen\d*\.out$/.test(p))) return 0;
   if (pins.some((p) => /^dmm\d*\.com$/.test(p))) return WIRE_COLORS.indexOf("black");
   if (pins.some((p) => /^dmm\d*\.v$/.test(p))) return 0;
   if (pins.some((p) => ((p.startsWith("psu") || p.startsWith("bat")) && p.endsWith(".plus")) || /\.[tb]p\d+$/.test(p))) return 0;

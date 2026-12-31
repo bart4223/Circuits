@@ -1,5 +1,5 @@
 import { LED_MODELS, type LedColor } from "./led.ts";
-import type { ModuleType } from "./module.ts";
+import type { ModuleType, Settings } from "./module.ts";
 
 export const RESISTOR: ModuleType = {
   type: "resistor",
@@ -116,6 +116,79 @@ export const GROUND: ModuleType = {
   elements: () => [],
 };
 
+export const CAPACITOR: ModuleType = {
+  type: "capacitor",
+  pluggable: true,
+  width: 2,
+  height: 2,
+  pins: [{ name: "plus", x: 0, y: 1 }, { name: "minus", x: 2, y: 1 }],
+  settings: { farads: 1e-4, rating: 25 },
+  elements: ([a, b], s) => [{ kind: "capacitor", a, b, farads: Number(s.farads), volts: 0 }],
+  loads: ({ volts }, s) => [
+    { what: "voltage", ratio: Math.abs(volts[0] - volts[1]) / Number(s.rating) },
+    // from 1 µF on it is an electrolytic one, which does not like to be the wrong way round
+    { what: "reverse voltage", ratio: isPolar(s) ? volts[1] - volts[0] : 0 },
+  ],
+};
+export const isPolar = (settings: Settings) => Number(settings.farads) >= 1e-6;
+
+export const SWITCH: ModuleType = {
+  type: "switch",
+  pluggable: true,
+  width: 4,
+  height: 2,
+  pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],
+  settings: { closed: false },
+  elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.closed }],
+};
+
+/** Closed only as long as it is held down. */
+export const BUTTON: ModuleType = {
+  ...SWITCH,
+  type: "button",
+  settings: { pressed: false },
+  elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.pressed }],
+};
+
+export const WAVES = ["square", "sine", "triangle"];
+
+/** The voltage of a function generator: offset plus or minus its amplitude. */
+export function wave(shape: string, hz: number, amplitude: number, offset: number, seconds: number): number {
+  const phase = (seconds * hz) % 1;
+  const value = shape === "square" ? (phase < 0.5 ? 1 : -1)
+    : shape === "sine" ? Math.sin(2 * Math.PI * phase)
+    : 1 - 4 * Math.abs(((phase + 0.25) % 1) - 0.5);
+  return offset + amplitude * value;
+}
+
+export const GENERATOR: ModuleType = {
+  type: "generator",
+  upright: true,
+  width: 6,
+  height: 8,
+  pins: [{ name: "out", x: 6, y: 2 }, { name: "gnd", x: 6, y: 6 }],
+  settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false },
+  elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: 50 }],
+  drive: (s, seconds) => (s.on ? wave(String(s.wave), Number(s.hz), Number(s.amplitude), Number(s.offset), seconds) : 0),
+};
+
+/** Seconds per division and volts per division that can be chosen. */
+export const TIMEBASES = [0.001, 0.002, 0.005, 0.02, 0.1, 0.5, 1];
+export const VDIVS = [0.5, 1, 2, 5, 10];
+
+export const SCOPE: ModuleType = {
+  type: "scope",
+  upright: true,
+  width: 12,
+  height: 11,
+  pins: [{ name: "ch1", x: 2, y: 11 }, { name: "ch2", x: 6, y: 11 }, { name: "gnd", x: 10, y: 11 }],
+  settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2 },
+  elements: ([a, b, gnd]) => [
+    { kind: "resistor", a, b: gnd, ohms: METER.inputOhms },
+    { kind: "resistor", a: b, b: gnd, ohms: METER.inputOhms },
+  ],
+};
+
 export const COLUMNS = 30;
 /** Height of every row of holes. The five rows above and below the trough are connected column by column. */
 export const ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };
@@ -138,5 +211,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [RESISTOR, POT, LED, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [RESISTOR, POT, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

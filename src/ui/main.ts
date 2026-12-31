@@ -3,7 +3,7 @@ import {
   removeWire, riders, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
-import { CATALOG, CELLS, METER, meterValue, potSections } from "../core/catalog.ts";
+import { CATALOG, CELLS, METER, TIMEBASES, VDIVS, WAVES, meterValue, potSections } from "../core/catalog.ts";
 import { e12 } from "../core/colorcode.ts";
 import { History } from "../core/history.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
@@ -13,7 +13,7 @@ import type { State } from "../core/simulation.ts";
 import { startEngine } from "./engine.ts";
 import { saveText } from "./files.ts";
 import { drawIcon } from "./icon.ts";
-import { NAMES, UNIT, formatOhms, knobAngle, moduleMarkup, wireMiddle, wirePath, KNOBS, type Knob } from "./view.ts";
+import { NAMES, UNIT, formatFarads, formatOhms, tracePoints, knobAngle, moduleMarkup, wireMiddle, wirePath, KNOBS, type Knob } from "./view.ts";
 
 const TICK = 50;
 /** The voltages that are used most often. */
@@ -172,7 +172,7 @@ function live() {
     element.classList.toggle("hot", (s?.heat ?? 0) > 0.02);
     if (module.type === "led") {
       // brightness grows quickly at small currents, as the eye sees it
-      const glow = Math.min(1, Math.sqrt(Math.max(0, s?.current ?? 0) / RED_LED.maxCurrent));
+      const glow = Math.min(1, Math.sqrt(Math.max(0, s?.average ?? s?.current ?? 0) / RED_LED.maxCurrent));
       element.style.setProperty("--glow", String(glow));
     }
     if (module.type === "supply") {
@@ -186,7 +186,20 @@ function live() {
       element.classList.toggle("limited", !!module.settings.on && !!s?.limited);
     }
     if (module.type === "meter") element.querySelector(".display")!.textContent = metered(module);
+    if (module.type === "generator") {
+      const [display, second] = element.querySelectorAll(".display");
+      const { hz, amplitude, offset, on } = module.settings;
+      display.textContent = on ? `${hz} Hz` : "off";
+      second.textContent = `±${amplitude} V ${Number(offset) < 0 ? "−" : "+"} ${Math.abs(Number(offset))} V`;
+      element.classList.toggle("on", !!on);
+    }
+    if (module.type === "scope") {
+      element.querySelectorAll(".trace").forEach((line, i) => {
+        line.setAttribute("points", tracePoints(s?.trace?.[i] ?? [], Number(module.settings[`vdiv${i + 1}`])));
+      });
+    }
   }
+  $("time").textContent = `${(state?.time ?? 0).toFixed(speed() < 0.05 ? 4 : 1)} s`;
   const warnings = state?.warnings.join(" · ") ?? "";
   if ($("warnings").textContent !== warnings) $("warnings").textContent = warnings;
   readings();
@@ -277,6 +290,32 @@ function inspect() {
       <label class="row">Limit <input type="number" id="limit" min="1" max="3000" step="1" data-scale="1000" value="${Number(module.settings.limit) * 1000}"> mA</label>
       <p class="muted">At the limit (CC) the voltage drops. Inside ${module.settings.ohms} Ω</p>`;
   }
+  const select = (key: string, values: (number | string)[], text: (v: number | string) => string) =>
+    `<select id="${key}" data-setting="${key}">${values.map((v) => `<option value="${v}"${v === module.settings[key] ? " selected" : ""}>${text(v)}</option>`).join("")}</select>`;
+  const number = (key: string, min: number, max: number) =>
+    `<input type="number" id="${key}" min="${min}" max="${max}" step="0.1" value="${module.settings[key]}">`;
+  if (module.type === "capacitor") {
+    const values = [1e-7, 1e-6, 1e-5, 4.7e-5, 1e-4, 4.7e-4, 1e-3];
+    if (!values.includes(Number(module.settings.farads))) values.push(Number(module.settings.farads));
+    settings = `<label class="row">Value ${select("farads", values.sort((a, b) => a - b), (v) => formatFarads(Number(v)))}</label>
+      <p class="muted">Rated for ${module.settings.rating} V. From 1 µF it has a plus and a minus side.</p>`;
+  }
+  if (module.type === "switch") settings = `<label class="row"><input type="checkbox" id="closed"${module.settings.closed ? " checked" : ""}> Closed</label>`;
+  if (module.type === "button") settings = `<p class="muted">Closed as long as you hold the red cap on the board.</p>`;
+  if (module.type === "generator") {
+    settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label>
+      <label class="row">Wave ${select("wave", WAVES, String)}</label>
+      <label class="row">Frequency ${number("hz", 0.1, 1000)} Hz</label>
+      <label class="row">Amplitude ${number("amplitude", 0, 10)} V</label>
+      <label class="row">Offset ${number("offset", -10, 10)} V</label><p class="muted">Inside 50 Ω</p>`;
+  }
+  if (module.type === "scope") {
+    const time = (v: number | string) => (Number(v) < 1 ? `${Number(v) * 1000} ms` : `${v} s`);
+    settings = `<label class="row">Time ${select("timebase", TIMEBASES, time)} /div</label>
+      <label class="row">CH1 ${select("vdiv1", VDIVS, String)} V/div</label>
+      <label class="row">CH2 ${select("vdiv2", VDIVS, String)} V/div</label>
+      <p class="muted">Both channels are measured against GND.</p>`;
+  }
   if (module.type === "battery") {
     settings = `<label class="row">Type <select id="cell">${Object.entries(CELLS).map(([key, c]) => `<option value="${key}"${key === module.settings.cell ? " selected" : ""}>${c.name}</option>`).join("")}</select></label>
       <p class="muted">No current limit: more than ${CELLS[module.settings.cell as keyof typeof CELLS].amps} A damages it. It does not run down.</p>`;
@@ -290,7 +329,7 @@ function inspect() {
   if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
   inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
     <label class="row">Name <input id="label" maxlength="${LABEL_LENGTH}" size="16" placeholder="${module.id}"></label>${settings}<dl id="readings"></dl>
-    ${CATALOG[module.type].upright ? `<div class="row"><button data-do="swap" title="Let the two sockets trade places">⇄ Swap sockets</button>${module.type === "supply" ? `<button data-do="side">Sockets ${module.settings.left ? "right" : "left"}</button>` : ""}</div>` : ""}
+    ${"swapped" in CATALOG[module.type].settings ? `<div class="row"><button data-do="swap" title="Let the two sockets trade places">⇄ Swap sockets</button>${"left" in CATALOG[module.type].settings ? `<button data-do="side">Sockets ${module.settings.left ? "right" : "left"}</button>` : ""}</div>` : ""}
     <div class="row">${holes || CATALOG[module.type].upright ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
   const label = $<HTMLInputElement>("label");
   label.value = module.label ?? "";
@@ -304,7 +343,17 @@ function inspect() {
     turn(id, "position", Number((e.target as HTMLInputElement).value));
   });
   $("position")?.addEventListener("change", changed);
-  for (const key of ["volts", "limit"]) {
+  for (const choice of inspector.querySelectorAll<HTMLSelectElement>("[data-setting]")) {
+    const key = choice.dataset.setting!;
+    choice.addEventListener("change", () => set(id, key, key === "wave" ? choice.value : Number(choice.value)));
+  }
+  $("closed")?.addEventListener("change", (e) => set(id, "closed", (e.target as HTMLInputElement).checked));
+  $("offset")?.addEventListener("change", (e) => {
+    const value = Math.min(10, Math.max(-10, Number((e.target as HTMLInputElement).value) || 0));
+    (e.target as HTMLInputElement).value = String(value);
+    set(id, "offset", value);
+  });
+  for (const key of ["volts", "limit", "hz", "amplitude"]) {
     $(key)?.addEventListener("change", (e) => {
       const input = e.target as HTMLInputElement;
       const scale = Number(input.dataset.scale ?? 1);
@@ -329,6 +378,7 @@ function readings() {
   if (!module || !s || !list || CATALOG[module.type].holes) return;
   const rows: [string, string][] = [];
   if (module.type === "ground") rows.push(["Voltage", "0 V"]);
+  else if (module.type === "scope") rows.push(["CH1", `${(s.volts[0] - s.volts[2]).toFixed(3)} V`], ["CH2", `${(s.volts[1] - s.volts[2]).toFixed(3)} V`]);
   else if (module.type === "meter") rows.push(["Reading", metered(module)], ["Fuse", s.broken ? "blown" : "ok"]);
   else if (module.type === "pot") {
     const [first, second] = potSections(Number(module.settings.ohms), Number(module.settings.position));
@@ -338,7 +388,7 @@ function readings() {
   }
   else {
     rows.push(["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`], ["Current", `${(s.current * 1000).toFixed(2)} mA`]);
-    if (module.type !== "supply") rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+    if (CATALOG[module.type].loads) rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
   }
   const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   if (list.innerHTML !== html) list.innerHTML = html;
@@ -446,6 +496,25 @@ svg.addEventListener("pointerdown", (event) => {
   drop();
   const power = target.closest<SVGElement>("[data-power]")?.dataset.power;
   if (power) return set(power, "on", !board.modules.find((m) => m.id === power)!.settings.on);
+  const toggle = target.closest<SVGElement>("[data-toggle]")?.dataset.toggle;
+  if (toggle) {
+    selected = { module: toggle };
+    return set(toggle, "closed", !board.modules.find((m) => m.id === toggle)!.settings.closed);
+  }
+  const press = target.closest<SVGElement>("[data-press]");
+  if (press) {
+    // not a setting of the board: nothing to undo or to save
+    pressed = press.dataset.press!;
+    press.classList.add("down");
+    send({ type: "set", id: pressed, key: "pressed", value: true });
+    return;
+  }
+  const shape = target.closest<SVGElement>("[data-wave]");
+  if (shape) {
+    const generator = shape.closest<SVGElement>(".module")!.dataset.id!;
+    selected = { module: generator };
+    return set(generator, "wave", shape.dataset.wave!);
+  }
   const mode = target.closest<SVGElement>("[data-mode]");
   if (mode) {
     const meter = mode.closest<SVGElement>(".module")!.dataset.id!;
@@ -488,6 +557,16 @@ svg.addEventListener("pointerdown", (event) => {
     drag = { kind: "pan", x: start.x, y: start.y, moved: false };
   }
 });
+
+/** The push button that is being held. */
+let pressed: string | undefined;
+function release() {
+  if (!pressed) return;
+  send({ type: "set", id: pressed, key: "pressed", value: false });
+  world.querySelector(`[data-press="${pressed}"]`)?.classList.remove("down");
+  pressed = undefined;
+}
+for (const event of ["pointerup", "pointercancel", "blur"]) window.addEventListener(event, release);
 
 /** Shows which holes are connected with the one under the pointer. */
 let lit = "";
@@ -848,6 +927,21 @@ fit();
 // a restored circuit starts whole
 load(true);
 
+// ---- time ----
+
+function speed() {
+  return Number($<HTMLSelectElement>("speed").value);
+}
+let paused = false;
+$("pause").addEventListener("click", () => {
+  paused = !paused;
+  $("pause").setAttribute("aria-pressed", String(paused));
+  $<HTMLButtonElement>("step").disabled = !paused;
+});
+// one step is as much time as passes between two pictures
+$("step").addEventListener("click", () => void send({ type: "tick", milliseconds: TICK, speed: speed() }));
+$("speed").addEventListener("change", live);
+
 let last = performance.now();
 let busy = false;
 setInterval(async () => {
@@ -855,7 +949,8 @@ setInterval(async () => {
   const now = performance.now();
   const milliseconds = now - last;
   last = now;
+  if (paused) return;
   busy = true;
-  await send({ type: "tick", milliseconds });
+  await send({ type: "tick", milliseconds, speed: speed() });
   busy = false;
 }, TICK);

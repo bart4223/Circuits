@@ -11,7 +11,7 @@ export type Settings = Record<string, number | boolean | string>;
 
 /** One limit of a module and how much of it is in use: 1 is exactly the rating. */
 export interface Load {
-  what: "power" | "current" | "reverse voltage";
+  what: "power" | "current" | "voltage" | "reverse voltage";
   ratio: number;
 }
 
@@ -38,6 +38,8 @@ export interface ModuleType {
   holes?: boolean;
   /** The electrical primitives. `nets` has the net of every pin, in the order of `pins`. */
   elements(nets: number[], settings: Settings): Element[];
+  /** The voltage of its first element, a source, at a moment. */
+  drive?(settings: Settings, seconds: number): number;
   /** How close the module is to its limits. Without this function nothing can break it. */
   loads?(reading: Reading, settings: Settings): Load[];
 }
