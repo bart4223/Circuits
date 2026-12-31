@@ -1,17 +1,16 @@
 {
   "circuits": 1,
-  "name": "Circuit",
+  "name": "First light",
   "modules": [
-    { "id": "psu1", "type": "supply", "at": [33, 22] },
-    { "id": "r1", "type": "resistor", "at": [46, 23] },
-    { "id": "d1", "type": "led", "at": [53, 23] },
-    { "id": "gnd1", "type": "ground", "at": [58, 23], "turn": 270 },
-    { "id": "gnd2", "type": "ground", "at": [38, 31] }
+    { "id": "psu1", "type": "supply", "label": "Saft", "at": [2, 3] },
+    { "id": "bb1", "type": "breadboard", "label": "Testboard", "at": [12, 1] },
+    { "id": "r1", "type": "resistor", "label": "R1", "at": [17, 6] },
+    { "id": "d1", "type": "led", "label": "LED", "at": [21, 7], "settings": { "color": "green" } }
   ],
   "wires": [
-    ["psu1.plus", "r1.a", "red"],
-    ["r1.b", "d1.anode", "green"],
-    ["d1.cathode", "gnd1.gnd", "blue"],
-    ["psu1.minus", "gnd2.gnd", "blue"]
+    ["psu1.plus", "bb1.tp1", "red"],
+    ["psu1.minus", "bb1.tn1", "blue"],
+    ["bb1.tp5", "bb1.a5", "red"],
+    ["bb1.a11", "bb1.tn11", "blue"]
   ]
 }
