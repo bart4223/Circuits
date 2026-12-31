@@ -8,7 +8,7 @@ import { TRANSISTOR, transistorCurrents } from "../core/solver.ts";
 import { e12 } from "../core/colorcode.ts";
 import { GATE_KINDS, SEGMENTS } from "../core/chips.ts";
 import { History } from "../core/history.ts";
-import type { Host } from "../core/console.ts";
+import type { DarkMode, Host } from "../core/console.ts";
 import { consoleView } from "./console.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
 import { schematic } from "../core/schematic.ts";
@@ -1084,6 +1084,7 @@ const host: Host = {
     $<HTMLSelectElement>("speed").value = String(value);
     live();
   },
+  dark: (mode) => setDark(mode),
 };
 
 const panel = $("console");
@@ -1154,6 +1155,28 @@ for (const [id, apply] of [
     try { localStorage.setItem(`circuits.${id}`, box.checked ? "1" : "0"); } catch { /* storage may be blocked */ }
   });
 }
+
+// Dark mode follows the system until it is set by hand.
+const darkBox = $<HTMLInputElement>("dark");
+const system = matchMedia("(prefers-color-scheme: dark)");
+let darkMode: DarkMode = "auto";
+try {
+  const kept = localStorage.getItem("circuits.dark");
+  if (kept === "on" || kept === "off") darkMode = kept;
+} catch { /* storage may be blocked */ }
+function shade() {
+  darkBox.checked = darkMode === "on" || (darkMode === "auto" && system.matches);
+  document.documentElement.classList.toggle("dark", darkBox.checked);
+}
+function setDark(mode: DarkMode = darkBox.checked ? "off" : "on"): DarkMode {
+  darkMode = mode;
+  shade();
+  try { localStorage.setItem("circuits.dark", mode); } catch { /* storage may be blocked */ }
+  return mode;
+}
+system.addEventListener("change", shade);
+darkBox.addEventListener("change", () => setDark(darkBox.checked ? "on" : "off"));
+shade();
 
 draw();
 fit();

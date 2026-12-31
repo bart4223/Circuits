@@ -2,6 +2,53 @@
 import { commonPrefix, complete, execute, suggestion, type Host } from "../core/console.ts";
 
 const KEPT_LINES = 200;
+const HEIGHT = 126;
+const MIN_HEIGHT = 54;
+/** What has to stay of the board above the console. */
+const BOARD_HEIGHT = 200;
+const STORED = "circuits.console";
+
+/** The grip at the top edge makes the log higher or lower; the height is kept in the browser. */
+function resizable(root: HTMLElement, log: HTMLElement): void {
+  const grip = root.querySelector<HTMLElement>(".grip")!;
+  let start: { y: number; height: number; max: number } | undefined;
+
+  /** The log can grow by what the board can give up. */
+  const highest = () => log.offsetHeight + Math.max(0, document.getElementById("work")!.getBoundingClientRect().height - BOARD_HEIGHT);
+  function size(height: number, max = highest()): void {
+    log.style.height = `${Math.round(Math.max(MIN_HEIGHT, Math.min(height, max)))}px`;
+    log.scrollTop = log.scrollHeight;
+  }
+  function keep(): void {
+    try { localStorage.setItem(STORED, String(parseInt(log.style.height))); } catch { /* storage may be blocked */ }
+  }
+
+  try {
+    const kept = Number(localStorage.getItem(STORED));
+    // the window may be smaller than last time
+    if (kept >= MIN_HEIGHT) log.style.height = `min(${kept}px, 60vh)`;
+  } catch { /* storage may be blocked */ }
+
+  grip.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    start = { y: e.clientY, height: log.offsetHeight, max: highest() };
+  });
+  grip.addEventListener("pointermove", (e) => {
+    if (start) size(start.height + start.y - e.clientY, start.max);
+  });
+  grip.addEventListener("lostpointercapture", () => {
+    if (start && log.offsetHeight !== start.height) keep();
+    start = undefined;
+  });
+  grip.addEventListener("dblclick", () => { size(HEIGHT); keep(); });
+  grip.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    size(log.offsetHeight + (e.key === "ArrowUp" ? 18 : -18));
+    keep();
+  });
+}
 
 export function consoleView(root: HTMLElement, host: Host) {
   const log = root.querySelector<HTMLElement>(".log")!;
@@ -9,6 +56,7 @@ export function consoleView(root: HTMLElement, host: Host) {
   const ghost = root.querySelector<HTMLElement>(".ghost")!;
   const history: string[] = [];
   let at = 0;
+  resizable(root, log);
 
   function print(text: string, className = ""): void {
     const line = document.createElement("div");

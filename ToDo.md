@@ -119,6 +119,8 @@ Question: do plugging and wiring work together?
 - [x] Command table as single source (console, help, completion, suggestion)
 - [x] Commands to build, wire, set, measure, control the time and handle files
 - [x] Console with history, Tab completion and grey suggestion; button, Ctrl+K / ⌘K, Escape
+- [x] `application.dark on|off|auto` and the **Dark** checkbox
+- [x] Height of the console adjustable by a grip at its top edge
 - [ ] Test in the Mac app
 
 ## Phase 10 – Files and samples  (done, pulled forward)

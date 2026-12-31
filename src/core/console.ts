@@ -34,7 +34,12 @@ export interface Host {
   fit(): void;
   pause(paused: boolean): void;
   speed(value: number): void;
+  /** Without a mode: the other of light and dark. Returns what is set now. */
+  dark(mode?: DarkMode): DarkMode;
 }
+
+export type DarkMode = "on" | "off" | "auto";
+const DARK_MODES: string[] = ["on", "off", "auto"];
 
 export interface Reply {
   ok: boolean;
@@ -43,7 +48,7 @@ export interface Reply {
 }
 
 /** What an argument can be, decides what is offered for completion. */
-type Kind = "type" | "name" | "start" | "module" | "button" | "pin" | "wired" | "setting" | "value" | "color" | "hole" | "number" | "text" | "speed" | "sample" | "topic";
+type Kind = "type" | "name" | "start" | "module" | "button" | "pin" | "wired" | "setting" | "value" | "color" | "hole" | "number" | "text" | "speed" | "dark" | "sample" | "topic";
 
 interface Command {
   name: string;
@@ -338,6 +343,14 @@ export const COMMANDS: Command[] = [
       return [text === "1" ? "Real time" : `Slowed to ${text}`];
     },
   },
+  {
+    name: "application.dark", args: ["dark"], required: 0, usage: "application.dark [on|off|auto]", help: "Switch dark mode, auto follows the system",
+    run([mode], host) {
+      const wanted = mode?.toLowerCase();
+      if (wanted !== undefined && !DARK_MODES.includes(wanted)) throw new Error("Dark mode is on, off or auto");
+      return [`Dark mode: ${host.dark(wanted as DarkMode | undefined)}`];
+    },
+  },
   { name: "undo", args: [], required: 0, usage: "undo", help: "Take back the last change", run: (_, host) => [host.undo() ? "Undone" : "Nothing to undo"] },
   { name: "redo", args: [], required: 0, usage: "redo", help: "Do it again", run: (_, host) => [host.redo() ? "Done again" : "Nothing to redo"] },
   { name: "new", args: [], required: 0, usage: "new", help: "Start with an empty board", async run(_, host) { return [(await host.fresh()) ? "Empty board" : "Not cleared"]; } },
@@ -419,6 +432,7 @@ function candidatesFor(kind: Kind, board: Board, before: string[]): string[] {
       return base ? CATALOG[base.type].pins.map((p) => p.name) : [];
     }
     case "speed": return Object.keys(SPEEDS);
+    case "dark": return DARK_MODES;
     case "sample": return SAMPLES.map((s) => s.id);
     case "topic": return [...COMMANDS.map((c) => c.name), ...typeNames(), ...modules.map((m) => m.id)];
     default: return []; // names and numbers are up to the user

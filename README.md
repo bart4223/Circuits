@@ -83,7 +83,8 @@ feel to the electronics bench, with two differences:
 4. Swap the resistor for a smaller one. The LED gets brighter, or burns out.
 
 ### Console
-Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape.
+Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape. Drag the grip at its top edge to make it
+higher or lower (double click: usual height).
 ```
 add supply
 add resistor r1 330
@@ -104,6 +105,7 @@ measure d1.anode d1.cathode
 | `pause`, `run`, `speed 1/10` | Time |
 | `new`, `save`, `load`, `sample`, `undo`, `redo`, `edit`, `fit` | The board and its files |
 
+`application.dark on|off|auto` switches dark mode (also the **Dark** checkbox), `auto` follows the system.
 `help` shows all commands, `help 555` or `help r1` the pins and values of a part. Tab completes, → takes the
 grey suggestion, ↑ and ↓ repeat earlier lines. One table in `src/core/console.ts` is the source for running,
 help, completion and suggestions.
@@ -121,7 +123,7 @@ help, completion and suggestions.
 - **Undo / Redo** and **New**
 - **Console** with suggestion and Tab completion (see above)
 - **Circuit files** (JSON), built-in samples, editor with help and live validation, restore on start
-- **Dark mode** following the system, "Modern look" checkbox
+- **Dark mode** following the system or set by hand, "Modern look" checkbox
 
 ## Modules (planned)
 | Group | Modules | Phase |

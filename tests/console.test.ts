@@ -33,6 +33,7 @@ function app() {
     fit: () => asked.push("fit"),
     pause: (paused) => asked.push(`pause ${paused}`),
     speed: (value) => asked.push(`speed ${value}`),
+    dark: (mode) => { asked.push(`dark ${mode}`); return mode ?? "on"; },
   };
   const run = async (...lines: string[]) => {
     const replies: string[] = [];
@@ -135,4 +136,13 @@ test("help names every command and every type", async () => {
   assert.match((await run("help 555")).join("\n"), /TRIG|trg/);
   await run("fit", "edit", "load", "pause", "speed 1/10", "sample blink", "new");
   assert.deepEqual(asked, ["fit", "edit", "load", "pause true", "speed 0.1", "blink"]);
+});
+
+test("dark mode is switched by command", async () => {
+  const { run, fails, asked, board } = app();
+  assert.deepEqual(await run("application.dark auto", "application.dark"), ["Dark mode: auto", "Dark mode: on"]);
+  assert.deepEqual(asked, ["dark auto", "dark undefined"]);
+  assert.deepEqual(complete("app", board()).candidates, ["application.dark"]);
+  assert.deepEqual(complete("application.dark o", board()).candidates, ["on", "off"]);
+  await fails("application.dark maybe", /on, off or auto/);
 });

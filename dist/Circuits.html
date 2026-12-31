@@ -6,10 +6,10 @@
 <title>Circuits</title>
 <meta name="claude:search" content="Circuits is a tinkering board for electronic circuits. Place a supply, batteries, multimeters, resistors, LEDs and ground on a grid, wire their pins and watch the circuit run. Too much current burns parts out.">
 <style>
-  :root { color-scheme:light dark; --bg:#d9d9de; --board:#c9c9d0; --dots:#9b9ba4; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0; --warn:#b3261e; --case:#f4f4f6; }
-  @media (prefers-color-scheme:dark) { :root { --bg:#121214; --board:#1c1c1f; --dots:#4a4a52; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#62626b; --accent:#5aa9ff; --warn:#ff6b60; --case:#33333a; } }
+  :root { color-scheme:light; --bg:#d9d9de; --board:#c9c9d0; --dots:#9b9ba4; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0; --warn:#b3261e; --case:#f4f4f6; }
+  :root.dark { color-scheme:dark; --bg:#121214; --board:#1c1c1f; --dots:#4a4a52; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#62626b; --accent:#5aa9ff; --warn:#ff6b60; --case:#33333a; }
   body.modern { --bg:#eef0f6; --board:#fbfcff; --dots:#c3c9da; --panel:#fff; --line:#d5d9e6; --accent:#5b5bd6; --case:#fff; }
-  @media (prefers-color-scheme:dark) { body.modern { --bg:#0d0e14; --board:#14161f; --dots:#343850; --panel:#1d202c; --line:#3a3f55; --accent:#8b8bff; --case:#232736; } }
+  :root.dark body.modern { --bg:#0d0e14; --board:#14161f; --dots:#343850; --panel:#1d202c; --line:#3a3f55; --accent:#8b8bff; --case:#232736; }
   [hidden] { display:none !important; }
   html, body { height:100%; }
   body { margin:0; display:flex; flex-direction:column; gap:8px; padding:10px; box-sizing:border-box; background:var(--bg); color:var(--ink); font:13px/1.35 system-ui, sans-serif; }
@@ -26,7 +26,11 @@
   main { position:relative; flex:1; min-width:0; }
   #logo { border-radius:6px; margin:-4px; }
   button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
-  #console { padding:8px 10px; background:var(--panel); border:1px solid var(--line); border-radius:6px; font:12px/1.5 ui-monospace, Menlo, monospace; }
+  #console { padding:0 10px 8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; font:12px/1.5 ui-monospace, Menlo, monospace; }
+  #console .grip { height:10px; margin:0 -10px; cursor:ns-resize; touch-action:none; display:flex; align-items:center; justify-content:center; }
+  #console .grip::after { content:""; width:44px; height:3px; border-radius:2px; background:var(--line); }
+  #console .grip:hover::after, #console .grip:focus-visible::after { background:var(--accent); }
+  #work:has(~ #console:not([hidden])) { min-height:200px; }
   #console .log { height:126px; overflow:auto; white-space:pre; }
   #console .typed, #console .hints { color:var(--muted); }
   #console .error { color:var(--warn); }
@@ -223,7 +227,7 @@
     <select id="speed" aria-label="Speed"><option value="1">Real time</option><option value="0.1">1/10</option><option value="0.01">1/100</option><option value="0.001">1/1000</option></select>
     <span id="time" title="Time that has passed in the circuit, and how much slower it runs than real time">0 s</span></span>
   <span class="group"><button id="out" aria-label="Zoom out">−</button><span id="zoom">100 %</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></span>
-  <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label> <label><input type="checkbox" id="plan" checked> Schematic</label><label><input type="checkbox" id="modern"> Modern look</label></span>
+  <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label> <label><input type="checkbox" id="plan" checked> Schematic</label><label><input type="checkbox" id="modern"> Modern look</label> <label><input type="checkbox" id="dark"> Dark</label></span>
 </header>
 <div id="work">
 <main>
@@ -288,6 +292,7 @@
   </form>
 </dialog>
 <section id="console" aria-label="Console" hidden>
+  <div class="grip" role="separator" aria-orientation="horizontal" aria-label="Height of the console" tabindex="0" title="Drag to resize, double click for the usual height"></div>
   <div class="log" aria-live="polite"></div>
   <div class="line"><span aria-hidden="true">&gt;</span>
     <div class="field"><div class="ghost" aria-hidden="true"></div><input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -2229,6 +2234,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
 
   // src/core/console.ts
+  var DARK_MODES = ["on", "off", "auto"];
   var TYPE_NAMES = {
     "555": "timer",
     "4017": "ring",
@@ -2575,6 +2581,18 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
         return [text === "1" ? "Real time" : `Slowed to ${text}`];
       }
     },
+    {
+      name: "application.dark",
+      args: ["dark"],
+      required: 0,
+      usage: "application.dark [on|off|auto]",
+      help: "Switch dark mode, auto follows the system",
+      run([mode], host2) {
+        const wanted = mode?.toLowerCase();
+        if (wanted !== void 0 && !DARK_MODES.includes(wanted)) throw new Error("Dark mode is on, off or auto");
+        return [`Dark mode: ${host2.dark(wanted)}`];
+      }
+    },
     { name: "undo", args: [], required: 0, usage: "undo", help: "Take back the last change", run: (_, host2) => [host2.undo() ? "Undone" : "Nothing to undo"] },
     { name: "redo", args: [], required: 0, usage: "redo", help: "Do it again", run: (_, host2) => [host2.redo() ? "Done again" : "Nothing to redo"] },
     { name: "new", args: [], required: 0, usage: "new", help: "Start with an empty board", async run(_, host2) {
@@ -2680,6 +2698,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       }
       case "speed":
         return Object.keys(SPEEDS);
+      case "dark":
+        return DARK_MODES;
       case "sample":
         return SAMPLES.map((s) => s.id);
       case "topic":
@@ -2712,12 +2732,59 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
 
   // src/ui/console.ts
   var KEPT_LINES = 200;
+  var HEIGHT = 126;
+  var MIN_HEIGHT = 54;
+  var BOARD_HEIGHT = 200;
+  var STORED = "circuits.console";
+  function resizable(root, log) {
+    const grip = root.querySelector(".grip");
+    let start;
+    const highest = () => log.offsetHeight + Math.max(0, document.getElementById("work").getBoundingClientRect().height - BOARD_HEIGHT);
+    function size(height, max = highest()) {
+      log.style.height = `${Math.round(Math.max(MIN_HEIGHT, Math.min(height, max)))}px`;
+      log.scrollTop = log.scrollHeight;
+    }
+    function keep2() {
+      try {
+        localStorage.setItem(STORED, String(parseInt(log.style.height)));
+      } catch {
+      }
+    }
+    try {
+      const kept = Number(localStorage.getItem(STORED));
+      if (kept >= MIN_HEIGHT) log.style.height = `min(${kept}px, 60vh)`;
+    } catch {
+    }
+    grip.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      start = { y: e.clientY, height: log.offsetHeight, max: highest() };
+    });
+    grip.addEventListener("pointermove", (e) => {
+      if (start) size(start.height + start.y - e.clientY, start.max);
+    });
+    grip.addEventListener("lostpointercapture", () => {
+      if (start && log.offsetHeight !== start.height) keep2();
+      start = void 0;
+    });
+    grip.addEventListener("dblclick", () => {
+      size(HEIGHT);
+      keep2();
+    });
+    grip.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      size(log.offsetHeight + (e.key === "ArrowUp" ? 18 : -18));
+      keep2();
+    });
+  }
   function consoleView(root, host2) {
     const log = root.querySelector(".log");
     const input = root.querySelector("input");
     const ghost = root.querySelector(".ghost");
     const history2 = [];
     let at2 = 0;
+    resizable(root, log);
     function print(text, className = "") {
       const line = document.createElement("div");
       line.className = className;
@@ -3908,12 +3975,12 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     send({ type: "load", circuit: circuitOf(board2), fresh });
     for (const id of held) if (board2.modules.some((m) => m.id === id)) send({ type: "set", id, key: "pressed", value: true });
   };
-  var STORED = "circuits.board";
+  var STORED2 = "circuits.board";
   var BASELINE = "circuits.saved";
   var restore = $("restore");
   function keep() {
     try {
-      localStorage.setItem(STORED, stringify(board2, name));
+      localStorage.setItem(STORED2, stringify(board2, name));
       localStorage.setItem(BASELINE, saved);
     } catch {
     }
@@ -4707,7 +4774,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   });
   try {
     restore.checked = localStorage.getItem("circuits.restore") !== "0";
-    const { file } = restore.checked ? check(localStorage.getItem(STORED) ?? "") : { file: void 0 };
+    const { file } = restore.checked ? check(localStorage.getItem(STORED2) ?? "") : { file: void 0 };
     if (file) {
       ({ board: board2, name } = file);
       saved = localStorage.getItem(BASELINE) ?? saved;
@@ -4790,7 +4857,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     speed(value2) {
       $("speed").value = String(value2);
       live();
-    }
+    },
+    dark: (mode) => setDark(mode)
   };
   var panel = $("console");
   var prompt = consoleView(panel, host);
@@ -4860,6 +4928,30 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       }
     });
   }
+  var darkBox = $("dark");
+  var system = matchMedia("(prefers-color-scheme: dark)");
+  var darkMode = "auto";
+  try {
+    const kept = localStorage.getItem("circuits.dark");
+    if (kept === "on" || kept === "off") darkMode = kept;
+  } catch {
+  }
+  function shade() {
+    darkBox.checked = darkMode === "on" || darkMode === "auto" && system.matches;
+    document.documentElement.classList.toggle("dark", darkBox.checked);
+  }
+  function setDark(mode = darkBox.checked ? "off" : "on") {
+    darkMode = mode;
+    shade();
+    try {
+      localStorage.setItem("circuits.dark", mode);
+    } catch {
+    }
+    return mode;
+  }
+  system.addEventListener("change", shade);
+  darkBox.addEventListener("change", () => setDark(darkBox.checked ? "on" : "off"));
+  shade();
   draw();
   fit();
   load(true);

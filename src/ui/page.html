@@ -6,10 +6,10 @@
 <title>Circuits</title>
 <meta name="claude:search" content="Circuits is a tinkering board for electronic circuits. Place a supply, batteries, multimeters, resistors, LEDs and ground on a grid, wire their pins and watch the circuit run. Too much current burns parts out.">
 <style>
-  :root { color-scheme:light dark; --bg:#d9d9de; --board:#c9c9d0; --dots:#9b9ba4; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0; --warn:#b3261e; --case:#f4f4f6; }
-  @media (prefers-color-scheme:dark) { :root { --bg:#121214; --board:#1c1c1f; --dots:#4a4a52; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#62626b; --accent:#5aa9ff; --warn:#ff6b60; --case:#33333a; } }
+  :root { color-scheme:light; --bg:#d9d9de; --board:#c9c9d0; --dots:#9b9ba4; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0; --warn:#b3261e; --case:#f4f4f6; }
+  :root.dark { color-scheme:dark; --bg:#121214; --board:#1c1c1f; --dots:#4a4a52; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#62626b; --accent:#5aa9ff; --warn:#ff6b60; --case:#33333a; }
   body.modern { --bg:#eef0f6; --board:#fbfcff; --dots:#c3c9da; --panel:#fff; --line:#d5d9e6; --accent:#5b5bd6; --case:#fff; }
-  @media (prefers-color-scheme:dark) { body.modern { --bg:#0d0e14; --board:#14161f; --dots:#343850; --panel:#1d202c; --line:#3a3f55; --accent:#8b8bff; --case:#232736; } }
+  :root.dark body.modern { --bg:#0d0e14; --board:#14161f; --dots:#343850; --panel:#1d202c; --line:#3a3f55; --accent:#8b8bff; --case:#232736; }
   [hidden] { display:none !important; }
   html, body { height:100%; }
   body { margin:0; display:flex; flex-direction:column; gap:8px; padding:10px; box-sizing:border-box; background:var(--bg); color:var(--ink); font:13px/1.35 system-ui, sans-serif; }
@@ -26,7 +26,11 @@
   main { position:relative; flex:1; min-width:0; }
   #logo { border-radius:6px; margin:-4px; }
   button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
-  #console { padding:8px 10px; background:var(--panel); border:1px solid var(--line); border-radius:6px; font:12px/1.5 ui-monospace, Menlo, monospace; }
+  #console { padding:0 10px 8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; font:12px/1.5 ui-monospace, Menlo, monospace; }
+  #console .grip { height:10px; margin:0 -10px; cursor:ns-resize; touch-action:none; display:flex; align-items:center; justify-content:center; }
+  #console .grip::after { content:""; width:44px; height:3px; border-radius:2px; background:var(--line); }
+  #console .grip:hover::after, #console .grip:focus-visible::after { background:var(--accent); }
+  #work:has(~ #console:not([hidden])) { min-height:200px; }
   #console .log { height:126px; overflow:auto; white-space:pre; }
   #console .typed, #console .hints { color:var(--muted); }
   #console .error { color:var(--warn); }
@@ -223,7 +227,7 @@
     <select id="speed" aria-label="Speed"><option value="1">Real time</option><option value="0.1">1/10</option><option value="0.01">1/100</option><option value="0.001">1/1000</option></select>
     <span id="time" title="Time that has passed in the circuit, and how much slower it runs than real time">0 s</span></span>
   <span class="group"><button id="out" aria-label="Zoom out">−</button><span id="zoom">100 %</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></span>
-  <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label> <label><input type="checkbox" id="plan" checked> Schematic</label><label><input type="checkbox" id="modern"> Modern look</label></span>
+  <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label> <label><input type="checkbox" id="plan" checked> Schematic</label><label><input type="checkbox" id="modern"> Modern look</label> <label><input type="checkbox" id="dark"> Dark</label></span>
 </header>
 <div id="work">
 <main>
@@ -288,6 +292,7 @@
   </form>
 </dialog>
 <section id="console" aria-label="Console" hidden>
+  <div class="grip" role="separator" aria-orientation="horizontal" aria-label="Height of the console" tabindex="0" title="Drag to resize, double click for the usual height"></div>
   <div class="log" aria-live="polite"></div>
   <div class="line"><span aria-hidden="true">&gt;</span>
     <div class="field"><div class="ghost" aria-hidden="true"></div><input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
