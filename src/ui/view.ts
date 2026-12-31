@@ -340,7 +340,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     const range = rangeOf(Number(module.settings.hz));
     const ranges = [[1, "Hz"], [1000, "kHz"], [1e6, "MHz"]].map(([value, unit], i) =>
       `<g class="mode${range === value ? " active" : ""}" data-range="${value}" transform="translate(${c - 30 + i * 30} 104)"><rect x="-14" y="-9" width="28" height="18" rx="9"/><text y="4">${unit}</text><title>${unit}</title></g>`).join("");
-    face = `<text x="${c}" y="22">Generator</text><text class="display" x="${c}" y="46"></text><text class="display second" x="${c}" y="62"></text>${buttons}${ranges}
+    face = `<text x="60" y="22">Generator</text><text class="display" x="${c}" y="46"></text><text class="display second" x="${c}" y="62"></text>${buttons}${ranges}
       ${knob("hz", Number(module.settings.hz), c - 20, 132)}${knob("amplitude", Number(module.settings.amplitude), c + 22, 132)}
       <text class="print" x="${c - 20}" y="155">Freq.</text><text class="print" x="${c + 22}" y="155">Ampl.</text>
       <g class="power" data-power="${module.id}" transform="translate(${c} 166)"><circle r="10"/><path d="M0 -5 V0 M-3.5 -3 A5 5 0 1 0 3.5 -3"/><title>Generator on or off</title></g>`;
@@ -371,7 +371,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     : module.type === "lamp" ? ` · ${BULBS[module.settings.bulb as Bulb].volts} V`
     : module.type === "motor" && module.settings.load ? ` · ${module.settings.load} % load`
     : module.type === "buzzer" && module.settings.sound === "passive" ? " · passive" : "";
-  const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : transistor ? "translate(46 6)" : `translate(${w0 - 14} -17)`;
+  const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : module.type === "generator" ? `translate(${module.settings.left ? w0 - 24 : 3} 4)` : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : transistor ? "translate(46 6)" : `translate(${w0 - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
   // a colour of its own goes along as a variable, a light then also needs its own glow

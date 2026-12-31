@@ -4,89 +4,99 @@
 
 A tinkering board for electronic circuits, built as a single-page app by Bart4223.
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
-such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
+such as a power supply or an oscilloscope. Wires connect their pins, and the circuit runs.
+Parts behave like real ones: overload one and it burns out.
 
 **Status:** Phases 0–12 done. See [ToDo.md](ToDo.md).
 
 ## Quick start
-Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
+1. Open `dist/Circuits.html` in a browser. It is a single file and needs no server.
+2. The board starts with a supply and a breadboard with a resistor and an LED.
+3. Load one of the examples with **Samples…**; the footer says what to try.
 
+More circuits lie in [`samples/`](samples), open them with **Load**:
+
+| File | What it does |
+|---|---|
+| `Tone Generator.json` | A 555 makes a tone, a key plays it, a potentiometer sets the pitch |
+| `Sequencer.json` | A 4017 steps through four notes, each with its own potentiometer |
+| `Light Theremin.json` | The pitch follows the light on a sensor |
+| `Siren.json` | Two 555: a two-tone horn, or a howl with the **Wail** switch |
+
+Browsers stay silent until the first click.
+
+## Modules
+| Group | Modules |
+|---|---|
+| Bench | Power supply, Battery, Multimeter, Function generator, Oscilloscope |
+| Basics | Resistor, Potentiometer, Capacitor, Switch, Push button, Ground, Breadboard |
+| Semiconductors | LED, Diode, NPN and PNP transistor, Light sensor (LDR) |
+| ICs | 555, Logic gates, Inverters, Op-amp, LM386, Counters 4017 and 4026, 7-segment display |
+| Output | Lamp, Buzzer, Speaker, Motor |
+
+Add them with the buttons at the top.
+
+## Working on the board
 | Action | How |
 |---|---|
-| Add a module | **+ Supply**, **+ Battery**, **+ Multimeter**, **+ Resistor**, **+ Potentiometer**, **+ LED**, **+ LDR**, **+ Diode**, **+ NPN**, **+ PNP**, **+ Ground**, **+ Breadboard** |
-| Plug in | Drag a resistor, potentiometer, LED or ground onto the breadboard so that its legs sit in holes |
+| Plug in | Drag a small part onto the breadboard so that its legs sit in holes; chips go across the trough |
 | Connected holes | Hover over a hole |
 | Move | Drag it, or select it and use the arrow keys |
 | Rotate, delete | `R`, `Del`, or the buttons of the inspector |
-| Wire | Drag from pin to pin, or click one pin and then the other |
-| Wire colour | Click the wire |
 | Name a module | Select it and type into **Name**; an empty field shows the id again |
-| Move a wire | Select it and drag one of its ends to another pin |
-| Shape a wire | Select it and drag its middle; **Straight**, **Hanging** and **All like this** are in the panel |
-| Wire thickness | Select the wire and use the **Thickness** slider |
-| Supply | Turn the **V** and **A limit** knobs type the numbers in the panel or pick 1.5, 3.3, 5, 9, 12 or 24 V |
-| Swap sockets | Select a supply, battery or multimeter and press **⇄ Swap sockets**; the wires follow |
-| Sockets on the left | Select a supply and press **Sockets left**, for a supply right of the board |
-| Multimeter | Wire **COM** and **VΩA**, pick **V**, **A** or **Ω** on the meter; **A** goes in series and has a 400 mA fuse |
-| Resistor value | Select the resistor |
-| Potentiometer | Select it, choose the value, turn its knob with the mouse or use the slider |
-| LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |
-| Supply on or off | The round button on the supply |
-| Move the view | Drag the empty board, or scroll |
-| Sockets of the scope | **Swap CH1 and CH2** and **GND left/right** in the panel; wires go along |
-| Size of an instrument or the motor | Drag the corner of the selected one, or choose **Size** in the panel |
-| Zoom | Pinch, mouse wheel, **−** **+**, **Fit** |
+| Move the view, zoom | Drag the empty board or scroll; pinch, mouse wheel, **−** **+**, **Fit** |
 | Undo, redo | `Cmd/Ctrl+Z`, with `Shift` for redo |
-| Diode, transistors | The ring marks the cathode of a diode; a transistor shows C, B and E below its legs |
-| Light sensor | Select it and move **Light**: its resistance goes from 1 MΩ (dark) to 200 Ω (bright) |
-| Schematic | The view at the bottom right draws the circuit diagram by itself: plus above, 0 V below. Click a part to select it, drag its top left corner to resize it, **⤢** fills the whole board; zoom and move the plan like the board, double click shows all of it again; the box **Schematic** hides it |
-| Push button | Hold it to close; Shift-click keeps it down until the next click, so that several can be pressed together |
-| Chips | **+ 555**, **+ Gates**, **+ Inverters**, **+ Op-amp**, **+ 4017**, **+ 4026**, **+ 7-Segment**: plug them across the trough. Select one for its pins with their voltages; pointing at a pin name explains it |
-| Samples | **Samples…**, the footer says what to try |
-| Switch, button | Click the switch, hold the cap of the button; the panel offers colours for the housing of the switch and the cap of the button |
-| Any colour | Next to the fixed colours of LEDs, 7-segment display, supply, battery, breadboard, generator, potentiometer, scope and its two channels, buzzer, speaker, motor, switch, button and wires a colour wheel takes any colour; an LED of its own colour has the voltage of the usual LED closest in hue |
-| Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, click CH1 or CH2 to switch a channel off and on, set volts per division in the panel |
-| Generator | Choose the wave and Hz, kHz or MHz on its face, turn frequency and amplitude. Fast signals slow the time down |
-| Time | **Pause**, **Step**, **Real time** or slow motion |
 | Save, load | **Save** or `Cmd/Ctrl+S`, **Load** (JSON files) |
 | Edit as text | **Editor**: change the JSON, then **Apply** |
 | Keep the board for the next start | **Restore** (on by default) |
-| Lamp, buzzer, motor | **+ Lamp**, **+ Buzzer** (active with its own tone, or passive for a generator or 555), **+ Motor** with a **Load** slider, a choice of case colours and sockets that can trade places |
-| Current | Dots wander along the wires from plus to minus, faster with more current; the box **Current** hides them |
-| Speaker, LM386 | **+ Speaker** (8 Ω, sounds with the shape of its signal) and **+ LM386** (audio amplifier, gain 20, 200 with a capacitor between pins 1 and 8) |
-| Sound | Buzzers, speakers and motors are heard after the first click (a motor higher and louder the faster it turns); the box **Sound** switches them off |
-| Type commands | **Console** or Ctrl+K / ⌘K, see below |
+| Time | **Pause**, **Step**, **Real time** or slow motion |
 
-Too much current burns a part out. Before that a blinking **!** and a line in the footer warn you. **Replace** in its inspector brings a new one, so does **Undo**.
 **New**, **Load**, a sample and **Apply** of another circuit ask first if something is not saved.
 
-A circuit file:
-```json
-{
-  "circuits": 1,
-  "name": "First light",
-  "modules": [
-    { "id": "r1", "type": "resistor", "at": [12, 4], "settings": { "ohms": 330 } },
-    { "id": "d1", "type": "led", "at": [21, 4] }
-  ],
-  "wires": [["r1.b", "d1.anode", "yellow"]]
-}
-```
+### Wires
+| Action | How |
+|---|---|
+| Wire | Drag from pin to pin, or click one pin and then the other |
+| Move an end | Select the wire and drag one of its ends to another pin |
+| Shape | Drag its middle; **Straight**, **Hanging** and **All like this** are in the panel |
+| Colour, thickness | Select the wire |
+| Current | Dots wander along from plus to minus, faster with more current; the box **Current** hides them |
 
-## Idea
-[Sonority](https://github.com/bart4223/Sonority) is a rack of modules with cables. Circuits takes the same
-feel to the electronics bench, with two differences:
+### Instruments
+| Module | How |
+|---|---|
+| Power supply | Turn **V** and **A limit**, type the numbers in the panel or pick 1.5, 3.3, 5, 9, 12 or 24 V; the round button switches it on and off |
+| Multimeter | Wire **COM** and **VΩA**, pick **V**, **A** or **Ω** on the meter; **A** goes in series and has a 400 mA fuse |
+| Oscilloscope | Wire CH1, CH2 and GND. A knob over each socket sets volts per division and time; click CH1 or CH2 to switch a channel off and on |
+| Function generator | Choose the wave and Hz, kHz or MHz on its face, turn frequency and amplitude. Fast signals slow the time down |
+| Sockets | **⇄ Swap** lets two sockets trade places, **Sockets left** or **GND left/right** moves them to the other side; the wires follow |
+| Size | Drag the corner of a selected instrument or motor, or choose **Size** in the panel |
 
-- **Modules have any size.** A resistor is tiny, an IC is a bit larger, a multimeter is a big box.
-  They sit freely on a grid instead of in rack rows.
-- **Wires have no direction.** A pin is neither input nor output. Voltages and currents result from the
-  whole circuit at once.
+### Parts
+| Part | How |
+|---|---|
+| Resistor, capacitor | Choose the value in the panel |
+| Potentiometer | Choose the value, turn its knob with the mouse or use the slider |
+| LED | Red, yellow, green, blue or white, each with its own voltage; the ring of a diode marks the cathode |
+| Transistor | C, B and E are written on its package |
+| Light sensor | Move **Light**: from 1 MΩ (dark) to 200 Ω (bright) |
+| Switch, button | Click the switch; hold the cap of the button, Shift-click keeps it down |
+| Chips | Select one for its pins with their voltages; pointing at a pin name explains it |
+| Lamp, motor | The motor has a **Load** slider |
+| Buzzer | Active with its own tone, or passive for a generator or a 555 |
+| Speaker, LM386 | The speaker (8 Ω) sounds with the shape of its signal; the amplifier has gain 20, or 200 with a capacitor between pins 1 and 8 |
 
-## How it should feel
-1. Put a **Power supply**, a **Resistor** and an **LED** on the board.
-2. Wire `+` → resistor → LED → `−` and switch the supply on. The LED glows.
-3. Hold the probes of the **Multimeter** to two pins and read the voltage.
-4. Swap the resistor for a smaller one. The LED gets brighter, or burns out.
+Too much current burns a part out. Before that a blinking **!** and a line in the footer warn you.
+**Replace** in its inspector brings a new one, so does **Undo**.
+
+### Look and sound
+- **Colours:** LEDs, 7-segment display, supply, battery, breadboard, generator, potentiometer, scope and its
+  two channels, buzzer, speaker, motor, switch, button and wires have fixed colours and a colour wheel.
+  An LED of its own colour has the voltage of the usual LED closest in hue
+- **Schematic:** the view at the bottom right draws the circuit diagram by itself, plus above, 0 V below.
+  Click a part to select it, drag its top left corner to resize it, **⤢** fills the whole board, double click
+  shows all of it again
+- **Boxes:** **Symbols**, **Schematic**, **Modern look**, **Dark**, **Current** and **Sound**
 
 ### Console
 Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape. Drag the grip at its top edge to make it
@@ -116,45 +126,32 @@ measure d1.anode d1.cathode
 grey suggestion, ↑ and ↓ repeat earlier lines. One table in `src/core/console.ts` is the source for running,
 help, completion and suggestions.
 
-## Planned use
-- **Board:** drag modules, rotate them, zoom and pan, everything snaps to the grid
-- **Two ways to build:** wire pins directly, or plug parts into a **Breadboard** module with connected hole rows;
-  both work together in one circuit
-- **Look:** parts look like real parts, with a small schematic symbol as overlay in the top corner (can be hidden)
-- **Realistic behaviour:** every part has its limits (power, current, voltage, polarity). Overload it and it
-  gets hot or burns out; **Replace** or **Undo** brings it back
-- **Slow motion:** run fast circuits slowed down and watch them work
-- **Wires:** drag from pin to pin, coloured like jumper wires, drawn as splines
-- **Values:** click a part to set it (resistance, capacitance, LED colour); resistors show their colour rings
-- **Undo / Redo** and **New**
-- **Console** with suggestion and Tab completion (see above)
-- **Circuit files** (JSON), built-in samples, editor with help and live validation, restore on start
-- **Dark mode** following the system or set by hand, "Modern look" checkbox
+## Circuit files
+```json
+{
+  "circuits": 1,
+  "name": "First light",
+  "modules": [
+    { "id": "r1", "type": "resistor", "at": [12, 4], "settings": { "ohms": 330 } },
+    { "id": "d1", "type": "led", "at": [21, 4] }
+  ],
+  "wires": [["r1.b", "d1.anode", "yellow"]]
+}
+```
 
-## Modules (planned)
-| Group | Modules | Phase |
-|---|---|---|
-| Basics | Resistor, Potentiometer, LED, Ground, Breadboard | 1–3 |
-| Bench | Power supply, Battery, Multimeter | 5 |
-| Time | Capacitor, Switch, Push button, Oscilloscope, Function generator | 6 |
-| Semiconductors | Diode, Transistor (NPN, PNP), Potentiometer, LDR | 7 |
-| ICs | Logic gates, 555, Op-amp, Counter, 7-segment display | 8 |
-| Output | Lamp, Buzzer, Motor | 11 |
-| Audio | Speaker, LM386 amplifier | 12 |
+## Idea
+[Sonority](https://github.com/bart4223/Sonority) is a rack of modules with cables. Circuits takes the same
+feel to the electronics bench, with two differences:
 
-## Goals
-- Tinker and understand: build, measure, change, see what happens
-- Parts behave realistically, including their limits and what happens beyond them
-- Small modules that can be understood and tested on their own
-- Look and feel like Sonority
+- **Modules have any size.** A resistor is tiny, an IC is a bit larger, a multimeter is a big box.
+  They sit freely on a grid instead of in rack rows.
+- **Wires have no direction.** A pin is neither input nor output. Voltages and currents result from the
+  whole circuit at once.
 
-### Not (yet) goals
-- Precision of a professional simulator (SPICE)
-- PCB layout or manufacturing data
-- Microcontrollers and their code
-- Radio frequency, tolerances, temperature effects
+It is meant for tinkering: build, measure, change, see what happens. It is not a professional simulator
+(SPICE), makes no PCB layouts and knows no microcontrollers, radio frequency, tolerances or temperature.
 
-## Under the hood (draft)
+## Under the hood
 ### Build
 ```
 npm install
@@ -198,9 +195,8 @@ src/worker    Web Worker: advances the simulation in time
 src/ui        board, modules, wires, instruments, console
 dist/Circuits.html   single file built with esbuild
 samples/      circuit files to load
-images/       icon and pictures for README and wiki
+images/       the app icon
 tests/        core tests
-tools/        scripts for pictures
 ```
 TypeScript throughout. The UI sends changes (add module, wire, set value) to the worker, the worker sends
 voltages and currents back.
