@@ -68,6 +68,13 @@
   .module.broken .halo { display:none; }
   .pin { fill:var(--panel); stroke:var(--ink); stroke-width:2; cursor:crosshair; }
   .pin:hover, .pin.from { fill:var(--accent); }
+  .pin.hole { fill:#555; stroke:transparent; stroke-width:9; }
+  .pin.hole.strip { fill:var(--accent); }
+  .pin.hole:hover, .pin.hole.from { fill:var(--warn); }
+  .trough { fill:var(--board); stroke:var(--line); }
+  .rail { stroke-width:2; } .rail.positive { stroke:#d9342b; } .rail.negative { stroke:#0a66d0; }
+  #board .print { fill:var(--muted); font-size:10px; }
+  .seated:not(.selected):not(:hover) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
   .wire { fill:none; stroke-width:5; stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
   .wire.edge { stroke:var(--ink); stroke-opacity:.35; stroke-width:7; pointer-events:none; }
   .wire.selected { stroke-width:8; }
@@ -101,7 +108,7 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="resistor">+ Resistor</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button>
+    <button data-add="supply">+ Supply</button><button data-add="resistor">+ Resistor</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group"><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button></span>
   <span class="group">
@@ -140,6 +147,7 @@
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>
       <dt>ground</dt><dd>pin <code>gnd</code></dd>
+      <dt>breadboard</dt><dd>holes <code>a1</code> to <code>j30</code>, rails <code>tp</code>, <code>tn</code> (top), <code>bp</code>, <code>bn</code> (bottom) with 1 to 30. A leg in a hole is connected.</dd>
       <dt>wires</dt><dd>[from, to, colour], pins as <code>"r1.a"</code>; red, blue, yellow, green, orange, violet, black, white</dd>
     </dl>
   </details>

@@ -6,14 +6,16 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phase 3 (board and wires) and Phase 10 (files and samples, pulled forward) done. See [ToDo.md](ToDo.md).
+**Status:** Phase 4 (breadboard) in test, Phases 0–3 and 10 done. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply, a resistor, an LED and ground.
 
 | Action | How |
 |---|---|
-| Add a module | **+ Supply**, **+ Resistor**, **+ LED**, **+ Ground** |
+| Add a module | **+ Supply**, **+ Resistor**, **+ LED**, **+ Ground**, **+ Breadboard** |
+| Plug in | Drag a resistor, LED or ground onto the breadboard so that its legs sit in holes |
+| Connected holes | Hover over a hole |
 | Move | Drag it, or select it and use the arrow keys |
 | Rotate, delete | `R`, `Del`, or the buttons of the inspector |
 | Wire | Drag from pin to pin, or click one pin and then the other |

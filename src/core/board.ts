@@ -27,11 +27,11 @@ export interface Board {
 
 export const EMPTY: Board = { modules: [], wires: [] };
 export const WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
-const PREFIX: Record<string, string> = { resistor: "r", led: "d", supply: "psu", ground: "gnd" };
+const PREFIX: Record<string, string> = { resistor: "r", led: "d", supply: "psu", ground: "gnd", breadboard: "bb" };
 
 export const circuitOf = (board: Board): Circuit => ({
   modules: board.modules,
-  wires: board.wires.map((w) => [w.from, w.to]),
+  wires: [...board.wires.map((w): [string, string] => [w.from, w.to]), ...plugs(board)],
 });
 
 export function sizeOf(module: BoardModule): { width: number; height: number } {
@@ -61,14 +61,66 @@ export function findPin(board: Board, pin: string): { x: number; y: number } {
   return pinPosition(module, name);
 }
 
-/** Two modules may touch only with a gap of one unit, so that their pins stay apart. */
+const holeMaps = new Map<string, Map<string, string>>();
+
+/** Name of the hole of a breadboard at a place of the board. Breadboards cannot be turned. */
+function holeAt(breadboard: BoardModule, x: number, y: number): string | undefined {
+  const type = CATALOG[breadboard.type];
+  let map = holeMaps.get(type.type);
+  if (!map) holeMaps.set(type.type, (map = new Map(type.pins.map((p) => [`${p.x},${p.y}`, p.name]))));
+  return map.get(`${x - breadboard.x},${y - breadboard.y}`);
+}
+
+const pinsOf = (module: BoardModule) => CATALOG[module.type].pins.map((p) => ({ name: p.name, ...pinPosition(module, p.name) }));
+
+/** True if every leg of the part sits in a hole of this breadboard. */
+export function isSeated(part: BoardModule, breadboard: BoardModule): boolean {
+  return !!CATALOG[part.type].pluggable && !!CATALOG[breadboard.type].holes &&
+    pinsOf(part).every((pin) => holeAt(breadboard, pin.x, pin.y) !== undefined);
+}
+
+/** The breadboard a part is plugged into. */
+export const breadboardOf = (board: Board, part: BoardModule): BoardModule | undefined =>
+  CATALOG[part.type].pluggable ? board.modules.find((m) => isSeated(part, m)) : undefined;
+
+/** The connections that plugging makes: a leg and the hole it sits in. */
+export function plugs(board: Board): [string, string][] {
+  return board.modules.flatMap((part) => {
+    const base = breadboardOf(board, part);
+    if (!base) return [];
+    return pinsOf(part).map((pin): [string, string] => [`${part.id}.${pin.name}`, `${base.id}.${holeAt(base, pin.x, pin.y)}`]);
+  });
+}
+
+/** The places a plugged part takes: its legs and everything between them. */
+function covered(part: BoardModule): string[] {
+  const pins = pinsOf(part);
+  const [a, b = a] = pins;
+  const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  return Array.from({ length: steps + 1 }, (_, i) =>
+    `${a.x + Math.sign(b.x - a.x) * i},${a.y + Math.sign(b.y - a.y) * i}`);
+}
+
+function apart(a: BoardModule, b: BoardModule): boolean {
+  const s = sizeOf(a);
+  const t = sizeOf(b);
+  return a.x >= b.x + t.width + 1 || b.x >= a.x + s.width + 1 || a.y >= b.y + t.height + 1 || b.y >= a.y + s.height + 1;
+}
+
+/**
+ * Modules may touch only with a gap of one unit, so that their pins stay apart. Plugged parts are the
+ * exception: they sit on their breadboard, and may be close to each other as long as they do not cross.
+ */
 export function isFree(board: Board, module: BoardModule): boolean {
-  const a = sizeOf(module);
+  const base = breadboardOf(board, module);
   return board.modules.every((other) => {
-    if (other.id === module.id) return true;
-    const b = sizeOf(other);
-    return module.x >= other.x + b.width + 1 || other.x >= module.x + a.width + 1 ||
-      module.y >= other.y + b.height + 1 || other.y >= module.y + a.height + 1;
+    if (other.id === module.id || isSeated(module, other) || isSeated(other, module)) return true;
+    const onBoard = base && (breadboardOf(board, other) ?? (CATALOG[module.type].holes ? undefined : null));
+    if (onBoard) {
+      const taken = new Set(covered(other));
+      return covered(module).every((place) => !taken.has(place));
+    }
+    return apart(module, other);
   });
 }
 
@@ -109,15 +161,27 @@ const change = (board: Board, id: string, edit: (module: BoardModule) => BoardMo
   modules: board.modules.map((m) => (m.id === id ? edit(m) : m)),
 });
 
-/** Returns the unchanged board if there is no room. */
+/** The parts that move along with a module: what is plugged into a breadboard. */
+export const riders = (board: Board, id: string): BoardModule[] => {
+  const base = board.modules.find((m) => m.id === id);
+  return base ? board.modules.filter((m) => isSeated(m, base)) : [];
+};
+
+/** Moves a module, a breadboard with all that is plugged into it. Returns the unchanged board if there is no room. */
 export function moveModule(board: Board, id: string, x: number, y: number): Board {
   const module = board.modules.find((m) => m.id === id);
   if (!module || (module.x === x && module.y === y)) return board;
-  return isFree(board, { ...module, x, y }) ? change(board, id, (m) => ({ ...m, x, y })) : board;
+  const moving = new Set([id, ...riders(board, id).map((m) => m.id)]);
+  const next: Board = {
+    ...board,
+    modules: board.modules.map((m) => (moving.has(m.id) ? { ...m, x: m.x + x - module.x, y: m.y + y - module.y } : m)),
+  };
+  return next.modules.every((m) => !moving.has(m.id) || isFree(next, m)) ? next : board;
 }
 
 /** Turns a module a quarter clockwise around its middle, and moves it if it no longer fits. */
 export function rotateModule(board: Board, id: string): Board {
+  if (board.modules.some((m) => m.id === id && CATALOG[m.type].holes)) return board;
   return change(board, id, (module) => {
     const before = sizeOf(module);
     const turned = { ...module, rotation: ((module.rotation + 1) % 4) as Rotation };
@@ -139,8 +203,8 @@ export const setSetting = (board: Board, id: string, key: string, value: number 
 /** Red from the plus pole, blue to the minus pole or ground, otherwise the colours take turns. */
 function colorFor(board: Board, from: string, to: string): number {
   const pins = [from, to];
-  if (pins.some((p) => p.startsWith("psu") && p.endsWith(".plus"))) return 0;
-  if (pins.some((p) => p.endsWith(".minus") || p.endsWith(".gnd"))) return 1;
+  if (pins.some((p) => (p.startsWith("psu") && p.endsWith(".plus")) || /\.[tb]p\d+$/.test(p))) return 0;
+  if (pins.some((p) => p.endsWith(".minus") || p.endsWith(".gnd") || /\.[tb]n\d+$/.test(p))) return 1;
   return 2 + (board.wires.length % 4);
 }
 

@@ -60,7 +60,11 @@ export function check(text: string): Check {
   if (json.wires !== undefined && !Array.isArray(json.wires)) return failed(`"wires" must be a list`);
 
   let board: Board = { modules: [], wires: [] };
-  json.modules.forEach((entry, i) => {
+  // breadboards first, so that the parts on them are recognised as plugged in
+  const holds = (entry: unknown) => (isObject(entry) && entry.type === "breadboard" ? 0 : 1);
+  const order = new Map<string, number>();
+  const entries = json.modules.map((entry, i) => [entry, i] as const).sort(([a], [b]) => holds(a) - holds(b));
+  entries.forEach(([entry, i]) => {
     if (!isObject(entry)) return errors.push(`Module ${i + 1} is not an object`);
     const { id, type, at, turn = 0, settings = {} } = entry;
     if (typeof id !== "string" || !/^[a-z][a-z0-9_-]*$/i.test(id)) return errors.push(`Module ${i + 1} needs an "id" of letters and digits`);
@@ -70,6 +74,7 @@ export function check(text: string): Check {
       return errors.push(`${id}: "at" must be two whole numbers, like [4, 2]`);
     }
     if (![0, 90, 180, 270].includes(turn as number)) return errors.push(`${id}: "turn" must be 0, 90, 180 or 270`);
+    if (CATALOG[type].holes && turn !== 0) return errors.push(`${id}: a breadboard cannot be turned`);
     if (!isObject(settings)) return errors.push(`${id}: "settings" must be an object`);
     ignored(entry, ["id", "type", "at", "turn", "settings"], `${id}: `);
     const values: Settings = { ...CATALOG[type].settings };
@@ -93,7 +98,9 @@ export function check(text: string): Check {
       notes.push(`${id} overlapped and was moved to [${module.x}, ${module.y}]`);
     }
     board = { ...board, modules: [...board.modules, module] };
+    order.set(id, i);
   });
+  board = { ...board, modules: [...board.modules].sort((a, b) => order.get(a.id)! - order.get(b.id)!) };
   if (errors.length) return failed();
 
   const exists = (pin: unknown) => {

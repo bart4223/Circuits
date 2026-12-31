@@ -56,6 +56,11 @@ export function compile(circuit: Circuit): Compiled {
     }
     return type;
   });
+  circuit.modules.forEach((part, i) => {
+    for (const [first, ...others] of types[i].strips ?? []) {
+      for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));
+    }
+  });
   const wired = new Set<string>();
   for (const [from, to] of circuit.wires) {
     parent.set(find(from), find(to));

@@ -3,6 +3,7 @@ import type { ModuleType } from "./module.ts";
 
 export const RESISTOR: ModuleType = {
   type: "resistor",
+  pluggable: true,
   width: 4,
   height: 2,
   pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],
@@ -13,6 +14,7 @@ export const RESISTOR: ModuleType = {
 
 export const LED: ModuleType = {
   type: "led",
+  pluggable: true,
   width: 2,
   height: 2,
   pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],
@@ -35,6 +37,7 @@ export const SUPPLY: ModuleType = {
 
 export const GROUND: ModuleType = {
   type: "ground",
+  pluggable: true,
   width: 2,
   height: 2,
   pins: [{ name: "gnd", x: 1, y: 0 }],
@@ -42,6 +45,27 @@ export const GROUND: ModuleType = {
   elements: () => [],
 };
 
+export const COLUMNS = 30;
+/** Height of every row of holes. The five rows above and below the trough are connected column by column. */
+export const ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };
+
+const columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);
+const holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));
+
+export const BREADBOARD: ModuleType = {
+  type: "breadboard",
+  width: COLUMNS + 1,
+  height: 19,
+  pins: holes,
+  settings: {},
+  holes: true,
+  strips: [
+    ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),
+    ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`))),
+  ],
+  elements: () => [],
+};
+
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [RESISTOR, LED, SUPPLY, GROUND].map((module) => [module.type, module]),
+  [RESISTOR, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

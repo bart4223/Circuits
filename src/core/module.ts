@@ -28,6 +28,12 @@ export interface ModuleType {
   height: number;
   pins: Pin[];
   settings: Settings;
+  /** Pins that are connected inside the module, like the rows of a breadboard. */
+  strips?: string[][];
+  /** Parts with legs that fit into the holes of a breadboard. */
+  pluggable?: boolean;
+  /** Its pins are holes that parts can be plugged into. */
+  holes?: boolean;
   /** The electrical primitives. `nets` has the net of every pin, in the order of `pins`. */
   elements(nets: number[], settings: Settings): Element[];
   /** How close the module is to its limits. Without this function nothing can break it. */

@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–3 and 10 done
+# Circuits – ToDo (Bart4223) · Phases 0–3 and 10 done, Phase 4 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -59,11 +59,13 @@ Question: does building feel good?
 - [x] The speed test of the spike is gone
 - [x] Test in the Mac app, including scrolling and zooming with the trackpad
 
-## Phase 4 – Breadboard  (open)
+## Phase 4 – Breadboard  (in test)
 Question: do plugging and wiring work together?
-- [ ] Breadboard module with connected rows and power rails
-- [ ] Plug parts into holes, legs snap; move the board with everything on it
-- [ ] Wires between holes and pins of other modules
+- [x] Breadboard module with connected rows and power rails
+- [x] Plug parts into holes, legs snap; move the board with everything on it
+- [x] Wires between holes and pins of other modules
+- [x] Connected holes light up under the pointer
+- [ ] Test plugging, moving and wiring in the Mac app
 
 ## Phase 5 – Bench instruments  (open)
 Question: do large modules work next to tiny ones?

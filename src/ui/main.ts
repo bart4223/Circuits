@@ -1,8 +1,9 @@
 import {
-  EMPTY, WIRE_COLORS, addModule, circuitOf, colorWire, connect, findPin, firstBoard, moveModule, removeModule,
-  removeWire, rotateModule, setSetting, sizeOf, type Board, type BoardModule,
+  EMPTY, WIRE_COLORS, addModule, breadboardOf, circuitOf, colorWire, connect, findPin, firstBoard, moveModule, removeModule,
+  removeWire, riders, rotateModule, setSetting, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
+import { CATALOG } from "../core/catalog.ts";
 import { e12 } from "../core/colorcode.ts";
 import { History } from "../core/history.ts";
 import { RED_LED } from "../core/led.ts";
@@ -121,11 +122,14 @@ function drawWires(on = board) {
 }
 
 function draw() {
+  lit = "";
   if (selected && "module" in selected) {
     const id = selected.module;
     if (!board.modules.some((m) => m.id === id)) selected = undefined;
   }
-  $<SVGGElement>("modules").innerHTML = board.modules.map(moduleMarkup).join("");
+  // breadboards lie underneath what is plugged into them
+  const order = [...board.modules].sort((a, b) => Number(!CATALOG[a.type].holes) - Number(!CATALOG[b.type].holes));
+  $<SVGGElement>("modules").innerHTML = order.map((m) => moduleMarkup(m, !!breadboardOf(board, m))).join("");
   drawWires();
   $<HTMLButtonElement>("undo").disabled = !history.canUndo;
   $<HTMLButtonElement>("redo").disabled = !history.canRedo;
@@ -185,8 +189,12 @@ function inspect() {
   if (module.type === "supply") {
     settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label><p class="muted">${module.settings.volts} V, inside ${module.settings.ohms} Ω</p>`;
   }
+  const holes = !!CATALOG[module.type].holes;
+  if (holes) settings = `<p class="muted">The five holes of a column are connected, above and below the trough separately. The rails + and − are connected along their whole length.</p>`;
+  const base = breadboardOf(board, module);
+  if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
   inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>${settings}<dl id="readings"></dl>
-    <div class="row"><button data-do="rotate">Rotate</button><button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
+    <div class="row">${holes ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
   $("value")?.addEventListener("change", (e) => set(id, "ohms", Number((e.target as HTMLSelectElement).value)));
   $("on")?.addEventListener("change", (e) => set(id, "on", (e.target as HTMLInputElement).checked));
 }
@@ -197,7 +205,7 @@ function readings() {
   const module = board.modules.find((m) => m.id === id);
   const s = state?.modules[id];
   const list = $("readings");
-  if (!module || !s || !list) return;
+  if (!module || !s || !list || CATALOG[module.type].holes) return;
   const rows: [string, string][] = [];
   if (module.type === "ground") rows.push(["Voltage", "0 V"]);
   else {
@@ -213,7 +221,7 @@ inspector.addEventListener("click", (event) => {
   const button = (event.target as HTMLElement).closest("button");
   if (!button || !selected) return;
   if (button.dataset.do === "remove") remove();
-  else if (button.dataset.do === "rotate" && "module" in selected) commit(rotateModule(board, selected.module), false);
+  else if (button.dataset.do === "rotate" && "module" in selected) commit(rotateModule(board, selected.module));
   else if (button.dataset.do === "replace" && "module" in selected) send({ type: "replace", id: selected.module });
   else if (button.dataset.color && "wire" in selected) commit(colorWire(board, selected.wire, Number(button.dataset.color)), false);
 });
@@ -285,8 +293,22 @@ svg.addEventListener("pointerdown", (event) => {
   }
 });
 
+/** Shows which holes are connected with the one under the pointer. */
+let lit = "";
+function light(pin = "") {
+  if (pin === lit) return;
+  lit = pin;
+  for (const hole of world.querySelectorAll(".hole.strip")) hole.classList.remove("strip");
+  const [id, name] = pin.split(".");
+  const module = board.modules.find((m) => m.id === id);
+  const strip = module && CATALOG[module.type].strips?.find((s) => s.includes(name));
+  for (const other of strip ?? []) world.querySelector(`[data-pin="${id}.${other}"]`)?.classList.add("strip");
+}
+
 svg.addEventListener("pointermove", (event) => {
   const p = local(event);
+  // while a wire is dragged the pointer is captured, so ask what lies under it
+  light(document.elementFromPoint(event.clientX, event.clientY)?.closest<SVGElement>("[data-pin]")?.dataset.pin);
   if (!drag) return pending ? preview(inWorld(p)) : undefined;
   if (drag.kind === "wire") {
     drag.moved = true;
@@ -308,9 +330,14 @@ svg.addEventListener("pointermove", (event) => {
     // show the module and its wires where it would land
     const element = world.querySelector<SVGGElement>(`.module[data-id="${module.id}"]`)!;
     element.setAttribute("transform", `translate(${drag.to.x * UNIT} ${drag.to.y * UNIT})`);
-    element.classList.toggle("blocked", moveModule(board, module.id, drag.to.x, drag.to.y) === board && (drag.to.x !== module.x || drag.to.y !== module.y));
-    const to = drag.to;
-    drawWires({ ...board, modules: board.modules.map((m) => (m.id === module.id ? { ...m, ...to } : m)) });
+    const dx = drag.to.x - module.x;
+    const dy = drag.to.y - module.y;
+    element.classList.toggle("blocked", moveModule(board, module.id, drag.to.x, drag.to.y) === board && (dx !== 0 || dy !== 0));
+    const moving = [module, ...riders(board, module.id)];
+    for (const rider of moving.slice(1)) {
+      world.querySelector(`.module[data-id="${rider.id}"]`)!.setAttribute("transform", `translate(${(rider.x + dx) * UNIT} ${(rider.y + dy) * UNIT})`);
+    }
+    drawWires({ ...board, modules: board.modules.map((m) => (moving.some((r) => r.id === m.id) ? { ...m, x: m.x + dx, y: m.y + dy } : m)) });
   }
 });
 
@@ -332,7 +359,7 @@ svg.addEventListener("pointerup", (event) => {
   } else {
     const next = moveModule(board, done.module.id, done.to.x, done.to.y);
     if (next === board) draw();
-    else commit(next, false);
+    else commit(next); // plugging in or out changes the circuit
   }
 });
 
@@ -569,13 +596,13 @@ document.addEventListener("keydown", (event) => {
     selected = undefined;
     preview();
     draw();
-  } else if (key === "r" && selected && "module" in selected) commit(rotateModule(board, selected.module), false);
+  } else if (key === "r" && selected && "module" in selected) commit(rotateModule(board, selected.module));
   else if (key.startsWith("arrow") && selected && "module" in selected) {
     const id = selected.module;
     const module = board.modules.find((m) => m.id === id)!;
     const dx = key === "arrowleft" ? -1 : key === "arrowright" ? 1 : 0;
     const dy = key === "arrowup" ? -1 : key === "arrowdown" ? 1 : 0;
-    commit(moveModule(board, id, module.x + dx, module.y + dy), false);
+    commit(moveModule(board, id, module.x + dx, module.y + dy));
   } else return;
   event.preventDefault();
 });

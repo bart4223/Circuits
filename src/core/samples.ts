@@ -21,6 +21,13 @@ const board = (modules: BoardModule[], wires: [string, string, string][]): Board
 export const SAMPLES: Sample[] = [
   { id: "first", name: "First light", hint: "One resistor, one LED. Try other values for r1.", board: firstBoard() },
   {
+    id: "breadboard", name: "On the breadboard", hint: "Drag r1 or d1 to other holes. Move the breadboard and they come along.",
+    board: board(
+      [part("psu1", "supply", 2, 3), part("bb1", "breadboard", 12, 1), part("r1", "resistor", 17, 6), part("d1", "led", 21, 7)],
+      [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "bb1.tn1", "blue"], ["bb1.tp5", "bb1.a5", "red"], ["bb1.a11", "bb1.tn11", "blue"]],
+    ),
+  },
+  {
     id: "series", name: "Two LEDs in series", hint: "The same current flows through both, their voltages add up.",
     board: board(
       [part("psu1", "supply", 2, 3), part("r1", "resistor", 12, 4, { ohms: 220 }), part("d1", "led", 20, 4), part("d2", "led", 27, 4)],

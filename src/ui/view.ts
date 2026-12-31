@@ -1,11 +1,11 @@
 import { pinPosition, sizeOf, type BoardModule } from "../core/board.ts";
-import { CATALOG } from "../core/catalog.ts";
+import { CATALOG, COLUMNS, ROWS } from "../core/catalog.ts";
 import { colorRings } from "../core/colorcode.ts";
 
 /** Pixels per grid unit at zoom 1. */
 export const UNIT = 20;
 
-export const NAMES: Record<string, string> = { resistor: "Resistor", led: "LED", supply: "Supply", ground: "Ground" };
+export const NAMES: Record<string, string> = { resistor: "Resistor", led: "LED", supply: "Supply", ground: "Ground", breadboard: "Breadboard" };
 
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
@@ -36,7 +36,47 @@ function artwork(module: BoardModule): string {
   return `<line class="leg" x1="20" y1="0" x2="20" y2="18"/><path class="earth" d="M6 18 H34 M11 25 H29 M16 32 H24"/>`;
 }
 
-export function moduleMarkup(module: BoardModule): string {
+function breadboardMarkup(module: BoardModule): string {
+  const type = CATALOG[module.type];
+  const w = type.width * UNIT;
+  const h = type.height * UNIT;
+  const rails = Object.entries({ tp: -11, tn: 11, bp: -11, bn: 11 }).map(([rail, offset]) => {
+    const y = ROWS[rail as keyof typeof ROWS] * UNIT;
+    const plus = rail.endsWith("p");
+    return `<path class="rail ${plus ? "positive" : "negative"}" d="M${UNIT - 8} ${y + offset} H${COLUMNS * UNIT + 8}"/>
+      <text class="print" x="7" y="${y + 4}">${plus ? "+" : "−"}</text>`;
+  }).join("");
+  const letters = [..."abcdefghij"].map((row) => `<text class="print" x="7" y="${ROWS[row as keyof typeof ROWS] * UNIT + 4}">${row}</text>`).join("");
+  const numbers = Array.from({ length: COLUMNS }, (_, i) => i + 1).filter((n) => n === 1 || n % 5 === 0)
+    .map((n) => `<text class="print" x="${n * UNIT}" y="${ROWS.a * UNIT - 14}">${n}</text><text class="print" x="${n * UNIT}" y="${ROWS.j * UNIT + 22}">${n}</text>`).join("");
+  const holes = type.pins.map((pin) =>
+    `<circle class="pin hole" data-pin="${module.id}.${pin.name}" cx="${pin.x * UNIT}" cy="${pin.y * UNIT}" r="3.5"><title>${module.id}.${pin.name}</title></circle>`).join("");
+  return `<g class="module" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+    <rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>
+    <rect class="case" width="${w}" height="${h}" rx="8"/>
+    <rect class="trough" x="14" y="${ROWS.e * UNIT + 18}" width="${w - 28}" height="${(ROWS.f - ROWS.e) * UNIT - 36}" rx="4"/>
+    ${rails}${letters}${numbers}
+    <text class="name" x="${w / 2}" y="${h + 20}">${module.id}</text>
+    ${holes}
+  </g>`;
+}
+
+/** What can be grabbed of a plugged part: only its body, so that the holes around it stay free. */
+function body(module: BoardModule): string {
+  const points = CATALOG[module.type].pins.map((pin) => {
+    const at = pinPosition(module, pin.name);
+    return { x: (at.x - module.x) * UNIT, y: (at.y - module.y) * UNIT };
+  });
+  const [a, b] = points;
+  if (!b) return `<rect class="hit" x="${a.x - 14}" y="${a.y + 7}" width="28" height="30" rx="6"/>`;
+  const flat = a.y === b.y;
+  const x = flat ? Math.min(a.x, b.x) + 8 : a.x - 11;
+  const y = flat ? a.y - 11 : Math.min(a.y, b.y) + 8;
+  return `<rect class="hit" x="${x}" y="${y}" width="${flat ? Math.abs(b.x - a.x) - 16 : 22}" height="${flat ? 22 : Math.abs(b.y - a.y) - 16}" rx="6"/>`;
+}
+
+export function moduleMarkup(module: BoardModule, seated = false): string {
+  if (CATALOG[module.type].holes) return breadboardMarkup(module);
   const type = CATALOG[module.type];
   const { width, height } = sizeOf(module);
   const w = width * UNIT;
@@ -71,8 +111,9 @@ export function moduleMarkup(module: BoardModule): string {
   const value = module.type === "resistor" ? ` · ${formatOhms(Number(module.settings.ohms))}` : "";
   const symbol = module.type === "supply" ? `translate(6 6)` : `translate(${w - 14} -17)`;
 
-  return `<g class="module" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
-    <rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>
+  const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
+  return `<g class="module${seated ? " seated" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+    ${grab}
     <g transform="${turn}">${artwork(module)}</g>
     ${face}
     <path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>
