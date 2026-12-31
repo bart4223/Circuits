@@ -9,7 +9,7 @@ such as a power supply or a multimeter. Wires connect their pins, and the circui
 **Status:** Phase 4 (breadboard) in test, Phases 0–3 and 10 done. See [ToDo.md](ToDo.md).
 
 ## Quick start
-Open `dist/Circuits.html` in a browser. The board starts with a supply, a resistor, an LED and ground.
+Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
 
 | Action | How |
 |---|---|

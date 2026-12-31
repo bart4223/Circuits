@@ -1,5 +1,5 @@
 import {
-  EMPTY, WIRE_COLORS, addModule, breadboardOf, circuitOf, colorWire, connect, findPin, firstBoard, moveModule, removeModule,
+  EMPTY, WIRE_COLORS, addModule, breadboardOf, circuitOf, colorWire, connect, findPin, moveModule, removeModule,
   removeWire, riders, rotateModule, setSetting, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
@@ -21,8 +21,8 @@ const svg = $<SVGSVGElement>("board");
 const world = $<SVGGElement>("world");
 const inspector = $("inspector");
 
-let board: Board = firstBoard();
-let name = "First light";
+let board: Board = SAMPLES[0].board;
+let name = SAMPLES[0].name;
 let history = new History({ board, name });
 /** The circuit as last saved or loaded, to know whether something would get lost. */
 let saved = stringify(board, name);

@@ -65,6 +65,7 @@ Question: do plugging and wiring work together?
 - [x] Plug parts into holes, legs snap; move the board with everything on it
 - [x] Wires between holes and pins of other modules
 - [x] Connected holes light up under the pointer
+- [x] All samples built on the breadboard
 - [ ] Test plugging, moving and wiring in the Mac app
 
 ## Phase 5 – Bench instruments  (open)

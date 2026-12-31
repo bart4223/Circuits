@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  EMPTY, addModule, circuitOf, isFree, moveModule, plugs, removeModule, rotateModule, type Board, type BoardModule,
+  EMPTY, addModule, breadboardOf, circuitOf, isFree, moveModule, plugs, removeModule, rotateModule, type Board, type BoardModule,
 } from "../src/core/board.ts";
 import { check, stringify } from "../src/core/boardfile.ts";
 import { CATALOG } from "../src/core/catalog.ts";
 import { SAMPLES } from "../src/core/samples.ts";
 import { Simulation } from "../src/core/simulation.ts";
 
-const sample = () => SAMPLES.find((s) => s.id === "breadboard")!.board;
+const sample = () => SAMPLES.find((s) => s.id === "first")!.board;
 const get = (board: Board, id: string) => board.modules.find((m) => m.id === id)!;
 const run = (board: Board) => new Simulation(circuitOf(board)).state();
 
@@ -62,4 +62,12 @@ test("a file keeps plugged parts in place, whatever the order", () => {
   assert.deepEqual(notes, []);
   assert.deepEqual(file!.board, reversed);
   assert.equal(CATALOG.breadboard.pins.length, 420);
+});
+
+test("every part of every sample is plugged in", () => {
+  for (const { id, board } of SAMPLES) {
+    for (const part of board.modules.filter((m) => CATALOG[m.type].pluggable)) {
+      assert.ok(breadboardOf(board, part), `${id}: ${part.id}`);
+    }
+  }
 });

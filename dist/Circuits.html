@@ -264,15 +264,15 @@
     return pinPosition(module, name2);
   }
   var holeMaps = /* @__PURE__ */ new Map();
-  function holeAt(breadboard, x, y) {
-    const type = CATALOG[breadboard.type];
+  function holeAt(breadboard2, x, y) {
+    const type = CATALOG[breadboard2.type];
     let map = holeMaps.get(type.type);
     if (!map) holeMaps.set(type.type, map = new Map(type.pins.map((p) => [`${p.x},${p.y}`, p.name])));
-    return map.get(`${x - breadboard.x},${y - breadboard.y}`);
+    return map.get(`${x - breadboard2.x},${y - breadboard2.y}`);
   }
   var pinsOf = (module) => CATALOG[module.type].pins.map((p) => ({ name: p.name, ...pinPosition(module, p.name) }));
-  function isSeated(part2, breadboard) {
-    return !!CATALOG[part2.type].pluggable && !!CATALOG[breadboard.type].holes && pinsOf(part2).every((pin) => holeAt(breadboard, pin.x, pin.y) !== void 0);
+  function isSeated(part2, breadboard2) {
+    return !!CATALOG[part2.type].pluggable && !!CATALOG[breadboard2.type].holes && pinsOf(part2).every((pin) => holeAt(breadboard2, pin.x, pin.y) !== void 0);
   }
   var breadboardOf = (board3, part2) => CATALOG[part2.type].pluggable ? board3.modules.find((m) => isSeated(part2, m)) : void 0;
   function plugs(board3) {
@@ -387,17 +387,6 @@
     ...board3,
     wires: board3.wires.map((w, i) => i === index ? { ...w, color } : w)
   });
-  function firstBoard() {
-    const at2 = (id, type, x, y) => ({ id, type, x, y, rotation: 0, settings: { ...CATALOG[type].settings } });
-    let board3 = {
-      modules: [at2("psu1", "supply", 2, 3), at2("r1", "resistor", 12, 4), at2("d1", "led", 21, 4), at2("gnd1", "ground", 11, 12)],
-      wires: []
-    };
-    for (const [from, to] of [["psu1.plus", "r1.a"], ["r1.b", "d1.anode"], ["d1.cathode", "psu1.minus"], ["psu1.minus", "gnd1.gnd"]]) {
-      board3 = connect(board3, from, to);
-    }
-    return board3;
-  }
 
   // src/core/boardfile.ts
   var LIMITS = {
@@ -580,24 +569,30 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     modules,
     wires: wires.map(([from, to, color]) => ({ from, to, color: WIRE_COLORS.indexOf(color) }))
   });
+  var supply = part("psu1", "supply", 2, 3);
+  var breadboard = part("bb1", "breadboard", 12, 1);
+  var RAILS = [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "bb1.tn1", "blue"]];
+  var inRow = { a: 4, b: 5, c: 6, d: 7 };
+  var plug = (id, type, row, column, settings = {}) => part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
+  var feed = (from, to) => [[`bb1.tp${from}`, `bb1.a${from}`, "red"], [`bb1.a${to}`, `bb1.tn${to}`, "blue"]];
+  var light = (ohms, on = true) => board(
+    [{ ...supply, settings: { ...supply.settings, on } }, breadboard, plug("r1", "resistor", "c", 5, { ohms }), plug("d1", "led", "d", 9)],
+    [...RAILS, ...feed(5, 11)]
+  );
   var SAMPLES = [
-    { id: "first", name: "First light", hint: "One resistor, one LED. Try other values for r1.", board: firstBoard() },
     {
-      id: "breadboard",
-      name: "On the breadboard",
-      hint: "Drag r1 or d1 to other holes. Move the breadboard and they come along.",
-      board: board(
-        [part("psu1", "supply", 2, 3), part("bb1", "breadboard", 12, 1), part("r1", "resistor", 17, 6), part("d1", "led", 21, 7)],
-        [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "bb1.tn1", "blue"], ["bb1.tp5", "bb1.a5", "red"], ["bb1.a11", "bb1.tn11", "blue"]]
-      )
+      id: "first",
+      name: "First light",
+      hint: "Try other values for r1. Drag r1 or d1 to other holes, or move the breadboard.",
+      board: light(330)
     },
     {
       id: "series",
       name: "Two LEDs in series",
       hint: "The same current flows through both, their voltages add up.",
       board: board(
-        [part("psu1", "supply", 2, 3), part("r1", "resistor", 12, 4, { ohms: 220 }), part("d1", "led", 20, 4), part("d2", "led", 27, 4)],
-        [["psu1.plus", "r1.a", "red"], ["r1.b", "d1.anode", "yellow"], ["d1.cathode", "d2.anode", "green"], ["d2.cathode", "psu1.minus", "blue"]]
+        [supply, breadboard, plug("r1", "resistor", "c", 5, { ohms: 220 }), plug("d1", "led", "d", 9), plug("d2", "led", "c", 11)],
+        [...RAILS, ...feed(5, 13)]
       )
     },
     {
@@ -606,20 +601,14 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       hint: "Each LED has its own resistor, so one does not care about the other.",
       board: board(
         [
-          part("psu1", "supply", 2, 3),
-          part("r1", "resistor", 12, 3, { ohms: 470 }),
-          part("d1", "led", 21, 3),
-          part("r2", "resistor", 12, 8, { ohms: 1e3 }),
-          part("d2", "led", 21, 8)
+          supply,
+          breadboard,
+          plug("r1", "resistor", "c", 5, { ohms: 470 }),
+          plug("d1", "led", "d", 9),
+          plug("r2", "resistor", "c", 16, { ohms: 1e3 }),
+          plug("d2", "led", "d", 20)
         ],
-        [
-          ["psu1.plus", "r1.a", "red"],
-          ["r1.b", "d1.anode", "yellow"],
-          ["d1.cathode", "psu1.minus", "blue"],
-          ["psu1.plus", "r2.a", "red"],
-          ["r2.b", "d2.anode", "green"],
-          ["d2.cathode", "psu1.minus", "blue"]
-        ]
+        [...RAILS, ...feed(5, 11), ...feed(16, 22)]
       )
     },
     {
@@ -627,13 +616,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       name: "Voltage divider",
       hint: "Select r1 and r2: 9 V split into 6 V and 3 V.",
       board: board(
-        [
-          part("psu1", "supply", 2, 3),
-          part("r1", "resistor", 13, 3, { ohms: 2200 }, 1),
-          part("r2", "resistor", 13, 9, { ohms: 1e3 }, 1),
-          part("gnd1", "ground", 13, 15)
-        ],
-        [["psu1.plus", "r1.a", "red"], ["r1.b", "r2.a", "yellow"], ["r2.b", "psu1.minus", "blue"], ["r2.b", "gnd1.gnd", "black"]]
+        [supply, breadboard, plug("r1", "resistor", "c", 5, { ohms: 2200 }), plug("r2", "resistor", "d", 9, { ohms: 1e3 })],
+        [...RAILS, ...feed(5, 13)]
       )
     },
     {
@@ -641,18 +625,21 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       name: "Two supplies",
       hint: "Two supplies in series give 18 V. Switch one off.",
       board: board(
-        [part("psu1", "supply", 2, 2), part("psu2", "supply", 2, 12), part("r1", "resistor", 13, 3, { ohms: 820 }), part("d1", "led", 22, 3)],
-        [["psu1.plus", "r1.a", "red"], ["r1.b", "d1.anode", "yellow"], ["psu1.minus", "psu2.plus", "orange"], ["d1.cathode", "psu2.minus", "blue"]]
+        [
+          part("psu1", "supply", 2, 2),
+          part("psu2", "supply", 2, 12),
+          breadboard,
+          plug("r1", "resistor", "c", 5, { ohms: 820 }),
+          plug("d1", "led", "d", 9)
+        ],
+        [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "psu2.plus", "orange"], ["psu2.minus", "bb1.tn1", "blue"], ...feed(5, 11)]
       )
     },
     {
       id: "burn",
       name: "Too much",
       hint: "47 \u03A9 is far too little: switch the supply on and watch the LED, then pick a better value and press Replace.",
-      board: board(
-        [part("psu1", "supply", 2, 3, { on: false }), part("r1", "resistor", 12, 4, { ohms: 47 }), part("d1", "led", 21, 4)],
-        [["psu1.plus", "r1.a", "red"], ["r1.b", "d1.anode", "yellow"], ["d1.cathode", "psu1.minus", "blue"]]
-      )
+      board: light(47, false)
     }
   ];
 
@@ -697,8 +684,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     }
     const grounds = circuit.modules.filter((part2) => part2.type === "ground").map((part2) => find(`${part2.id}.gnd`));
     if (!grounds.length) {
-      const supply = circuit.modules.find((part2) => part2.type === "supply");
-      if (supply) grounds.push(find(`${supply.id}.minus`));
+      const supply2 = circuit.modules.find((part2) => part2.type === "supply");
+      if (supply2) grounds.push(find(`${supply2.id}.minus`));
     }
     const numbers = new Map(grounds.map((root) => [root, 0]));
     let nets = 1;
@@ -1237,8 +1224,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   var svg = $("board");
   var world = $("world");
   var inspector = $("inspector");
-  var board2 = firstBoard();
-  var name = "First light";
+  var board2 = SAMPLES[0].board;
+  var name = SAMPLES[0].name;
   var history = new History({ board: board2, name });
   var saved = stringify(board2, name);
   var selected;
@@ -1460,7 +1447,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     }
   });
   var lit = "";
-  function light(pin = "") {
+  function light2(pin = "") {
     if (pin === lit) return;
     lit = pin;
     for (const hole of world.querySelectorAll(".hole.strip")) hole.classList.remove("strip");
@@ -1471,7 +1458,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   svg.addEventListener("pointermove", (event) => {
     const p = local(event);
-    light(document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-pin]")?.dataset.pin);
+    light2(document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-pin]")?.dataset.pin);
     if (!drag) return pending ? preview(inWorld(p)) : void 0;
     if (drag.kind === "wire") {
       drag.moved = true;
