@@ -20,6 +20,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Rotate, delete | `R`, `Del`, or the buttons of the inspector |
 | Wire | Drag from pin to pin, or click one pin and then the other |
 | Wire colour | Click the wire |
+| Name a module | Select it and type into **Name**; an empty field shows the id again |
 | Resistor value | Select the resistor |
 | LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |
 | Supply on or off | The round button on the supply |

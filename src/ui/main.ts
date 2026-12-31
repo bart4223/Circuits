@@ -1,6 +1,6 @@
 import {
   EMPTY, WIRE_COLORS, addModule, breadboardOf, circuitOf, colorWire, connect, findPin, moveModule, removeModule,
-  removeWire, riders, rotateModule, setSetting, sizeOf, type Board, type BoardModule,
+  removeWire, riders, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
 import { CATALOG } from "../core/catalog.ts";
@@ -198,8 +198,15 @@ function inspect() {
   if (holes) settings = `<p class="muted">The five holes of a column are connected, above and below the trough separately. The rails + and − are connected along their whole length.</p>`;
   const base = breadboardOf(board, module);
   if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
-  inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>${settings}<dl id="readings"></dl>
+  inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
+    <label class="row">Name <input id="label" maxlength="${LABEL_LENGTH}" size="16" placeholder="${module.id}"></label>${settings}<dl id="readings"></dl>
     <div class="row">${holes ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
+  const label = $<HTMLInputElement>("label");
+  label.value = module.label ?? "";
+  label.addEventListener("change", () => commit(setLabel(board, id, label.value), false));
+  label.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === "Escape") svg.focus();
+  });
   $("value")?.addEventListener("change", (e) => set(id, "ohms", Number((e.target as HTMLSelectElement).value)));
   $("on")?.addEventListener("change", (e) => set(id, "on", (e.target as HTMLInputElement).checked));
 }

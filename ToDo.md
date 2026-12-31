@@ -67,6 +67,7 @@ Question: do plugging and wiring work together?
 - [x] Connected holes light up under the pointer
 - [x] All samples built on the breadboard
 - [x] LED colours with their forward voltages
+- [x] Own names for modules
 - [ ] Test plugging, moving and wiring in the Mac app
 
 ## Phase 5 – Bench instruments  (open)

@@ -1,5 +1,5 @@
 // Circuit files as JSON: writing, and checking with readable messages.
-import { WIRE_COLORS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
+import { LABEL_LENGTH, WIRE_COLORS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
 import { CATALOG } from "./catalog.ts";
 import { LED_COLORS } from "./led.ts";
 import type { Settings } from "./module.ts";
@@ -20,10 +20,10 @@ export function stringify(board: Board, name: string): string {
   const line = (value: unknown) =>
     JSON.stringify(value, null, 1).replace(/\n\s*/g, " ").replace(/\[ /g, "[").replace(/ \]/g, "]");
   const list = (items: unknown[]) => (items.length ? `[\n${items.map((i) => `    ${line(i)}`).join(",\n")}\n  ]` : "[]");
-  const modules = board.modules.map(({ id, type, x, y, rotation, settings }) => {
+  const modules = board.modules.map(({ id, type, x, y, rotation, settings, label }) => {
     const changed = Object.entries(settings).filter(([key, value]) => CATALOG[type].settings[key] !== value);
     return {
-      id, type, at: [x, y],
+      id, type, ...(label ? { label } : {}), at: [x, y],
       ...(rotation ? { turn: rotation * 90 } : {}),
       ...(changed.length ? { settings: Object.fromEntries(changed) } : {}),
     };
@@ -67,7 +67,7 @@ export function check(text: string): Check {
   const entries = json.modules.map((entry, i) => [entry, i] as const).sort(([a], [b]) => holds(a) - holds(b));
   entries.forEach(([entry, i]) => {
     if (!isObject(entry)) return errors.push(`Module ${i + 1} is not an object`);
-    const { id, type, at, turn = 0, settings = {} } = entry;
+    const { id, type, at, turn = 0, settings = {}, label = "" } = entry;
     if (typeof id !== "string" || !/^[a-z][a-z0-9_-]*$/i.test(id)) return errors.push(`Module ${i + 1} needs an "id" of letters and digits`);
     if (typeof type !== "string" || !Object.hasOwn(CATALOG, type)) return errors.push(`${id}: "type" must be one of ${Object.keys(CATALOG).join(", ")}`);
     if (board.modules.some((m) => m.id === id)) return errors.push(`The id ${id} is used twice`);
@@ -76,8 +76,9 @@ export function check(text: string): Check {
     }
     if (![0, 90, 180, 270].includes(turn as number)) return errors.push(`${id}: "turn" must be 0, 90, 180 or 270`);
     if (CATALOG[type].holes && turn !== 0) return errors.push(`${id}: a breadboard cannot be turned`);
+    if (typeof label !== "string" || label.length > LABEL_LENGTH) return errors.push(`${id}: "label" must be a text of at most ${LABEL_LENGTH} characters`);
     if (!isObject(settings)) return errors.push(`${id}: "settings" must be an object`);
-    ignored(entry, ["id", "type", "at", "turn", "settings"], `${id}: `);
+    ignored(entry, ["id", "type", "label", "at", "turn", "settings"], `${id}: `);
     const values: Settings = { ...CATALOG[type].settings };
     for (const [key, value] of Object.entries(settings)) {
       if (!Object.hasOwn(values, key)) {
@@ -97,6 +98,7 @@ export function check(text: string): Check {
       }
     }
     let module: BoardModule = { id, type, x: at[0], y: at[1], rotation: ((turn as number) / 90) as Rotation, settings: values };
+    if (label.trim()) module.label = label.trim();
     if (!isFree(board, module)) {
       module = freeSpot(board, module);
       notes.push(`${id} overlapped and was moved to [${module.x}, ${module.y}]`);

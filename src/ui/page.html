@@ -79,7 +79,9 @@
   .trough { fill:var(--board); stroke:var(--line); }
   .rail { stroke-width:2; } .rail.positive { stroke:#d9342b; } .rail.negative { stroke:#0a66d0; }
   #board .print { fill:var(--muted); font-size:10px; }
-  .seated:not(.selected):not(:hover) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
+  .seated:not(.selected):not(:hover):not(.labelled) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
+  #board .labelled .name { fill:var(--ink); font-weight:600; stroke:var(--case); stroke-width:4; stroke-linejoin:round; paint-order:stroke; }
+  input#label { font:inherit; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); }
   .wire { fill:none; stroke-width:5; stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
   .wire.edge { stroke:var(--ink); stroke-opacity:.35; stroke-width:7; pointer-events:none; }
   .wire.selected { stroke-width:8; }
@@ -152,7 +154,7 @@
   <details>
     <summary>Help</summary>
     <dl>
-      <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
+      <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>label</code> (a name of your own), <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
       <dt>resistor</dt><dd>pins <code>a</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>watts</code> 0.05 to 100</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>

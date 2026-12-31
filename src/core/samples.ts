@@ -32,22 +32,30 @@ const plug = (id: string, type: "resistor" | "led", row: keyof typeof inRow, col
 const feed = (from: number, to: number): [string, string, string][] =>
   [[`bb1.tp${from}`, `bb1.a${from}`, "red"], [`bb1.a${to}`, `bb1.tn${to}`, "blue"]];
 
+const named = (module: BoardModule, label: string): BoardModule => ({ ...module, label });
+
 const light = (ohms: number, on = true): Board =>
   board(
-    [{ ...supply, settings: { ...supply.settings, on } }, breadboard, plug("r1", "resistor", "c", 5, { ohms }), plug("d1", "led", "d", 9)],
+    [
+      named({ ...supply, settings: { ...supply.settings, on } }, "Power"), breadboard,
+      named(plug("r1", "resistor", "c", 5, { ohms }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
+    ],
     [...RAILS, ...feed(5, 11)],
   );
 
 export const SAMPLES: Sample[] = [
   {
     id: "first", name: "First light",
-    hint: "Try other values for r1. Drag r1 or d1 to other holes, or move the breadboard.",
+    hint: "Try other values for Protect. Drag Protect or Lamp to other holes, or move the breadboard.",
     board: light(330),
   },
   {
     id: "series", name: "Two LEDs in series", hint: "The same current flows through both, their voltages add up.",
     board: board(
-      [supply, breadboard, plug("r1", "resistor", "c", 5, { ohms: 220 }), plug("d1", "led", "d", 9), plug("d2", "led", "c", 11)],
+      [
+        named(supply, "Power"), breadboard, named(plug("r1", "resistor", "c", 5, { ohms: 220 }), "Protect"),
+        named(plug("d1", "led", "d", 9), "First"), named(plug("d2", "led", "c", 11), "Second"),
+      ],
       [...RAILS, ...feed(5, 13)],
     ),
   },
@@ -55,17 +63,20 @@ export const SAMPLES: Sample[] = [
     id: "parallel", name: "Two LEDs in parallel", hint: "Each LED has its own resistor, so one does not care about the other.",
     board: board(
       [
-        supply, breadboard,
-        plug("r1", "resistor", "c", 5, { ohms: 470 }), plug("d1", "led", "d", 9),
-        plug("r2", "resistor", "c", 16, { ohms: 1000 }), plug("d2", "led", "d", 20),
+        named(supply, "Power"), breadboard,
+        named(plug("r1", "resistor", "c", 5, { ohms: 470 }), "R bright"), named(plug("d1", "led", "d", 9), "Bright"),
+        named(plug("r2", "resistor", "c", 16, { ohms: 1000 }), "R dim"), named(plug("d2", "led", "d", 20), "Dim"),
       ],
       [...RAILS, ...feed(5, 11), ...feed(16, 22)],
     ),
   },
   {
-    id: "divider", name: "Voltage divider", hint: "Select r1 and r2: 9 V split into 6 V and 3 V.",
+    id: "divider", name: "Voltage divider", hint: "Select Top and Bottom: 9 V split into 6 V and 3 V.",
     board: board(
-      [supply, breadboard, plug("r1", "resistor", "c", 5, { ohms: 2200 }), plug("r2", "resistor", "d", 9, { ohms: 1000 })],
+      [
+        named(supply, "Power"), breadboard,
+        named(plug("r1", "resistor", "c", 5, { ohms: 2200 }), "Top"), named(plug("r2", "resistor", "d", 9, { ohms: 1000 }), "Bottom"),
+      ],
       [...RAILS, ...feed(5, 13)],
     ),
   },
@@ -73,8 +84,8 @@ export const SAMPLES: Sample[] = [
     id: "stacked", name: "Two supplies", hint: "Two supplies in series give 18 V. Switch one off.",
     board: board(
       [
-        part("psu1", "supply", 2, 2), part("psu2", "supply", 2, 12), breadboard,
-        plug("r1", "resistor", "c", 5, { ohms: 820 }), plug("d1", "led", "d", 9),
+        named(part("psu1", "supply", 2, 2), "First 9 V"), named(part("psu2", "supply", 2, 12), "Second 9 V"), breadboard,
+        named(plug("r1", "resistor", "c", 5, { ohms: 820 }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
       ],
       [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "psu2.plus", "orange"], ["psu2.minus", "bb1.tn1", "blue"], ...feed(5, 11)],
     ),

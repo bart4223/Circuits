@@ -79,7 +79,9 @@
   .trough { fill:var(--board); stroke:var(--line); }
   .rail { stroke-width:2; } .rail.positive { stroke:#d9342b; } .rail.negative { stroke:#0a66d0; }
   #board .print { fill:var(--muted); font-size:10px; }
-  .seated:not(.selected):not(:hover) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
+  .seated:not(.selected):not(:hover):not(.labelled) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
+  #board .labelled .name { fill:var(--ink); font-weight:600; stroke:var(--case); stroke-width:4; stroke-linejoin:round; paint-order:stroke; }
+  input#label { font:inherit; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); }
   .wire { fill:none; stroke-width:5; stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
   .wire.edge { stroke:var(--ink); stroke-opacity:.35; stroke-width:7; pointer-events:none; }
   .wire.selected { stroke-width:8; }
@@ -152,7 +154,7 @@
   <details>
     <summary>Help</summary>
     <dl>
-      <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
+      <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>label</code> (a name of your own), <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
       <dt>resistor</dt><dd>pins <code>a</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>watts</code> 0.05 to 100</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>
@@ -247,6 +249,7 @@
   );
 
   // src/core/board.ts
+  var LABEL_LENGTH = 24;
   var EMPTY = { modules: [], wires: [] };
   var WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
   var PREFIX = { resistor: "r", led: "d", supply: "psu", ground: "gnd", breadboard: "bb" };
@@ -380,6 +383,10 @@
     wires: board3.wires.filter((w) => w.from.split(".")[0] !== id && w.to.split(".")[0] !== id)
   });
   var setSetting = (board3, id, key, value) => change(board3, id, (m) => ({ ...m, settings: { ...m.settings, [key]: value } }));
+  var setLabel = (board3, id, label) => change(board3, id, ({ label: _old, ...module }) => {
+    const text = label.trim().slice(0, LABEL_LENGTH);
+    return text ? { ...module, label: text } : module;
+  });
   function colorFor(board3, from, to) {
     const pins = [from, to];
     if (pins.some((p) => p.startsWith("psu") && p.endsWith(".plus") || /\.[tb]p\d+$/.test(p))) return 0;
@@ -415,11 +422,12 @@
     const list = (items) => items.length ? `[
 ${items.map((i) => `    ${line(i)}`).join(",\n")}
   ]` : "[]";
-    const modules = board3.modules.map(({ id, type, x, y, rotation, settings }) => {
+    const modules = board3.modules.map(({ id, type, x, y, rotation, settings, label }) => {
       const changed2 = Object.entries(settings).filter(([key, value]) => CATALOG[type].settings[key] !== value);
       return {
         id,
         type,
+        ...label ? { label } : {},
         at: [x, y],
         ...rotation ? { turn: rotation * 90 } : {},
         ...changed2.length ? { settings: Object.fromEntries(changed2) } : {}
@@ -459,7 +467,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const entries = json.modules.map((entry, i) => [entry, i]).sort(([a], [b]) => holds(a) - holds(b));
     entries.forEach(([entry, i]) => {
       if (!isObject(entry)) return errors.push(`Module ${i + 1} is not an object`);
-      const { id, type, at: at2, turn = 0, settings = {} } = entry;
+      const { id, type, at: at2, turn = 0, settings = {}, label = "" } = entry;
       if (typeof id !== "string" || !/^[a-z][a-z0-9_-]*$/i.test(id)) return errors.push(`Module ${i + 1} needs an "id" of letters and digits`);
       if (typeof type !== "string" || !Object.hasOwn(CATALOG, type)) return errors.push(`${id}: "type" must be one of ${Object.keys(CATALOG).join(", ")}`);
       if (board3.modules.some((m) => m.id === id)) return errors.push(`The id ${id} is used twice`);
@@ -468,8 +476,9 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       }
       if (![0, 90, 180, 270].includes(turn)) return errors.push(`${id}: "turn" must be 0, 90, 180 or 270`);
       if (CATALOG[type].holes && turn !== 0) return errors.push(`${id}: a breadboard cannot be turned`);
+      if (typeof label !== "string" || label.length > LABEL_LENGTH) return errors.push(`${id}: "label" must be a text of at most ${LABEL_LENGTH} characters`);
       if (!isObject(settings)) return errors.push(`${id}: "settings" must be an object`);
-      ignored(entry, ["id", "type", "at", "turn", "settings"], `${id}: `);
+      ignored(entry, ["id", "type", "label", "at", "turn", "settings"], `${id}: `);
       const values = { ...CATALOG[type].settings };
       for (const [key, value] of Object.entries(settings)) {
         if (!Object.hasOwn(values, key)) {
@@ -489,6 +498,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
         }
       }
       let module = { id, type, x: at2[0], y: at2[1], rotation: turn / 90, settings: values };
+      if (label.trim()) module.label = label.trim();
       if (!isFree(board3, module)) {
         module = freeSpot(board3, module);
         notes.push(`${id} overlapped and was moved to [${module.x}, ${module.y}]`);
@@ -592,15 +602,21 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   var inRow = { a: 4, b: 5, c: 6, d: 7 };
   var plug = (id, type, row, column, settings = {}) => part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
   var feed = (from, to) => [[`bb1.tp${from}`, `bb1.a${from}`, "red"], [`bb1.a${to}`, `bb1.tn${to}`, "blue"]];
+  var named = (module, label) => ({ ...module, label });
   var light = (ohms, on = true) => board(
-    [{ ...supply, settings: { ...supply.settings, on } }, breadboard, plug("r1", "resistor", "c", 5, { ohms }), plug("d1", "led", "d", 9)],
+    [
+      named({ ...supply, settings: { ...supply.settings, on } }, "Power"),
+      breadboard,
+      named(plug("r1", "resistor", "c", 5, { ohms }), "Protect"),
+      named(plug("d1", "led", "d", 9), "Lamp")
+    ],
     [...RAILS, ...feed(5, 11)]
   );
   var SAMPLES = [
     {
       id: "first",
       name: "First light",
-      hint: "Try other values for r1. Drag r1 or d1 to other holes, or move the breadboard.",
+      hint: "Try other values for Protect. Drag Protect or Lamp to other holes, or move the breadboard.",
       board: light(330)
     },
     {
@@ -608,7 +624,13 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       name: "Two LEDs in series",
       hint: "The same current flows through both, their voltages add up.",
       board: board(
-        [supply, breadboard, plug("r1", "resistor", "c", 5, { ohms: 220 }), plug("d1", "led", "d", 9), plug("d2", "led", "c", 11)],
+        [
+          named(supply, "Power"),
+          breadboard,
+          named(plug("r1", "resistor", "c", 5, { ohms: 220 }), "Protect"),
+          named(plug("d1", "led", "d", 9), "First"),
+          named(plug("d2", "led", "c", 11), "Second")
+        ],
         [...RAILS, ...feed(5, 13)]
       )
     },
@@ -618,12 +640,12 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       hint: "Each LED has its own resistor, so one does not care about the other.",
       board: board(
         [
-          supply,
+          named(supply, "Power"),
           breadboard,
-          plug("r1", "resistor", "c", 5, { ohms: 470 }),
-          plug("d1", "led", "d", 9),
-          plug("r2", "resistor", "c", 16, { ohms: 1e3 }),
-          plug("d2", "led", "d", 20)
+          named(plug("r1", "resistor", "c", 5, { ohms: 470 }), "R bright"),
+          named(plug("d1", "led", "d", 9), "Bright"),
+          named(plug("r2", "resistor", "c", 16, { ohms: 1e3 }), "R dim"),
+          named(plug("d2", "led", "d", 20), "Dim")
         ],
         [...RAILS, ...feed(5, 11), ...feed(16, 22)]
       )
@@ -631,9 +653,14 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     {
       id: "divider",
       name: "Voltage divider",
-      hint: "Select r1 and r2: 9 V split into 6 V and 3 V.",
+      hint: "Select Top and Bottom: 9 V split into 6 V and 3 V.",
       board: board(
-        [supply, breadboard, plug("r1", "resistor", "c", 5, { ohms: 2200 }), plug("r2", "resistor", "d", 9, { ohms: 1e3 })],
+        [
+          named(supply, "Power"),
+          breadboard,
+          named(plug("r1", "resistor", "c", 5, { ohms: 2200 }), "Top"),
+          named(plug("r2", "resistor", "d", 9, { ohms: 1e3 }), "Bottom")
+        ],
         [...RAILS, ...feed(5, 13)]
       )
     },
@@ -643,11 +670,11 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       hint: "Two supplies in series give 18 V. Switch one off.",
       board: board(
         [
-          part("psu1", "supply", 2, 2),
-          part("psu2", "supply", 2, 12),
+          named(part("psu1", "supply", 2, 2), "First 9 V"),
+          named(part("psu2", "supply", 2, 12), "Second 9 V"),
           breadboard,
-          plug("r1", "resistor", "c", 5, { ohms: 820 }),
-          plug("d1", "led", "d", 9)
+          named(plug("r1", "resistor", "c", 5, { ohms: 820 }), "Protect"),
+          named(plug("d1", "led", "d", 9), "Lamp")
         ],
         [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "psu2.plus", "orange"], ["psu2.minus", "bb1.tn1", "blue"], ...feed(5, 11)]
       )
@@ -1134,6 +1161,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   var UNIT = 20;
   var NAMES = { resistor: "Resistor", led: "LED", supply: "Supply", ground: "Ground", breadboard: "Breadboard" };
   var formatOhms = (value) => value >= 1e6 ? `${value / 1e6} M\u03A9` : value >= 1e3 ? `${value / 1e3} k\u03A9` : `${value} \u03A9`;
+  var escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   var SYMBOLS = {
     resistor: "M0 10 H6 M26 10 H32 M6 5 H26 V15 H6 Z",
     led: "M0 12 H10 M20 12 H32 M10 6 V18 L20 12 Z M20 6 V18 M18 5 L23 0 M23 8 L28 3",
@@ -1172,7 +1200,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     <rect class="case" width="${w}" height="${h}" rx="8"/>
     <rect class="trough" x="14" y="${ROWS.e * UNIT + 18}" width="${w - 28}" height="${(ROWS.f - ROWS.e) * UNIT - 36}" rx="4"/>
     ${rails}${letters}${numbers}
-    <text class="name" x="${w / 2}" y="${h + 20}">${module.id}</text>
+    <text class="name" x="${w / 2}" y="${h + 20}">${escape(module.label ?? module.id)}</text>
     ${holes2}
   </g>`;
   }
@@ -1221,13 +1249,13 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const symbol = module.type === "supply" ? `translate(6 6)` : `translate(${w - 14} -17)`;
     const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
     const light3 = module.type === "led" ? ` ${module.settings.color}` : "";
-    return `<g class="module${light3}${seated ? " seated" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+    return `<g class="module${light3}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     ${grab}
     <g transform="${turn}">${artwork(module)}</g>
     ${face}
     <path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>
     <path class="burn" d="M${w / 2 - 12} ${h / 2 - 12} l24 24 m0 -24 l-24 24"/>
-    <text class="name" x="${w / 2}" y="${h + 20}">${module.id}${value}</text>
+    <text class="name" x="${w / 2}" y="${h + 20}">${escape(module.label ?? module.id)}${value}</text>
     ${pins}
   </g>`;
   }
@@ -1385,8 +1413,15 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if (holes2) settings = `<p class="muted">The five holes of a column are connected, above and below the trough separately. The rails + and \u2212 are connected along their whole length.</p>`;
     const base = breadboardOf(board2, module);
     if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
-    inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>${settings}<dl id="readings"></dl>
+    inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
+    <label class="row">Name <input id="label" maxlength="${LABEL_LENGTH}" size="16" placeholder="${module.id}"></label>${settings}<dl id="readings"></dl>
     <div class="row">${holes2 ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
+    const label = $("label");
+    label.value = module.label ?? "";
+    label.addEventListener("change", () => commit(setLabel(board2, id, label.value), false));
+    label.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === "Escape") svg.focus();
+    });
     $("value")?.addEventListener("change", (e) => set(id, "ohms", Number(e.target.value)));
     $("on")?.addEventListener("change", (e) => set(id, "on", e.target.checked));
   }

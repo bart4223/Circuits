@@ -10,6 +10,9 @@ export const NAMES: Record<string, string> = { resistor: "Resistor", led: "LED",
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
 
+/** Names come from the user or a file and go into markup. */
+const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 /** Schematic symbols, drawn in a box of 32 × 20. */
 const SYMBOLS: Record<string, string> = {
   resistor: "M0 10 H6 M26 10 H32 M6 5 H26 V15 H6 Z",
@@ -56,7 +59,7 @@ function breadboardMarkup(module: BoardModule): string {
     <rect class="case" width="${w}" height="${h}" rx="8"/>
     <rect class="trough" x="14" y="${ROWS.e * UNIT + 18}" width="${w - 28}" height="${(ROWS.f - ROWS.e) * UNIT - 36}" rx="4"/>
     ${rails}${letters}${numbers}
-    <text class="name" x="${w / 2}" y="${h + 20}">${module.id}</text>
+    <text class="name" x="${w / 2}" y="${h + 20}">${escape(module.label ?? module.id)}</text>
     ${holes}
   </g>`;
 }
@@ -113,13 +116,13 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
   const light = module.type === "led" ? ` ${module.settings.color}` : "";
-  return `<g class="module${light}${seated ? " seated" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+  return `<g class="module${light}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     ${grab}
     <g transform="${turn}">${artwork(module)}</g>
     ${face}
     <path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>
     <path class="burn" d="M${w / 2 - 12} ${h / 2 - 12} l24 24 m0 -24 l-24 24"/>
-    <text class="name" x="${w / 2}" y="${h + 20}">${module.id}${value}</text>
+    <text class="name" x="${w / 2}" y="${h + 20}">${escape(module.label ?? module.id)}${value}</text>
     ${pins}
   </g>`;
 }

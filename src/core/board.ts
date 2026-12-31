@@ -11,7 +11,11 @@ export interface BoardModule extends Part {
   y: number;
   rotation: Rotation;
   settings: Settings;
+  /** A name of its own, shown instead of the id. */
+  label?: string;
 }
+
+export const LABEL_LENGTH = 24;
 
 export interface BoardWire {
   from: string;
@@ -199,6 +203,13 @@ export const removeModule = (board: Board, id: string): Board => ({
 
 export const setSetting = (board: Board, id: string, key: string, value: number | boolean | string): Board =>
   change(board, id, (m) => ({ ...m, settings: { ...m.settings, [key]: value } }));
+
+/** An empty name takes the label away. */
+export const setLabel = (board: Board, id: string, label: string): Board =>
+  change(board, id, ({ label: _old, ...module }) => {
+    const text = label.trim().slice(0, LABEL_LENGTH);
+    return text ? { ...module, label: text } : module;
+  });
 
 /** Red from the plus pole, blue to the minus pole or ground, otherwise the colours take turns. */
 function colorFor(board: Board, from: string, to: string): number {
