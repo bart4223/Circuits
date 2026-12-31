@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–3 and 10 done, Phase 4 in test
+# Circuits – ToDo (Bart4223) · Phases 0–4 and 10 done, Phase 5 next
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -59,7 +59,7 @@ Question: does building feel good?
 - [x] The speed test of the spike is gone
 - [x] Test in the Mac app, including scrolling and zooming with the trackpad
 
-## Phase 4 – Breadboard  (in test)
+## Phase 4 – Breadboard  (done)
 Question: do plugging and wiring work together?
 - [x] Breadboard module with connected rows and power rails
 - [x] Plug parts into holes, legs snap; move the board with everything on it
@@ -72,7 +72,7 @@ Question: do plugging and wiring work together?
 - [x] Move the ends of a wire to other pins
 - [x] Bend wires or make them straight
 - [x] Adjustable wire thickness
-- [ ] Test plugging, moving and wiring in the Mac app
+- [x] Test plugging, moving and wiring in the Mac app
 
 ## Phase 5 – Bench instruments  (open)
 Question: do large modules work next to tiny ones?
@@ -88,7 +88,8 @@ Question: do large modules work next to tiny ones?
 
 ## Phase 7 – Semiconductors  (open)
 - [ ] Diode, NPN and PNP transistor
-- [ ] Potentiometer, light-dependent resistor
+- [x] Potentiometer (done early, after Phase 4)
+- [ ] Light-dependent resistor
 - [ ] Sample: blinking circuit with two transistors
 
 ## Phase 8 – ICs  (open)
