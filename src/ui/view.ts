@@ -27,7 +27,7 @@ function artwork(module: BoardModule): string {
     return `<line class="leg" x1="0" y1="20" x2="80" y2="20"/><rect class="resistor" x="14" y="9" width="52" height="22" rx="8"/>${rings}`;
   }
   if (module.type === "led") {
-    return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo)"/>
+    return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
       <circle class="lens" cx="20" cy="20" r="13"/><path class="flat" d="M31 13 V27"/>`;
   }
   if (module.type === "supply") {
@@ -112,7 +112,8 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   const symbol = module.type === "supply" ? `translate(6 6)` : `translate(${w - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
-  return `<g class="module${seated ? " seated" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+  const light = module.type === "led" ? ` ${module.settings.color}` : "";
+  return `<g class="module${light}${seated ? " seated" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     ${grab}
     <g transform="${turn}">${artwork(module)}</g>
     ${face}

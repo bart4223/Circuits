@@ -5,7 +5,7 @@ export type Request =
   | { type: "ping" }
   /** `fresh` forgets heat and damage, for New, Undo and Redo. */
   | { type: "load"; circuit: Circuit; fresh?: boolean }
-  | { type: "set"; id: string; key: string; value: number | boolean }
+  | { type: "set"; id: string; key: string; value: number | boolean | string }
   | { type: "replace"; id: string }
   | { type: "tick"; milliseconds: number };
 

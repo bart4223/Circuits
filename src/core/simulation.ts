@@ -59,7 +59,7 @@ export class Simulation {
   }
 
   /** Changes a setting without touching the wiring. */
-  set(id: string, key: string, value: number | boolean): void {
+  set(id: string, key: string, value: number | boolean | string): void {
     const part = this.part(id);
     part.settings[key] = value;
     const elements = CATALOG[part.type].elements(part.nets, part.settings);

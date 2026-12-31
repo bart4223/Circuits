@@ -21,6 +21,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Wire | Drag from pin to pin, or click one pin and then the other |
 | Wire colour | Click the wire |
 | Resistor value | Select the resistor |
+| LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |
 | Supply on or off | The round button on the supply |
 | Move the view | Drag the empty board, or scroll |
 | Zoom | Pinch, mouse wheel, **−** **+**, **Fit** |

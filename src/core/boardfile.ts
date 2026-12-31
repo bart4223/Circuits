@@ -1,6 +1,7 @@
 // Circuit files as JSON: writing, and checking with readable messages.
 import { WIRE_COLORS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
 import { CATALOG } from "./catalog.ts";
+import { LED_COLORS } from "./led.ts";
 import type { Settings } from "./module.ts";
 
 /** Allowed values of the settings that are numbers. */
@@ -83,7 +84,10 @@ export function check(text: string): Check {
         notes.push(`${id}: the setting "${key}" is ignored`);
         continue;
       }
-      if (typeof values[key] === "boolean") {
+      if (key === "color") {
+        if (!(LED_COLORS as unknown[]).includes(value)) errors.push(`${id}: "color" must be one of ${LED_COLORS.join(", ")}`);
+        else values[key] = value as string;
+      } else if (typeof values[key] === "boolean") {
         if (typeof value !== "boolean") errors.push(`${id}: "${key}" must be true or false`);
         else values[key] = value;
       } else {

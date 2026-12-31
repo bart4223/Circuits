@@ -52,8 +52,13 @@
   .ring.yellow { fill:#f2d500; } .ring.green { fill:#178a3a; } .ring.blue { fill:#1c5fd0; } .ring.violet { fill:#7a3fc4; }
   .ring.grey { fill:#8a8a8a; } .ring.white { fill:#fff; } .ring.gold { fill:#b8952e; }
   .halo { opacity:var(--glow); pointer-events:none; }
-  .lens { fill:#ff2a1a; fill-opacity:calc(.35 + .65 * var(--glow)); stroke:#8a140c; stroke-width:2; }
-  .flat { stroke:#8a140c; stroke-width:3; }
+  .lens { fill:var(--lens); fill-opacity:calc(.35 + .65 * var(--glow)); stroke:var(--rim); stroke-width:2; }
+  .flat { stroke:var(--rim); stroke-width:3; }
+  .module.red { --lens:#ff2a1a; --rim:#8a140c; }
+  .module.yellow { --lens:#ffcc00; --rim:#8a6a00; }
+  .module.green { --lens:#22d94f; --rim:#0d6b27; }
+  .module.blue { --lens:#2f7bff; --rim:#0b3a8a; }
+  .module.white { --lens:#fffbe8; --rim:#8d8a78; }
   .power circle { fill:var(--panel); stroke:var(--line); stroke-width:2; }
   .power path { fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; }
   .power { cursor:pointer; }
@@ -95,6 +100,7 @@
   .swatch[aria-pressed=true] { outline:3px solid var(--accent); outline-offset:1px; }
   .swatch.red { background:#d9342b; } .swatch.blue { background:#0a66d0; } .swatch.yellow { background:#e8b800; } .swatch.green { background:#178a3a; }
   .swatch.orange { background:#f07c00; } .swatch.violet { background:#8b4fd0; } .swatch.black { background:#222; } .swatch.white { background:#f5f5f5; }
+  .swatch { cursor:pointer; }
   dl { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:8px 0 0; font-variant-numeric:tabular-nums; }
   dd { margin:0; }
   #empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; margin:0; color:var(--muted); pointer-events:none; }
@@ -127,7 +133,11 @@
       <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
         <circle cx="0" cy="0" r="1.3" fill="var(--dots)"/><circle cx="20" cy="0" r="1.3" fill="var(--dots)"/><circle cx="0" cy="20" r="1.3" fill="var(--dots)"/><circle cx="20" cy="20" r="1.3" fill="var(--dots)"/>
       </pattern>
-      <radialGradient id="halo"><stop offset="0" stop-color="#ff2a1a" stop-opacity=".9"/><stop offset="1" stop-color="#ff2a1a" stop-opacity="0"/></radialGradient>
+      <radialGradient id="halo-red"><stop offset="0" stop-color="#ff2a1a" stop-opacity=".9"/><stop offset="1" stop-color="#ff2a1a" stop-opacity="0"/></radialGradient>
+      <radialGradient id="halo-yellow"><stop offset="0" stop-color="#ffcc00" stop-opacity=".9"/><stop offset="1" stop-color="#ffcc00" stop-opacity="0"/></radialGradient>
+      <radialGradient id="halo-green"><stop offset="0" stop-color="#22d94f" stop-opacity=".9"/><stop offset="1" stop-color="#22d94f" stop-opacity="0"/></radialGradient>
+      <radialGradient id="halo-blue"><stop offset="0" stop-color="#2f7bff" stop-opacity=".9"/><stop offset="1" stop-color="#2f7bff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="halo-white"><stop offset="0" stop-color="#fffbe8" stop-opacity=".9"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></radialGradient>
     </defs>
     <rect width="100%" height="100%" fill="url(#grid)"/>
     <g id="world"><g id="modules"></g><g id="wires"></g><path id="loose"/></g>
@@ -144,7 +154,7 @@
     <dl>
       <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
       <dt>resistor</dt><dd>pins <code>a</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>watts</code> 0.05 to 100</dd>
-      <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>reverseVolts</code> 1 to 100</dd>
+      <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>
       <dt>ground</dt><dd>pin <code>gnd</code></dd>
       <dt>breadboard</dt><dd>holes <code>a1</code> to <code>j30</code>, rails <code>tp</code>, <code>tn</code> (top), <code>bp</code>, <code>bn</code> (bottom) with 1 to 30. A leg in a hole is connected.</dd>

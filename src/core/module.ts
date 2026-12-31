@@ -7,7 +7,7 @@ export interface Pin {
   y: number;
 }
 
-export type Settings = Record<string, number | boolean>;
+export type Settings = Record<string, number | boolean | string>;
 
 /** One limit of a module and how much of it is in use: 1 is exactly the rating. */
 export interface Load {

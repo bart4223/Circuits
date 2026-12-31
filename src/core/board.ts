@@ -197,7 +197,7 @@ export const removeModule = (board: Board, id: string): Board => ({
   wires: board.wires.filter((w) => w.from.split(".")[0] !== id && w.to.split(".")[0] !== id),
 });
 
-export const setSetting = (board: Board, id: string, key: string, value: number | boolean): Board =>
+export const setSetting = (board: Board, id: string, key: string, value: number | boolean | string): Board =>
   change(board, id, (m) => ({ ...m, settings: { ...m.settings, [key]: value } }));
 
 /** Red from the plus pole, blue to the minus pole or ground, otherwise the colours take turns. */

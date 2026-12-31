@@ -6,7 +6,7 @@ import { check, stringify } from "../core/boardfile.ts";
 import { CATALOG } from "../core/catalog.ts";
 import { e12 } from "../core/colorcode.ts";
 import { History } from "../core/history.ts";
-import { RED_LED } from "../core/led.ts";
+import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
 import type { Request } from "../core/protocol.ts";
 import { SAMPLES } from "../core/samples.ts";
 import type { State } from "../core/simulation.ts";
@@ -76,7 +76,7 @@ function commit(next: Board, electric = true) {
   if (electric) load();
 }
 
-function set(id: string, key: string, value: number | boolean) {
+function set(id: string, key: string, value: number | boolean | string) {
   board = setSetting(board, id, key, value);
   changed();
   draw();
@@ -185,7 +185,12 @@ function inspect() {
     const options = e12(10, 1e6).map((v) => `<option value="${v}"${v === module.settings.ohms ? " selected" : ""}>${formatOhms(v)}</option>`).join("");
     settings = `<label class="row">Value <select id="value">${options}</select></label><p class="muted">Rated for ${module.settings.watts} W</p>`;
   }
-  if (module.type === "led") settings = `<p class="muted">Red, 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
+  if (module.type === "led") {
+    const color = module.settings.color as LedColor;
+    const swatches = LED_COLORS.map((c) =>
+      `<button class="swatch ${c}" data-light="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === color}"></button>`).join("");
+    settings = `<div class="row">${swatches}</div><p class="muted">About ${FORWARD_VOLTS[color].toFixed(1)} V at 20 mA, at most 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
+  }
   if (module.type === "supply") {
     settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label><p class="muted">${module.settings.volts} V, inside ${module.settings.ohms} Ω</p>`;
   }
@@ -221,6 +226,9 @@ inspector.addEventListener("click", (event) => {
   const button = (event.target as HTMLElement).closest("button");
   if (!button || !selected) return;
   if (button.dataset.do === "remove") remove();
+  else if (button.dataset.light && "module" in selected) {
+    set(selected.module, "color", button.dataset.light);
+  }
   else if (button.dataset.do === "rotate" && "module" in selected) commit(rotateModule(board, selected.module));
   else if (button.dataset.do === "replace" && "module" in selected) send({ type: "replace", id: selected.module });
   else if (button.dataset.color && "wire" in selected) commit(colorWire(board, selected.wire, Number(button.dataset.color)), false);

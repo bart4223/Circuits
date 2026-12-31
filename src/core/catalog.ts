@@ -1,4 +1,4 @@
-import { RED_LED } from "./led.ts";
+import { LED_MODELS, type LedColor } from "./led.ts";
 import type { ModuleType } from "./module.ts";
 
 export const RESISTOR: ModuleType = {
@@ -18,10 +18,10 @@ export const LED: ModuleType = {
   width: 2,
   height: 2,
   pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],
-  settings: { reverseVolts: 5 },
-  elements: ([anode, cathode]) => [{ kind: "diode", anode, cathode, model: RED_LED }],
+  settings: { color: "red", reverseVolts: 5 },
+  elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color as LedColor] }],
   loads: ({ volts, currents }, s) => [
-    { what: "current", ratio: currents[0] / RED_LED.maxCurrent },
+    { what: "current", ratio: currents[0] / LED_MODELS[s.color as LedColor].maxCurrent },
     { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) },
   ],
 };
