@@ -16,12 +16,13 @@ export const LIMITS: Record<string, [number, number]> = {
   reverseVolts: [1, 100],
   farads: [1e-9, 1],
   rating: [1, 1000],
-  hz: [0.1, 1000],
+  hz: [0.1, 1e7],
   amplitude: [0, 10],
   offset: [-10, 10],
-  timebase: [0.001, 1],
+  timebase: [1e-7, 1],
   vdiv1: [0.1, 20],
   vdiv2: [0.1, 20],
+  size: [0.75, 2],
 };
 /** The resistance inside a supply shares its name with the value of a resistor but has its own range. */
 const limitsOf = (type: string, key: string): [number, number] =>

@@ -6,7 +6,7 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phases 0–5 and 10 done, Phase 6 (time) in test. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–6 and 10 done, Phase 7 (semiconductors) is next. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
@@ -33,12 +33,13 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |
 | Supply on or off | The round button on the supply |
 | Move the view | Drag the empty board, or scroll |
+| Size of an instrument | Drag the corner of the selected one, or choose **Size** in the panel |
 | Zoom | Pinch, mouse wheel, **−** **+**, **Fit** |
 | Undo, redo | `Cmd/Ctrl+Z`, with `Shift` for redo |
 | Samples | **Samples…**, the footer says what to try |
 | Switch, button | Click the switch, hold the red cap of the button |
-| Oscilloscope | Wire CH1, CH2 and GND, set time and volts per division in the panel |
-| Generator | Choose the wave on its face, turn Hz and amplitude |
+| Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, set volts per division in the panel |
+| Generator | Choose the wave and Hz, kHz or MHz on its face, turn frequency and amplitude. Fast signals slow the time down |
 | Time | **Pause**, **Step**, **Real time** or slow motion |
 | Save, load | **Save** or `Cmd/Ctrl+S`, **Load** (JSON files) |
 | Edit as text | **Editor**: change the JSON, then **Apply** |

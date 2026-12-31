@@ -40,6 +40,7 @@
   #board .sign { font-size:13px; font-weight:600; }
   #board .display { font-size:20px; font-variant-numeric:tabular-nums; }
   .module { cursor:move; --glow:0; }
+  .resize { display:none; fill:var(--accent); stroke:var(--panel); stroke-width:1.5; cursor:nwse-resize; } .module.selected .resize { display:inline; }
   .hit { fill:transparent; stroke:transparent; stroke-width:2; }
   .module.selected .hit { stroke:var(--accent); stroke-dasharray:5 4; }
   .module.hot .hit { fill:rgb(255 120 0 / calc(var(--heat) * .55)); }
@@ -92,6 +93,7 @@
   .press circle { fill:#d9342b; stroke:#7c1712; stroke-width:2; } .press.down circle { fill:#8f1a13; }
   .can { fill:#2c4f86; stroke:#16294a; stroke-width:1.5; } .stripe { fill:#c9d4e8; } .disc { fill:#d8862f; stroke:#8a5210; stroke-width:1.5; }
   .module.broken .can, .module.broken .disc { fill:#2a1d14; }
+  .mode rect { fill:var(--panel); stroke:var(--line); stroke-width:1.5; } .mode.active rect { fill:var(--accent); stroke:var(--accent); } #board .mode rect + text { font-size:10px; }
   .mode path { fill:none; stroke:var(--ink); stroke-width:2; stroke-linejoin:round; pointer-events:none; }
   .mode.active path { stroke:#fff; }
   .tube { fill:#10231c; stroke:#000; } #board .legend { fill:#9fc7b2; font-size:10px; }
@@ -135,6 +137,7 @@
   body.modern #board { border-radius:14px; }
   #inspector { position:absolute; top:10px; right:10px; width:220px; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgb(0 0 0 / .2); }
   #inspector p { margin:6px 0; }
+  #inspector #hz { width:52px; } #inspector #range { padding:2px 4px; }
   .muted { color:var(--muted); }
   .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px; }
   .swatch { width:22px; height:22px; padding:0; border-radius:50%; }
@@ -166,7 +169,7 @@
   </span>
   <span class="group"><button id="pause" aria-pressed="false">Pause</button><button id="step" disabled>Step</button>
     <select id="speed" aria-label="Speed"><option value="1">Real time</option><option value="0.1">1/10</option><option value="0.01">1/100</option><option value="0.001">1/1000</option></select>
-    <span id="time" title="Time that has passed in the circuit">0 s</span></span>
+    <span id="time" title="Time that has passed in the circuit, and how much slower it runs than real time">0 s</span></span>
   <span class="group"><button id="out" aria-label="Zoom out">−</button><span id="zoom">100 %</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></span>
   <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label><label><input type="checkbox" id="modern"> Modern look</label></span>
 </header>
@@ -202,14 +205,15 @@
       <dt>capacitor</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>farads</code> 1e-9 to 1 (polarised from 1e-6), <code>rating</code> in V</dd>
       <dt>switch</dt><dd>pins <code>a</code>, <code>b</code> · <code>closed</code></dd>
       <dt>button</dt><dd>pins <code>a</code>, <code>b</code>, closed while held</dd>
-      <dt>generator</dt><dd>pins <code>out</code>, <code>gnd</code> · <code>wave</code> square, sine, triangle, <code>hz</code> 0.1 to 1000, <code>amplitude</code>, <code>offset</code>, <code>on</code>, <code>swapped</code>, <code>left</code></dd>
-      <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 0.001 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division</dd>
+      <dt>generator</dt><dd>pins <code>out</code>, <code>gnd</code> · <code>wave</code> square, sine, triangle, <code>hz</code> 0.1 to 10000000, <code>amplitude</code>, <code>offset</code>, <code>on</code>, <code>swapped</code>, <code>left</code></dd>
+      <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 1e-7 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>limit</code> 0.001 to 3 A, <code>ohms</code> inside 0.01 to 1000, <code>on</code>, <code>swapped</code>, <code>left</code> (sockets on the left)</dd>
       <dt>battery</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>cell</code> 1.5V, 4.5V, 9V, <code>swapped</code></dd>
       <dt>meter</dt><dd>pins <code>v</code>, <code>com</code> · <code>mode</code> volts, amps, ohms, <code>swapped</code></dd>
       <dt>ground</dt><dd>pin <code>gnd</code></dd>
       <dt>breadboard</dt><dd>holes <code>a1</code> to <code>j30</code>, rails <code>tp</code>, <code>tn</code> (top), <code>bp</code>, <code>bn</code> (bottom) with 1 to 30. A leg in a hole is connected.</dd>
+      <dt>size</dt><dd>0.75 to 2, for supply, battery, meter, generator and scope</dd>
       <dt>wires</dt><dd>[from, to, colour, bend, thickness], the last two are optional, bend <code>[0, 0]</code> is straight, thickness 3 to 12; pins as <code>"r1.a"</code>; red, blue, yellow, green, orange, violet, black, white</dd>
     </dl>
   </details>

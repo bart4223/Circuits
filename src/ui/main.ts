@@ -1,9 +1,9 @@
 import {
   EMPTY, WIRE_COLORS, addModule, bendWire, sizeWire, styleAll, WIRE_WIDTH, WIRE_WIDTHS, breadboardOf, circuitOf, colorWire, connect, findPin, moveModule, moveWire, removeModule,
-  removeWire, riders, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
+  removeWire, riders, resizeModule, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
-import { CATALOG, CELLS, METER, TIMEBASES, VDIVS, WAVES, meterValue, potSections } from "../core/catalog.ts";
+import { CATALOG, CELLS, METER, MAX_HZ, RANGES, SIZES, TIMEBASES, VDIVS, WAVES, rangeLimits, rangeOf, meterValue, potSections } from "../core/catalog.ts";
 import { e12 } from "../core/colorcode.ts";
 import { History } from "../core/history.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
@@ -13,7 +13,7 @@ import type { State } from "../core/simulation.ts";
 import { startEngine } from "./engine.ts";
 import { saveText } from "./files.ts";
 import { drawIcon } from "./icon.ts";
-import { NAMES, UNIT, formatFarads, formatOhms, tracePoints, knobAngle, moduleMarkup, wireMiddle, wirePath, KNOBS, type Knob } from "./view.ts";
+import { NAMES, UNIT, formatFarads, formatHz, formatOhms, formatSeconds, tracePoints, knobAngle, moduleMarkup, wireMiddle, wirePath, KNOBS, type Knob } from "./view.ts";
 
 const TICK = 50;
 /** The voltages that are used most often. */
@@ -189,17 +189,22 @@ function live() {
     if (module.type === "generator") {
       const [display, second] = element.querySelectorAll(".display");
       const { hz, amplitude, offset, on } = module.settings;
-      display.textContent = on ? `${hz} Hz` : "off";
+      display.textContent = on ? formatHz(Number(hz)) : "off";
       second.textContent = `±${amplitude} V ${Number(offset) < 0 ? "−" : "+"} ${Math.abs(Number(offset))} V`;
       element.classList.toggle("on", !!on);
     }
     if (module.type === "scope") {
+      const { timebase, vdiv1, vdiv2 } = module.settings;
+      element.querySelector(".legend")!.textContent = `${formatSeconds(Number(timebase))}/div · CH1 ${vdiv1} V · CH2 ${vdiv2} V`;
       element.querySelectorAll(".trace").forEach((line, i) => {
         line.setAttribute("points", tracePoints(s?.trace?.[i] ?? [], Number(module.settings[`vdiv${i + 1}`])));
       });
     }
   }
-  $("time").textContent = `${(state?.time ?? 0).toFixed(speed() < 0.05 ? 4 : 1)} s`;
+  const time = state?.time ?? 0;
+  const rate = state?.rate ?? 1;
+  // fast signals need so many steps that the time slows down by itself
+  $("time").textContent = `${time >= 1 ? `${time.toFixed(speed() < 0.05 ? 4 : 1)} s` : formatSeconds(Number(time.toPrecision(3)))}${rate < speed() * 0.9 ? ` · 1/${Math.round(1 / rate)}` : ""}`;
   const warnings = state?.warnings.join(" · ") ?? "";
   if ($("warnings").textContent !== warnings) $("warnings").textContent = warnings;
   readings();
@@ -228,6 +233,8 @@ function metered(module: BoardModule): string {
 
 /** Turns a knob without drawing anything anew. The caller tells the history when it is done. */
 function turn(id: string, key: Knob, value: number) {
+  // between two clicks of a stepped knob nothing happens, and a scope keeps its picture
+  if (board.modules.find((m) => m.id === id)?.settings[key] === value) return;
   board = setSetting(board, id, key, value);
   const dial = world.querySelector<SVGGElement>(`.module[data-id="${id}"] .knob[data-knob="${key}"]`);
   dial?.setAttribute("transform", `rotate(${knobAngle(key, value)} ${dial.dataset.center})`);
@@ -239,6 +246,12 @@ function turn(id: string, key: Knob, value: number) {
     }
   }
   send({ type: "set", id, key, value });
+}
+
+/** Keeps the number and changes the unit: 100 Hz becomes 100 kHz. */
+function setRange(id: string, range: number) {
+  const hz = Number(board.modules.find((m) => m.id === id)!.settings.hz);
+  set(id, "hz", Math.min(MAX_HZ, (hz / rangeOf(hz)) * range));
 }
 
 // ---- inspector ----
@@ -303,15 +316,16 @@ function inspect() {
   if (module.type === "switch") settings = `<label class="row"><input type="checkbox" id="closed"${module.settings.closed ? " checked" : ""}> Closed</label>`;
   if (module.type === "button") settings = `<p class="muted">Closed as long as you hold the red cap on the board.</p>`;
   if (module.type === "generator") {
+    const range = rangeOf(Number(module.settings.hz));
     settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label>
       <label class="row">Wave ${select("wave", WAVES, String)}</label>
-      <label class="row">Frequency ${number("hz", 0.1, 1000)} Hz</label>
+      <label class="row">Frequency <input type="number" id="hz" min="${rangeLimits(range)[0]}" max="${rangeLimits(range)[1]}" step="0.1" data-scale="${1 / range}" value="${Number((Number(module.settings.hz) / range).toPrecision(4))}">
+        <select id="range" aria-label="Unit">${RANGES.map((r, i) => `<option value="${r}"${r === range ? " selected" : ""}>${["Hz", "kHz", "MHz"][i]}</option>`).join("")}</select></label>
       <label class="row">Amplitude ${number("amplitude", 0, 10)} V</label>
       <label class="row">Offset ${number("offset", -10, 10)} V</label><p class="muted">Inside 50 Ω</p>`;
   }
   if (module.type === "scope") {
-    const time = (v: number | string) => (Number(v) < 1 ? `${Number(v) * 1000} ms` : `${v} s`);
-    settings = `<label class="row">Time ${select("timebase", TIMEBASES, time)} /div</label>
+    settings = `<label class="row">Time ${select("timebase", TIMEBASES, (v) => formatSeconds(Number(v)))} /div</label>
       <label class="row">CH1 ${select("vdiv1", VDIVS, String)} V/div</label>
       <label class="row">CH2 ${select("vdiv2", VDIVS, String)} V/div</label>
       <p class="muted">Both channels are measured against GND.</p>`;
@@ -325,6 +339,9 @@ function inspect() {
   }
   const holes = !!CATALOG[module.type].holes;
   if (holes) settings = `<p class="muted">The five holes of a column are connected, above and below the trough separately. The rails + and − are connected along their whole length.</p>`;
+  if ("size" in CATALOG[module.type].settings) {
+    settings += `<label class="row">Size <select id="size">${SIZES.map((v) => `<option value="${v}"${v === module.settings.size ? " selected" : ""}>${v * 100} %</option>`).join("")}</select></label>`;
+  }
   const base = breadboardOf(board, module);
   if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
   inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
@@ -347,6 +364,9 @@ function inspect() {
     const key = choice.dataset.setting!;
     choice.addEventListener("change", () => set(id, key, key === "wave" ? choice.value : Number(choice.value)));
   }
+  // only the drawing changes, the circuit stays the same
+  $("size")?.addEventListener("change", (e) => commit(resizeModule(board, id, Number((e.target as HTMLSelectElement).value)), false));
+  $("range")?.addEventListener("change", (e) => setRange(id, Number((e.target as HTMLSelectElement).value)));
   $("closed")?.addEventListener("change", (e) => set(id, "closed", (e.target as HTMLInputElement).checked));
   $("offset")?.addEventListener("change", (e) => {
     const value = Math.min(10, Math.max(-10, Number((e.target as HTMLInputElement).value) || 0));
@@ -431,6 +451,7 @@ type Drag =
   | { kind: "module"; module: BoardModule; x: number; y: number; to: { x: number; y: number } }
   | { kind: "wire"; from: string; moved: boolean; origin: string }
   | { kind: "bend"; index: number; before: Board }
+  | { kind: "resize"; module: BoardModule; before: Board }
   | { kind: "knob"; id: string; key: Knob; center: { x: number; y: number }; angle: number; turned: number; start: number };
 
 let drag: Drag | undefined;
@@ -515,6 +536,12 @@ svg.addEventListener("pointerdown", (event) => {
     selected = { module: generator };
     return set(generator, "wave", shape.dataset.wave!);
   }
+  const range = target.closest<SVGElement>("[data-range]");
+  if (range) {
+    const generator = range.closest<SVGElement>(".module")!.dataset.id!;
+    selected = { module: generator };
+    return setRange(generator, Number(range.dataset.range));
+  }
   const mode = target.closest<SVGElement>("[data-mode]");
   if (mode) {
     const meter = mode.closest<SVGElement>(".module")!.dataset.id!;
@@ -522,6 +549,11 @@ svg.addEventListener("pointerdown", (event) => {
     return set(meter, "mode", mode.dataset.mode!);
   }
 
+  const corner = target.dataset.resize;
+  if (corner) {
+    drag = { kind: "resize", module: board.modules.find((m) => m.id === corner)!, before: board };
+    return svg.setPointerCapture(event.pointerId);
+  }
   const bend = target.dataset.bend;
   if (bend !== undefined) {
     drag = { kind: "bend", index: Number(bend), before: board };
@@ -585,7 +617,19 @@ svg.addEventListener("pointermove", (event) => {
   // while a wire is dragged the pointer is captured, so ask what lies under it
   light(document.elementFromPoint(event.clientX, event.clientY)?.closest<SVGElement>("[data-pin]")?.dataset.pin);
   if (!drag) return pending ? preview(inWorld(p)) : undefined;
-  if (drag.kind === "bend") {
+  if (drag.kind === "resize") {
+    // the size whose corner is closest to the pointer, measured from where the module was
+    const { module, before } = drag;
+    const to = inWorld(p);
+    const { width, height } = CATALOG[module.type];
+    const wanted = Math.max((to.x / UNIT - module.x) / width, (to.y / UNIT - module.y) / height);
+    const size = SIZES.reduce((a, b) => (Math.abs(b - wanted) < Math.abs(a - wanted) ? b : a));
+    const next = resizeModule(before, module.id, size);
+    if (board.modules.find((m) => m.id === module.id)!.settings.size !== size) {
+      board = size === module.settings.size ? before : next;
+      draw();
+    }
+  } else if (drag.kind === "bend") {
     const { from, to } = board.wires[drag.index];
     const [a, b, m] = [at(from), at(to), inWorld(p)];
     const x = m.x - (a.x + b.x) / 2;
@@ -600,7 +644,7 @@ svg.addEventListener("pointermove", (event) => {
     const step = ((angle - drag.angle + 540) % 360) - 180;
     drag.angle = angle;
     drag.turned = Math.min(1, Math.max(0, drag.turned + step / 270));
-    turn(drag.id, drag.key, KNOBS[drag.key].fromTurn(drag.turned));
+    turn(drag.id, drag.key, KNOBS[drag.key].fromTurn(drag.turned, Number(board.modules.find((m) => m.id === (drag as { id: string }).id)!.settings[drag.key])));
   } else if (drag.kind === "wire") {
     drag.moved = true;
     preview(inWorld(p));
@@ -636,7 +680,10 @@ svg.addEventListener("pointerup", (event) => {
   const done = drag;
   drag = undefined;
   if (!done) return;
-  if (done.kind === "bend") {
+  if (done.kind === "resize") {
+    if (board !== done.before) changed();
+    draw();
+  } else if (done.kind === "bend") {
     if (board !== done.before) changed();
     draw();
   } else if (done.kind === "knob") {
@@ -663,7 +710,7 @@ svg.addEventListener("pointerup", (event) => {
 });
 
 svg.addEventListener("pointercancel", () => {
-  if (drag?.kind === "knob" || drag?.kind === "bend") changed();
+  if (drag?.kind === "knob" || drag?.kind === "bend" || drag?.kind === "resize") changed();
   drag = undefined;
   drop();
   draw();

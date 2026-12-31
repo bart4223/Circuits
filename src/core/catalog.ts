@@ -52,7 +52,7 @@ export const SUPPLY: ModuleType = {
   width: 6,
   height: 8,
   pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],
-  settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false },
+  settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false, size: 1 },
   elements: ([plus, minus], s) =>
     [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }],
 };
@@ -71,7 +71,7 @@ export const BATTERY: ModuleType = {
   width: 4,
   height: 6,
   pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],
-  settings: { cell: "9V", swapped: false },
+  settings: { cell: "9V", swapped: false, size: 1 },
   elements: ([plus, minus], s) => {
     const { volts, ohms } = CELLS[s.cell as Cell];
     return [{ kind: "source", plus, minus, volts, ohms }];
@@ -88,7 +88,7 @@ export const MULTIMETER: ModuleType = {
   width: 6,
   height: 8,
   pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],
-  settings: { mode: "volts", swapped: false },
+  settings: { mode: "volts", swapped: false, size: 1 },
   elements: ([a, b], s) => {
     // to measure a resistance it drives a small current through it
     if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];
@@ -161,33 +161,43 @@ export function wave(shape: string, hz: number, amplitude: number, offset: numbe
   return offset + amplitude * value;
 }
 
+/** The ranges of the generator, in Hz. */
+export const RANGES = [1, 1000, 1e6];
+export const MAX_HZ = 1e7;
+export const rangeOf = (hz: number): number => (hz >= 1e6 ? 1e6 : hz >= 1000 ? 1000 : 1);
+/** The smallest and largest number that can be set in a range. */
+export const rangeLimits = (range: number): [number, number] => [range === 1 ? 0.1 : 1, range === 1e6 ? MAX_HZ / range : 999];
+
 export const GENERATOR: ModuleType = {
   type: "generator",
   upright: true,
   width: 6,
-  height: 8,
+  height: 9,
   pins: [{ name: "out", x: 6, y: 2 }, { name: "gnd", x: 6, y: 6 }],
-  settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false },
+  settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false, size: 1 },
   elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: 50 }],
   drive: (s, seconds) => (s.on ? wave(String(s.wave), Number(s.hz), Number(s.amplitude), Number(s.offset), seconds) : 0),
 };
 
 /** Seconds per division and volts per division that can be chosen. */
-export const TIMEBASES = [0.001, 0.002, 0.005, 0.02, 0.1, 0.5, 1];
+export const TIMEBASES = [1e-7, 2e-7, 1e-6, 5e-6, 2e-5, 1e-4, 2e-4, 0.001, 0.002, 0.005, 0.02, 0.1, 0.5, 1];
 export const VDIVS = [0.5, 1, 2, 5, 10];
 
 export const SCOPE: ModuleType = {
   type: "scope",
   upright: true,
   width: 12,
-  height: 11,
-  pins: [{ name: "ch1", x: 2, y: 11 }, { name: "ch2", x: 6, y: 11 }, { name: "gnd", x: 10, y: 11 }],
-  settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2 },
+  height: 12,
+  pins: [{ name: "ch1", x: 2, y: 12 }, { name: "ch2", x: 6, y: 12 }, { name: "gnd", x: 10, y: 12 }],
+  settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2, size: 1 },
   elements: ([a, b, gnd]) => [
     { kind: "resistor", a, b: gnd, ohms: METER.inputOhms },
     { kind: "resistor", a: b, b: gnd, ohms: METER.inputOhms },
   ],
 };
+
+/** Instruments can be drawn larger or smaller. */
+export const SIZES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
 export const COLUMNS = 30;
 /** Height of every row of holes. The five rows above and below the trough are connected column by column. */

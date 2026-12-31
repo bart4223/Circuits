@@ -1,5 +1,5 @@
-import { pinPosition, sizeOf, type BoardModule } from "../core/board.ts";
-import { CATALOG, CELLS, COLUMNS, ROWS, WAVES, isPolar, type Cell } from "../core/catalog.ts";
+import { pinPosition, scaleOf, sizeOf, type BoardModule } from "../core/board.ts";
+import { CATALOG, CELLS, COLUMNS, ROWS, TIMEBASES, WAVES, isPolar, rangeLimits, rangeOf, type Cell } from "../core/catalog.ts";
 import { colorRings } from "../core/colorcode.ts";
 
 /** Pixels per grid unit at zoom 1. */
@@ -12,6 +12,11 @@ export const formatOhms = (value: number) =>
 
 export const formatFarads = (value: number) =>
   value >= 1e-6 ? `${Number((value * 1e6).toPrecision(3))} µF` : `${Number((value * 1e9).toPrecision(3))} nF`;
+
+const short = (value: number) => Number(value.toPrecision(3));
+export const formatHz = (hz: number) => `${short(hz / rangeOf(hz))} ${{ 1: "Hz", 1000: "kHz", 1000000: "MHz" }[rangeOf(hz)]}`;
+export const formatSeconds = (s: number) =>
+  s >= 1 || s === 0 ? `${short(s)} s` : s >= 1e-3 ? `${short(s * 1e3)} ms` : s >= 1e-6 ? `${short(s * 1e6)} µs` : `${short(s * 1e9)} ns`;
 
 /** Names come from the user or a file and go into markup. */
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -35,9 +40,21 @@ const SYMBOLS: Record<string, string> = {
 /** How a knob turns a setting: from 0 at its left stop to 1 at its right one. */
 export const KNOBS = {
   position: { toTurn: (v: number) => v / 100, fromTurn: (t: number) => Math.round(t * 100) },
+  // clicks from one time base to the next
+  timebase: {
+    toTurn: (v: number) => TIMEBASES.filter((t) => t < v).length / (TIMEBASES.length - 1),
+    fromTurn: (t: number) => TIMEBASES[Math.round(t * (TIMEBASES.length - 1))],
+  },
+  // turns through the range that is chosen, Hz, kHz or MHz
   hz: {
-    toTurn: (v: number) => Math.log(v / 0.1) / Math.log(10000),
-    fromTurn: (t: number) => Number((0.1 * 10000 ** t).toPrecision(2)),
+    toTurn: (v: number) => {
+      const [min, max] = rangeLimits(rangeOf(v));
+      return Math.max(0, Math.log(v / rangeOf(v) / min) / Math.log(max / min));
+    },
+    fromTurn: (t: number, now: number) => {
+      const [min, max] = rangeLimits(rangeOf(now));
+      return Math.min(max, Number((min * (max / min) ** t).toPrecision(2))) * rangeOf(now);
+    },
   },
   amplitude: { toTurn: (v: number) => v / 10, fromTurn: (t: number) => Math.round(t * 100) / 10 },
   volts: { toTurn: (v: number) => v / 30, fromTurn: (t: number) => Math.round(t * 300) / 10 },
@@ -80,10 +97,11 @@ function artwork(module: BoardModule): string {
     return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
       <circle class="lens" cx="20" cy="20" r="13"/><path class="flat" d="M31 13 V27"/>`;
   }
-  if (module.type === "supply" || module.type === "meter" || module.type === "generator") {
+  if (module.type === "supply" || module.type === "meter") {
     return `<rect class="case" x="0" y="0" width="120" height="160" rx="8"/>`;
   }
-  if (module.type === "scope") return `<rect class="case" x="0" y="0" width="240" height="220" rx="8"/>`;
+  if (module.type === "generator") return `<rect class="case" x="0" y="0" width="120" height="180" rx="8"/>`;
+  if (module.type === "scope") return `<rect class="case" x="0" y="0" width="240" height="240" rx="8"/>`;
   if (module.type === "capacitor") {
     return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/>${isPolar(module.settings)
       ? `<circle class="can" cx="20" cy="20" r="14"/><path class="stripe" d="M29 9 A14 14 0 0 1 29 31 Z"/>`
@@ -143,6 +161,10 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   const { width, height } = sizeOf(module);
   const w = width * UNIT;
   const h = height * UNIT;
+  // an instrument is drawn in its usual size and scaled as a whole
+  const k = scaleOf(module);
+  const w0 = w / k;
+  const h0 = h / k;
   const turn = [
     "",
     `translate(${type.height * UNIT} 0) rotate(90)`,
@@ -150,22 +172,25 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     `translate(0 ${type.width * UNIT}) rotate(270)`,
   ][module.rotation];
 
+  let signs = "";
   const pins = type.pins.map((pin) => {
     const at = pinPosition(module, pin.name);
-    const x = (at.x - module.x) * UNIT;
-    const y = (at.y - module.y) * UNIT;
+    const px = (at.x - module.x) * UNIT;
+    const py = (at.y - module.y) * UNIT;
+    const x = px / k;
+    const y = py / k;
     // plus, minus, anode and cathode are named next to their pin
-    const signs: Record<string, string> = { plus: "+", minus: "−", anode: "+", cathode: "−", v: "VΩA", com: "COM", out: "OUT", ch1: "CH1", ch2: "CH2" };
-    if (type.upright) signs.gnd = "GND";
+    const names: Record<string, string> = { plus: "+", minus: "−", anode: "+", cathode: "−", v: "VΩA", com: "COM", out: "OUT", ch1: "CH1", ch2: "CH2" };
+    if (type.upright) names.gnd = "GND";
     // a small capacitor may be turned either way
-    const sign = module.type === "capacitor" && !isPolar(module.settings) ? undefined : signs[pin.name];
+    const sign = module.type === "capacitor" && !isPolar(module.settings) ? undefined : names[pin.name];
     // inside the case of an instrument, beside the leg of a part
     const inward = !!type.upright;
-    const sideways = Math.abs(x - w / 2) > Math.abs(y - h / 2);
-    const sx = inward ? (module.type === "scope" ? x : x + Math.sign(w / 2 - x) * (module.type === "generator" ? 16 : 14)) : sideways ? x : x + 13;
-    const sy = inward ? (module.type === "generator" ? y - 12 : y + Math.sign(h / 2 - y) * (module.type === "battery" ? 22 : 14)) : sideways ? y - 10 : y;
-    const text = sign ? `<text class="sign" x="${sx}" y="${sy + 4}">${sign}</text>` : "";
-    return `${text}<circle class="pin" data-pin="${module.id}.${pin.name}" cx="${x}" cy="${y}" r="6"><title>${module.id}.${pin.name}</title></circle>`;
+    const sideways = Math.abs(x - w0 / 2) > Math.abs(y - h0 / 2);
+    const sx = inward ? (module.type === "scope" ? x : x + Math.sign(w0 / 2 - x) * (module.type === "generator" ? 16 : 14)) : sideways ? x : x + 13;
+    const sy = inward ? (module.type === "generator" ? y + (pin.name === "gnd" ? 15 : -12) : y + Math.sign(h0 / 2 - y) * (module.type === "battery" ? 22 : 14)) : sideways ? y - 10 : y;
+    if (sign) signs += `<text class="sign" x="${sx}" y="${sy + 4}">${sign}</text>`;
+    return `<circle class="pin" data-pin="${module.id}.${pin.name}" cx="${px}" cy="${py}" r="6"><title>${module.id}.${pin.name}</title></circle>`;
   }).join("");
 
   let face = "";
@@ -193,19 +218,22 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     const shapes: Record<string, string> = { square: "M-6 4 V-4 H0 V4 H6 V-4", sine: "M-7 0 q3.5 -8 7 0 t7 0", triangle: "M-7 4 L-3 -4 L3 4 L7 -4" };
     const buttons = WAVES.map((shape, i) =>
       `<g class="mode${module.settings.wave === shape ? " active" : ""}" data-wave="${shape}" transform="translate(${c - 28 + i * 28} 80)"><circle r="11"/><path d="${shapes[shape]}"/><title>${shape}</title></g>`).join("");
-    face = `<text x="${c}" y="22">Generator</text><text class="display" x="${c}" y="46"></text><text class="display second" x="${c}" y="62"></text>${buttons}
-      ${knob("hz", Number(module.settings.hz), c - 20, 108)}${knob("amplitude", Number(module.settings.amplitude), c + 22, 108)}
-      <text class="print" x="${c - 20}" y="132">Hz</text><text class="print" x="${c + 22}" y="132">Ampl.</text>
-      <g class="power" data-power="${module.id}" transform="translate(${c} 147)"><circle r="10"/><path d="M0 -5 V0 M-3.5 -3 A5 5 0 1 0 3.5 -3"/><title>Generator on or off</title></g>`;
+    const range = rangeOf(Number(module.settings.hz));
+    const ranges = [[1, "Hz"], [1000, "kHz"], [1e6, "MHz"]].map(([value, unit], i) =>
+      `<g class="mode${range === value ? " active" : ""}" data-range="${value}" transform="translate(${c - 30 + i * 30} 104)"><rect x="-14" y="-9" width="28" height="18" rx="9"/><text y="4">${unit}</text><title>${unit}</title></g>`).join("");
+    face = `<text x="${c}" y="22">Generator</text><text class="display" x="${c}" y="46"></text><text class="display second" x="${c}" y="62"></text>${buttons}${ranges}
+      ${knob("hz", Number(module.settings.hz), c - 20, 132)}${knob("amplitude", Number(module.settings.amplitude), c + 22, 132)}
+      <text class="print" x="${c - 20}" y="155">Freq.</text><text class="print" x="${c + 22}" y="155">Ampl.</text>
+      <g class="power" data-power="${module.id}" transform="translate(${c} 166)"><circle r="10"/><path d="M0 -5 V0 M-3.5 -3 A5 5 0 1 0 3.5 -3"/><title>Generator on or off</title></g>`;
   }
   if (module.type === "scope") {
     const { timebase, vdiv1, vdiv2 } = module.settings;
     const lines = Array.from({ length: 9 }, (_, i) => `M${40 + i * 20} 28 v160`).join("") + Array.from({ length: 7 }, (_, i) => `M20 ${48 + i * 20} h200`).join("");
-    const time = Number(timebase) < 1 ? `${Number(timebase) * 1000} ms` : `${timebase} s`;
     face = `<text x="120" y="19">Oscilloscope</text><rect class="tube" x="20" y="28" width="200" height="160" rx="3"/>
       <path class="graticule" d="${lines}"/><path class="zero" d="M20 ${ZERO} h200"/>
       <polyline class="trace one"/><polyline class="trace two"/>
-      <text class="legend" x="120" y="41">${time}/div · CH1 ${vdiv1} V · CH2 ${vdiv2} V</text>`;
+      ${knob("timebase", Number(timebase), 120, 205)}<text class="print" x="156" y="209">Time/div</text>
+      <text class="legend" x="120" y="41">${formatSeconds(Number(timebase))}/div · CH1 ${vdiv1} V · CH2 ${vdiv2} V</text>`;
   }
   if (module.type === "meter") {
     const buttons = [["volts", "V"], ["amps", "A"], ["ohms", "Ω"]].map(([mode, sign], i) =>
@@ -214,18 +242,22 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   }
   const value = module.type === "resistor" || module.type === "pot" ? ` · ${formatOhms(Number(module.settings.ohms))}`
     : module.type === "capacitor" ? ` · ${formatFarads(Number(module.settings.farads))}` : "";
-  const symbol = type.upright ? (module.type === "battery" ? `translate(${w / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w - 30 : 6} 6)`) : `translate(${w - 14} -17)`;
+  const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : `translate(${w - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
   const light = module.type === "led" ? ` ${module.settings.color}` : "";
   return `<g class="module${light}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     ${grab}
+    <g transform="scale(${k})">
     <g transform="${turn}">${artwork(module)}</g>
     ${face}
     <path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>
+    ${signs}
+    </g>
     <path class="burn" d="M${w / 2 - 12} ${h / 2 - 12} l24 24 m0 -24 l-24 24"/>
     <text class="name" x="${w / 2}" y="${h + 20}">${escape(module.label ?? module.id)}${value}</text>
     ${pins}
+    ${"size" in type.settings ? `<path class="resize" data-resize="${module.id}" d="M${w + 8} ${h - 8} V${h + 8} H${w - 8} Z"><title>Drag to resize</title></path>` : ""}
   </g>`;
 }
 

@@ -49,8 +49,12 @@ export const circuitOf = (board: Board): Circuit => ({
 
 export function sizeOf(module: BoardModule): { width: number; height: number } {
   const { width, height } = CATALOG[module.type];
-  return module.rotation % 2 ? { width: height, height: width } : { width, height };
+  const k = scaleOf(module);
+  return module.rotation % 2 ? { width: height, height: width } : { width: width * k, height: height * k };
 }
+
+/** How much larger than usual a module is drawn; only instruments have this setting. */
+export const scaleOf = (module: BoardModule): number => Number(module.settings.size ?? 1);
 
 /** Position of a pin on the board, in grid units. */
 export function pinPosition(module: BoardModule, name: string): { x: number; y: number } {
@@ -67,7 +71,8 @@ export function pinPosition(module: BoardModule, name: string): { x: number; y: 
     [w - pin.x, h - pin.y],
     [pin.y, w - pin.x],
   ][module.rotation];
-  return { x: module.x + x, y: module.y + y };
+  const k = scaleOf(module);
+  return { x: module.x + x * k, y: module.y + y * k };
 }
 
 export function findPin(board: Board, pin: string): { x: number; y: number } {
@@ -206,6 +211,23 @@ export function rotateModule(board: Board, id: string): Board {
     turned.x += Math.trunc((before.width - after.width) / 2);
     turned.y += Math.trunc((before.height - after.height) / 2);
     return freeSpot(board, turned);
+  });
+}
+
+/**
+ * Makes an instrument larger or smaller. One corner stays where it is, the first with which it fits;
+ * if it fits with none, it moves to the closest free place.
+ */
+export function resizeModule(board: Board, id: string, size: number): Board {
+  return change(board, id, (module) => {
+    if (!("size" in CATALOG[module.type].settings) || scaleOf(module) === size) return module;
+    const before = sizeOf(module);
+    const sized = { ...module, settings: { ...module.settings, size } };
+    const after = sizeOf(sized);
+    const left = Math.round(module.x + before.width - after.width);
+    const up = Math.round(module.y + before.height - after.height);
+    const corners = [[module.x, module.y], [module.x, up], [left, module.y], [left, up]];
+    return corners.map(([x, y]) => ({ ...sized, x, y })).find((m) => isFree(board, m)) ?? freeSpot(board, sized);
   });
 }
 

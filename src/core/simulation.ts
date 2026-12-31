@@ -26,6 +26,8 @@ export interface ModuleState {
 
 export interface State {
   time: number;
+  /** Seconds in the circuit per second outside, below 1 in slow motion. */
+  rate?: number;
   converged: boolean;
   modules: Record<string, ModuleState>;
   warnings: string[];
@@ -183,7 +185,7 @@ export class Simulation {
       this.records.set(part.id, record);
       const [a, b, gnd] = part.nets;
       // a long step stands for several points
-      for (; this.time >= record.next - 1e-9; record.next += interval) {
+      for (; this.time >= record.next - interval / 1000; record.next += interval) {
         record.a.push(volts[a] - volts[gnd]);
         record.b.push(volts[b] - volts[gnd]);
       }
@@ -193,6 +195,11 @@ export class Simulation {
         record.b.splice(0, spare);
       }
     }
+  }
+
+  /** The highest frequency of a generator that is on, 0 without one. */
+  frequency(): number {
+    return Math.max(0, ...this.compiled.modules.filter((m) => m.type === "generator" && m.settings.on).map((m) => Number(m.settings.hz)));
   }
 
   state(): State {

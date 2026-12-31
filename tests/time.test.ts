@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { circuitOf } from "../src/core/board.ts";
 import { check, stringify } from "../src/core/boardfile.ts";
 import { wave } from "../src/core/catalog.ts";
-import { createHost, STEP } from "../src/core/protocol.ts";
+import { createHost, MAX_STEPS, STEP } from "../src/core/protocol.ts";
 import { SAMPLES } from "../src/core/samples.ts";
 import { POINTS, Simulation } from "../src/core/simulation.ts";
 
@@ -104,4 +104,27 @@ test("the new parts are kept in a file", () => {
     assert.deepEqual([errors, notes], [[], []], id);
     assert.equal(stringify(file!.board, name), stringify(board, name));
   }
+});
+
+test("a megahertz signal is followed in fine steps, and time slows down for it", () => {
+  const host = createHost();
+  const board = SAMPLES.find((s) => s.id === "lowpass")!.board;
+  const fast = { ...board, modules: board.modules.map((m) =>
+    m.id === "gen1" ? { ...m, settings: { ...m.settings, hz: 1e6 } } : m.id === "osc1" ? { ...m, settings: { ...m.settings, timebase: 2e-7 } } : m) };
+  host({ type: "load", circuit: circuitOf(fast) });
+  const response = host({ type: "tick", milliseconds: 50 });
+  assert.equal(response.type, "state");
+  if (response.type !== "state") return;
+  near(response.state.time, MAX_STEPS / (1e6 * 40), 1e-9);
+  near(response.state.rate!, response.state.time / 0.05, 1e-9);
+  const [input] = response.state.modules.osc1.trace!;
+  assert.ok(Math.min(...input) < 0.5 && Math.max(...input) > 4.5);
+});
+
+test("a kilohertz generator still runs in real time", () => {
+  const host = createHost();
+  host({ type: "load", circuit: { modules: [{ id: "gen1", type: "generator", settings: { hz: 1000 } }], wires: [] } });
+  const response = host({ type: "tick", milliseconds: 50 });
+  assert.ok(response.type === "state" && response.state.rate === 1);
+  near(response.type === "state" ? response.state.time : 0, 0.05, 1e-4);
 });

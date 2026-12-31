@@ -226,7 +226,7 @@ export const SAMPLES: Sample[] = [
         named(supply, "Power"), breadboard,
         named(plug("s1", "switch", "c", 3), "Switch"), named(plug("r1", "resistor", "c", 9, { ohms: 10000 }), "Charge"),
         named(plug("c1", "capacitor", "c", 15), "C"), named(plug("r2", "resistor", "c", 19, { ohms: 47000 }), "Discharge"),
-        part("osc1", "scope", 18, -11, { timebase: 0.5, vdiv1: 2, vdiv2: 2 }),
+        part("osc1", "scope", 18, -12, { timebase: 0.5, vdiv1: 2, vdiv2: 2 }),
       ],
       [
         ...RAILS, ...feed(3, 17), lead("bb1.b7", "bb1.b9", "green"), lead("bb1.b13", "bb1.b15", "orange"),
@@ -268,7 +268,7 @@ export const SAMPLES: Sample[] = [
       [
         part("gen1", "generator", 2, 3, { hz: 100 }), breadboard,
         named(plug("r1", "resistor", "c", 5, { ohms: 1000 }), "R"), named(plug("c1", "capacitor", "d", 9, { farads: 1e-6 }), "C"),
-        part("osc1", "scope", 24, -11, { timebase: 0.002, vdiv1: 2, vdiv2: 2 }),
+        part("osc1", "scope", 24, -12, { timebase: 0.002, vdiv1: 2, vdiv2: 2 }),
       ],
       [
         ["gen1.out", "bb1.tp1", "red"], ["gen1.gnd", "bb1.tn1", "blue"], ...feed(5, 11),

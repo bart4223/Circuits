@@ -1,3 +1,5 @@
+import { resizeModule } from "../src/core/board.ts";
+import { check, stringify } from "../src/core/boardfile.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -62,4 +64,21 @@ test("undo and redo", () => {
   assert.deepEqual(history.redo(), { n: 1 });
   history.push({ n: 5 });
   assert.equal(history.canRedo, false);
+});
+
+test("an instrument can be resized, and its pins and its place go along", () => {
+  const start = addModule(EMPTY, "scope", 0, 0).board;
+  const large = resizeModule(start, "osc1", 1.5);
+  assert.deepEqual(sizeOf(large.modules[0]), { width: 18, height: 18 });
+  assert.deepEqual(pinPosition(large.modules[0], "ch1"), { x: 3, y: 18 });
+  const { file, errors } = check(stringify(large, "Large"));
+  assert.deepEqual(errors, []);
+  assert.equal(file!.board.modules[0].settings.size, 1.5);
+  // a neighbour below: it grows upwards instead
+  const crowded = addModule(start, "supply", 0, 13).board;
+  const grown = resizeModule(crowded, "osc1", 1.5).modules[0];
+  assert.deepEqual([grown.x, grown.y], [0, -6]);
+  // parts have no size
+  const part = addModule(EMPTY, "resistor", 0, 0).board;
+  assert.deepEqual(resizeModule(part, "r1", 2), part);
 });

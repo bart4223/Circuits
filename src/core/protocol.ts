@@ -19,11 +19,16 @@ export type Response =
 export const STEP = 0.1;
 /** A tick never catches up more than this, so a sleeping tab does not freeze when it wakes. */
 const MAX_TICK = 100;
+/** Time steps for one period of the fastest generator. */
+const PER_PERIOD = 40;
+/** More steps than this in one tick take too long, then the time in the circuit runs slower. */
+export const MAX_STEPS = 2500;
 
 /** What the worker does. Kept here so that it can be tested and can run without a worker. */
 export function createHost(): (request: Request) => Response {
   let simulation: Simulation | undefined;
   let pending = 0;
+  let rate: number | undefined;
 
   return (request) => {
     if (request.type === "ping") return { type: "pong" };
@@ -32,10 +37,21 @@ export function createHost(): (request: Request) => Response {
     if (request.type === "set") simulation.set(request.id, request.key, request.value);
     if (request.type === "replace") simulation.replace(request.id);
     if (request.type === "tick") {
-      // what does not fill a whole step is kept for the next tick
       const speed = request.speed ?? 1;
-      for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP - 1e-9; pending -= STEP) simulation.step((STEP / 1000) * speed);
+      const outside = Math.min(request.milliseconds, MAX_TICK) / 1000;
+      const frequency = simulation.frequency();
+      const step = Math.min((STEP / 1000) * speed, frequency ? 1 / (frequency * PER_PERIOD) : Infinity);
+      // what does not fill a whole step is kept for the next tick
+      pending += outside * speed;
+      let steps = Math.floor(pending / step + 1e-6);
+      pending -= steps * step;
+      if (steps > MAX_STEPS) {
+        steps = MAX_STEPS;
+        pending = 0;
+      }
+      for (let i = 0; i < steps; i++) simulation.step(step);
+      rate = steps === MAX_STEPS && outside ? (steps * step) / outside : speed;
     }
-    return { type: "state", state: simulation.state() };
+    return { type: "state", state: { ...simulation.state(), rate } };
   };
 }
