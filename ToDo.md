@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–8 and 10 done, Phase 9 in test
+# Circuits – ToDo (Bart4223) · Phases 0–10 done
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -115,13 +115,13 @@ Question: do plugging and wiring work together?
 - [x] Samples: 555 blinker, running light, counting to 9, logic gate, amplifier
 - [x] Test the chips, their samples and the schematic in the Mac app
 
-## Phase 9 – Console  (in test)
+## Phase 9 – Console  (done)
 - [x] Command table as single source (console, help, completion, suggestion)
 - [x] Commands to build, wire, set, measure, control the time and handle files
 - [x] Console with history, Tab completion and grey suggestion; button, Ctrl+K / ⌘K, Escape
 - [x] `application.dark on|off|auto` and the **Dark** checkbox
 - [x] Height of the console adjustable by a grip at its top edge
-- [ ] Test in the Mac app
+- [x] Test in the Mac app
 
 ## Phase 10 – Files and samples  (done, pulled forward)
 - [x] Save/load as JSON, restore on start, question before unsaved changes are replaced
