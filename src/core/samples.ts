@@ -21,11 +21,13 @@ const board = (modules: BoardModule[], wires: [string, string, string, Bend?][])
 /** A supply at the left, its poles wired to the rails of a breadboard. */
 const supply = part("psu1", "supply", 2, 3);
 const breadboard = part("bb1", "breadboard", 12, 1);
+/** Transistor circuits run on 5 V, their bases do not stand much more backwards. */
+const fiveVolts = part("psu1", "supply", 2, 3, { volts: 5 });
 const RAILS: [string, string, string][] = [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "bb1.tn1", "blue"]];
 
 /** Parts plugged in so that the leg in column `column` of a row is their first one. */
 const inRow = { a: 4, b: 5, c: 6, d: 7 };
-const plug = (id: string, type: "resistor" | "pot" | "led" | "capacitor" | "switch" | "button", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
+const plug = (id: string, type: "resistor" | "pot" | "led" | "capacitor" | "switch" | "button" | "diode" | "npn" | "pnp" | "ldr", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
   part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
 
 /** Feeds column `from` from the plus rail and leads column `to` back to the minus rail. */
@@ -273,6 +275,74 @@ export const SAMPLES: Sample[] = [
       [
         ["gen1.out", "bb1.tp1", "red"], ["gen1.gnd", "bb1.tn1", "blue"], ...feed(5, 11),
         ["osc1.ch1", "bb1.b5", "yellow"], ["osc1.ch2", "bb1.b9", "green"], ["osc1.gnd", "bb1.tn28", "black"],
+      ],
+    ),
+  },
+  {
+    id: "rectifier", name: "Rectifier",
+    hint: "The diode lets only the positive halves through, the capacitor fills the gaps. Pull it out and see.",
+    board: board(
+      [
+        part("gen1", "generator", 2, 3, { wave: "sine", hz: 4, amplitude: 4, offset: 0 }), breadboard,
+        named(plug("di1", "diode", "c", 5), "Diode"), named(plug("r1", "resistor", "c", 16, { ohms: 1000 }), "Load"),
+        named(plug("c1", "capacitor", "c", 11, { farads: 1e-4 }), "Smooth"),
+        part("osc1", "scope", 24, -12, { timebase: 0.1, vdiv1: 2, vdiv2: 2 }),
+      ],
+      [
+        ["gen1.out", "bb1.tp1", "red"], ["gen1.gnd", "bb1.tn1", "blue"], ...feed(5, 13), lead("bb1.a9", "bb1.a11", "orange"), ["bb1.a11", "bb1.a16", "orange", [0, -1]], ["bb1.a20", "bb1.tn20", "blue", [0, 0]],
+        ["osc1.ch1", "bb1.b5", "yellow"], ["osc1.ch2", "bb1.b9", "green"], ["osc1.gnd", "bb1.tn28", "black"],
+      ],
+    ),
+  },
+  {
+    id: "transistor", name: "Transistor switch",
+    hint: "Hold the button: a tiny base current lets a large current flow through the LED. Select the transistor to compare.",
+    board: board(
+      [
+        named(fiveVolts, "Power"), breadboard,
+        named(plug("btn1", "button", "c", 3), "Push"), named(plug("r1", "resistor", "d", 9, { ohms: 10000 }), "Base"),
+        plug("q1", "npn", "b", 12),
+        named(plug("d1", "led", "d", 18), "Lamp"), named(plug("r2", "resistor", "c", 20, { ohms: 330 }), "Protect"),
+      ],
+      [
+        ...RAILS, ...feed(3, 14), lead("bb1.a7", "bb1.a9", "green"),
+        ["bb1.tp18", "bb1.a18", "red"], ["bb1.a24", "bb1.a12", "orange", [0, -3]],
+      ],
+    ),
+  },
+  {
+    id: "nightlight", name: "Night light",
+    hint: "Turn down the light on the sensor: in the dark its resistance rises and the transistor switches the LED on.",
+    board: board(
+      [
+        named(fiveVolts, "Power"), breadboard,
+        named(plug("d1", "led", "d", 2), "Lamp"), named(plug("r2", "resistor", "c", 4, { ohms: 330 }), "Protect"),
+        plug("q1", "npn", "b", 8), named(plug("r1", "resistor", "d", 9, { ohms: 10000 }), "Pull-up"),
+        named(plug("ldr1", "ldr", "c", 17, { light: 80 }), "Sensor"),
+      ],
+      [
+        ...RAILS, ...feed(2, 10), ["bb1.tp13", "bb1.a13", "red"],
+        lead("bb1.a9", "bb1.a17", "green"), ["bb1.a21", "bb1.tn21", "blue"],
+      ],
+    ),
+  },
+  {
+    id: "flipflop", name: "Two transistor blinker",
+    hint: "Each transistor switches the other one off for a while. Try 47 µF, or other base resistors.",
+    board: board(
+      [
+        named(fiveVolts, "Power"), breadboard,
+        named(plug("d1", "led", "d", 2), "Left"), named(plug("r1", "resistor", "c", 4, { ohms: 330 }), "R1"),
+        plug("q1", "npn", "b", 8), named(plug("r3", "resistor", "d", 9, { ohms: 47000 }), "R3"),
+        named(plug("d2", "led", "d", 14, { color: "green" }), "Right"), named(plug("r2", "resistor", "c", 16, { ohms: 330 }), "R2"),
+        plug("q2", "npn", "b", 20), named(plug("r4", "resistor", "d", 21, { ohms: 56000 }), "R4"),
+        named(plug("c2", "capacitor", "d", 5, { farads: 1e-5 }), "C2"),
+        named(plug("c1", "capacitor", "c", 26, { farads: 1e-5 }), "C1"),
+      ],
+      [
+        ...RAILS, ...feed(2, 10), ...feed(14, 22), ["bb1.tp13", "bb1.a13", "red"], ["bb1.tp25", "bb1.a25", "red"],
+        ["bb1.a8", "bb1.a26", "orange", [0, -3]], ["bb1.a28", "bb1.a21", "yellow", [0, -1.5]],
+        ["bb1.a20", "bb1.a5", "violet", [0, -3.5]], ["bb1.a7", "bb1.a9", "green", [0, -1]],
       ],
     ),
   },

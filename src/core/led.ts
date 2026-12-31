@@ -16,6 +16,8 @@ export type LedColor = keyof typeof FORWARD_VOLTS;
 export const LED_COLORS = Object.keys(FORWARD_VOLTS) as LedColor[];
 export const LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])])) as Record<LedColor, LedModel>;
 export const RED_LED = LED_MODELS.red;
+/** The small silicon diode 1N4148. */
+export const DIODE: LedModel = { is: 2.5e-9, n: 1.75, maxCurrent: 0.2 };
 
 export function ledCurrent(model: LedModel, volts: number): number {
   return model.is * (Math.exp(volts / (model.n * VT)) - 1);

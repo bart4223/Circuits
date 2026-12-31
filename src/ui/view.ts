@@ -5,7 +5,7 @@ import { colorRings } from "../core/colorcode.ts";
 /** Pixels per grid unit at zoom 1. */
 export const UNIT = 20;
 
-export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard" };
+export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard" };
 
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
@@ -34,6 +34,10 @@ const SYMBOLS: Record<string, string> = {
   button: "M0 14 H9 M23 14 H32 M9 8 H23 M16 8 V2 M12 2 H20",
   generator: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M11 10 q2.5 -6 5 0 t5 0",
   scope: "M5 2 H27 V18 H5 Z M8 12 H12 V7 H18 V12 H24",
+  diode: "M0 10 H10 M20 10 H32 M10 4 V16 L20 10 Z M20 4 V16",
+  npn: "M0 10 H11 M11 3 V17 M11 7 L23 0 M11 13 L23 20 M23 20 L16 19 M23 20 L21 13",
+  pnp: "M0 10 H11 M11 3 V17 M11 7 L23 0 M11 13 L23 20 M11 13 L18 14 M11 13 L13 20",
+  ldr: "M0 12 H6 M26 12 H32 M6 7 H26 V17 H6 Z M8 0 L14 6 M10 6 H14 V2 M17 0 L23 6 M19 6 H23 V2",
   ground: "M16 0 V8 M6 8 H26 M10 13 H22 M14 18 H18",
 };
 
@@ -96,6 +100,15 @@ function artwork(module: BoardModule): string {
   if (module.type === "led") {
     return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
       <circle class="lens" cx="20" cy="20" r="13"/><path class="flat" d="M31 13 V27"/>`;
+  }
+  if (module.type === "diode") {
+    return `<line class="leg" x1="0" y1="20" x2="80" y2="20"/><rect class="diode" x="18" y="11" width="44" height="18" rx="4"/><rect class="band" x="49" y="11" width="7" height="18"/>`;
+  }
+  if (module.type === "npn" || module.type === "pnp") {
+    return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><path class="package" d="M-4 37 V17 Q-4 3 20 3 Q44 3 44 17 V37 Z"/>`;
+  }
+  if (module.type === "ldr") {
+    return `<line class="leg" x1="0" y1="20" x2="80" y2="20"/><circle class="sensor" cx="40" cy="20" r="15"/><path class="meander" d="M31 12 H49 M49 12 V16 H31 V20 H49 V24 H31 V28 H49"/>`;
   }
   if (module.type === "supply" || module.type === "meter") {
     return `<rect class="case" x="0" y="0" width="120" height="160" rx="8"/>`;
@@ -173,6 +186,10 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   ][module.rotation];
 
   let signs = "";
+  const transistor = module.type === "npn" || module.type === "pnp";
+  /** A point of the unturned drawing of a transistor, where its turned drawing has it. */
+  const turned = (x: number, y: number): [number, number] =>
+    ([[x, y], [40 - y, x], [40 - x, 40 - y], [y, 40 - x]] as [number, number][])[module.rotation];
   const pins = type.pins.map((pin) => {
     const at = pinPosition(module, pin.name);
     const px = (at.x - module.x) * UNIT;
@@ -194,6 +211,13 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   }).join("");
 
   let face = "";
+  if (transistor) {
+    // the three legs are too close for names beside them, so they stand on the package
+    face = [["C", 3, 11], ["B", 20, 11], ["E", 37, 11], [module.type.toUpperCase(), 20, 31]].map(([text, x, y]) => {
+      const [tx, ty] = turned(Number(x), Number(y));
+      return `<text class="kind" x="${tx}" y="${ty + 3}">${text}</text>`;
+    }).join("");
+  }
   if (module.type === "supply") {
     // the face keeps clear of the sockets
     const c = module.settings.left ? 66 : 54;
@@ -241,8 +265,9 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     face = `<text x="60" y="22">Multimeter</text><rect class="screen" x="10" y="34" width="100" height="36" rx="4"/><text class="display" x="60" y="58"></text>${buttons}`;
   }
   const value = module.type === "resistor" || module.type === "pot" ? ` · ${formatOhms(Number(module.settings.ohms))}`
-    : module.type === "capacitor" ? ` · ${formatFarads(Number(module.settings.farads))}` : "";
-  const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : `translate(${w - 14} -17)`;
+    : module.type === "capacitor" ? ` · ${formatFarads(Number(module.settings.farads))}`
+    : module.type === "ldr" ? ` · ${module.settings.light} % light` : "";
+  const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : transistor ? "translate(46 6)" : `translate(${w - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
   const light = module.type === "led" ? ` ${module.settings.color}` : "";

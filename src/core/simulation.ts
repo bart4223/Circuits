@@ -152,7 +152,8 @@ export class Simulation {
     let changed = false;
     for (const part of this.compiled.modules) {
       const type = CATALOG[part.type];
-      if (!type.loads || this.broken.has(part.id)) continue;
+      // an instant without a solution says nothing about what a part has to stand
+      if (!solution.converged || !type.loads || this.broken.has(part.id)) continue;
       const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);
       const worst = loads.reduce((a, b) => (b.ratio > a.ratio ? b : a));
       const before = this.heat.get(part.id) ?? 0;

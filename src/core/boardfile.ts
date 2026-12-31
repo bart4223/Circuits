@@ -23,6 +23,7 @@ export const LIMITS: Record<string, [number, number]> = {
   vdiv1: [0.1, 20],
   vdiv2: [0.1, 20],
   size: [0.75, 2],
+  light: [0, 100],
 };
 /** The resistance inside a supply shares its name with the value of a resistor but has its own range. */
 const limitsOf = (type: string, key: string): [number, number] =>

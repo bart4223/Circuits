@@ -66,6 +66,10 @@
   .knob circle { fill:#e8e6df; stroke:#777; stroke-width:1.5; }
   .knob path { stroke:#222; stroke-width:3; stroke-linecap:round; }
   .module.broken .pot { fill:#4a3a2a; }
+  .diode { fill:#2b2b30; stroke:#000; } .band { fill:#c8ccd4; }
+  .package { fill:#33363d; stroke:#111; stroke-width:1.5; stroke-linejoin:round; } #board .kind { fill:#fff; font-size:9px; font-weight:700; }
+  .sensor { fill:#e9d9a8; stroke:#8a6d3b; stroke-width:1.5; } .meander { fill:none; stroke:#c0392b; stroke-width:2; }
+  .module.broken .diode, .module.broken .package, .module.broken .sensor { fill:#4a3a2a; }
   .leg { stroke:#999; stroke-width:4; stroke-linecap:round; }
   .case { fill:var(--case); stroke:var(--line); stroke-width:2; }
   .earth { fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round; }
@@ -135,6 +139,23 @@
   body.modern button, body.modern select { border-radius:8px; }
   body.modern .group, body.modern #inspector { background:var(--panel); border-radius:12px; box-shadow:0 4px 14px rgb(20 20 60 / .12); }
   body.modern #board { border-radius:14px; }
+  #schematic { position:absolute; right:10px; bottom:10px; width:340px; max-height:55%; display:flex; flex-direction:column; padding:6px 8px 8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgb(0 0 0 / .2); }
+  #schematic[hidden], #schematic.nothing { display:none; }
+  #schematic.large { width:min(760px, calc(100% - 20px)); max-height:calc(100% - 20px); z-index:2; }
+  #schematic .title { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600; }
+  #schematic .title button { padding:0 6px; }
+  #schematic svg { width:100%; min-height:0; align-self:center; }
+  #schematic path { fill:none; stroke:var(--ink); stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
+  #schematic .dots circle { fill:var(--ink); }
+  #schematic text { fill:var(--ink); font-size:10px; }
+  #schematic text.value { fill:var(--muted); }
+  #schematic text.mode { font-size:12px; font-weight:700; text-anchor:middle; }
+  #schematic .part { cursor:pointer; }
+  #schematic .part rect { fill:transparent; stroke:none; }
+  #schematic .probe { fill:var(--panel); stroke:var(--ink); stroke-width:1.6; }
+  #schematic .part.selected rect { fill:var(--accent); fill-opacity:.15; }
+  #schematic .part.selected path, #schematic .part.selected .probe { stroke:var(--accent); }
+  #schematic .part.broken path { stroke:var(--warn); stroke-dasharray:3 3; }
   #inspector { position:absolute; top:10px; right:10px; width:220px; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgb(0 0 0 / .2); }
   #inspector p { margin:6px 0; }
   #inspector #hz { width:52px; } #inspector #range { padding:2px 4px; }
@@ -158,7 +179,7 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="capacitor">+ Capacitor</button><button data-add="switch">+ Switch</button><button data-add="button">+ Button</button><button data-add="generator">+ Generator</button><button data-add="scope">+ Scope</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
+    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ldr">+ LDR</button><button data-add="diode">+ Diode</button><button data-add="npn">+ NPN</button><button data-add="pnp">+ PNP</button><button data-add="capacitor">+ Capacitor</button><button data-add="switch">+ Switch</button><button data-add="button">+ Button</button><button data-add="generator">+ Generator</button><button data-add="scope">+ Scope</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group"><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button></span>
   <span class="group">
@@ -171,7 +192,7 @@
     <select id="speed" aria-label="Speed"><option value="1">Real time</option><option value="0.1">1/10</option><option value="0.01">1/100</option><option value="0.001">1/1000</option></select>
     <span id="time" title="Time that has passed in the circuit, and how much slower it runs than real time">0 s</span></span>
   <span class="group"><button id="out" aria-label="Zoom out">−</button><span id="zoom">100 %</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></span>
-  <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label><label><input type="checkbox" id="modern"> Modern look</label></span>
+  <span class="group"><label><input type="checkbox" id="symbols" checked> Symbols</label> <label><input type="checkbox" id="plan" checked> Schematic</label><label><input type="checkbox" id="modern"> Modern look</label></span>
 </header>
 <div id="work">
 <main>
@@ -190,6 +211,10 @@
     <g id="world"><g id="modules"></g><g id="wires"></g><path id="loose"/></g>
   </svg>
   <p id="empty" hidden>The board is empty. Add a module above.</p>
+  <section id="schematic" aria-label="Schematic">
+    <div class="title"><span>Schematic</span><button id="enlarge" title="Larger or smaller">⤢</button></div>
+    <svg></svg>
+  </section>
   <aside id="inspector" hidden></aside>
 </main>
 <aside id="editor" hidden aria-label="Editor">
@@ -208,6 +233,9 @@
       <dt>generator</dt><dd>pins <code>out</code>, <code>gnd</code> · <code>wave</code> square, sine, triangle, <code>hz</code> 0.1 to 10000000, <code>amplitude</code>, <code>offset</code>, <code>on</code>, <code>swapped</code>, <code>left</code></dd>
       <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 1e-7 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
+      <dt>ldr</dt><dd>pins <code>a</code>, <code>b</code> · <code>light</code> 0 (dark, 1 MΩ) to 100 (bright, 200 Ω), <code>watts</code></dd>
+      <dt>diode</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>reverseVolts</code> 1 to 100</dd>
+      <dt>npn, pnp</dt><dd>pins <code>c</code>, <code>b</code>, <code>e</code> · current gain 200, at most 200 mA and 0.5 W</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>limit</code> 0.001 to 3 A, <code>ohms</code> inside 0.01 to 1000, <code>on</code>, <code>swapped</code>, <code>left</code> (sockets on the left)</dd>
       <dt>battery</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>cell</code> 1.5V, 4.5V, 9V, <code>swapped</code></dd>
       <dt>meter</dt><dd>pins <code>v</code>, <code>com</code> · <code>mode</code> volts, amps, ohms, <code>swapped</code></dd>

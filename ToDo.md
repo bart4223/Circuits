@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–6 and 10 done, Phase 7 open
+# Circuits – ToDo (Bart4223) · Phases 0–6 and 10 done, Phase 7 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -97,11 +97,14 @@ Question: do plugging and wiring work together?
 - [x] Instruments can be resized one by one (75 % to 200 %)
 - [x] Test capacitor, switch, button, generator, oscilloscope and slow motion in the Mac app
 
-## Phase 7 – Semiconductors  (open)
-- [ ] Diode, NPN and PNP transistor
+## Phase 7 – Semiconductors  (in test)
+- [x] Diode, NPN and PNP transistor
 - [x] Potentiometer (done early, after Phase 4)
-- [ ] Light-dependent resistor
-- [ ] Sample: blinking circuit with two transistors
+- [x] Light-dependent resistor
+- [x] Sample: blinking circuit with two transistors
+- [x] Further samples: rectifier, transistor switch, night light
+- [x] Schematic of the circuit as a small view in the corner, drawn from the wiring
+- [ ] Test diode, transistors, light sensor, the new samples and the schematic in the Mac app
 
 ## Phase 8 – ICs  (open)
 - [ ] Logic gates, 555, op-amp

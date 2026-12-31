@@ -3,10 +3,13 @@ import {
   removeWire, riders, resizeModule, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
-import { CATALOG, CELLS, METER, MAX_HZ, RANGES, SIZES, TIMEBASES, VDIVS, WAVES, rangeLimits, rangeOf, meterValue, potSections } from "../core/catalog.ts";
+import { CATALOG, CELLS, METER, MAX_HZ, RANGES, SIZES, TIMEBASES, VDIVS, WAVES, rangeLimits, rangeOf, meterValue, potSections, TRANSISTOR_LIMITS } from "../core/catalog.ts";
+import { TRANSISTOR, transistorCurrents } from "../core/solver.ts";
 import { e12 } from "../core/colorcode.ts";
 import { History } from "../core/history.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
+import { schematic } from "../core/schematic.ts";
+import { schematicMarkup } from "./schematicview.ts";
 import type { Request } from "../core/protocol.ts";
 import { SAMPLES } from "../core/samples.ts";
 import type { State } from "../core/simulation.ts";
@@ -22,6 +25,40 @@ const $ = <T extends Element = HTMLElement>(id: string) => document.getElementBy
 const svg = $<SVGSVGElement>("board");
 const world = $<SVGGElement>("world");
 const inspector = $("inspector");
+const diagram = $("schematic");
+/** The board the schematic was drawn from. */
+let drawn: Board | undefined;
+
+/** The schematic follows the board; which part is selected or broken is marked on it. */
+function drawSchematic() {
+  if (drawn !== board) {
+    drawn = board;
+    const layout = schematic(circuitOf(board));
+    const svg = diagram.querySelector("svg")!;
+    svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
+    // no larger than drawn, a small circuit would look huge
+    svg.style.maxWidth = `${layout.width * 1.2}px`;
+    svg.innerHTML = schematicMarkup(layout, board.modules);
+    diagram.classList.toggle("nothing", !layout.symbols.length);
+  }
+  const chosen = selected && "module" in selected ? selected.module : undefined;
+  for (const part of diagram.querySelectorAll<SVGGElement>("[data-part]")) {
+    part.classList.toggle("selected", part.dataset.part === chosen);
+    part.classList.toggle("broken", !!state?.modules[part.dataset.part!]?.broken);
+  }
+}
+
+diagram.addEventListener("click", (event) => {
+  const target = event.target as Element;
+  if (target.closest("#enlarge")) {
+    diagram.classList.toggle("large");
+    return;
+  }
+  const part = target.closest<SVGGElement>("[data-part]");
+  if (!part) return;
+  selected = { module: part.dataset.part! };
+  draw();
+});
 
 let board: Board = SAMPLES[0].board;
 let name = SAMPLES[0].name;
@@ -162,6 +199,7 @@ function draw() {
 
 /** Shows what the simulation says, without building anything anew. */
 function live() {
+  drawSchematic();
   for (const element of world.querySelectorAll<SVGGElement>(".module")) {
     const module = board.modules.find((m) => m.id === element.dataset.id);
     if (!module) continue;
@@ -296,6 +334,15 @@ function inspect() {
       `<button class="swatch ${c}" data-light="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === color}"></button>`).join("");
     settings = `<div class="row">${swatches}</div><p class="muted">About ${FORWARD_VOLTS[color].toFixed(1)} V at 20 mA, at most 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
   }
+  if (module.type === "ldr") {
+    settings = `<label class="row">Light <input type="range" id="light" min="0" max="100" value="${module.settings.light}"> %</label>
+      <p class="muted">About 1 MΩ in the dark, 200 Ω in bright light</p>`;
+  }
+  if (module.type === "diode") settings = `<p class="muted">Silicon diode like the 1N4148: about 0.7 V forwards, at most 200 mA, ${module.settings.reverseVolts} V reverse. The ring marks the cathode.</p>`;
+  if (module.type === "npn" || module.type === "pnp") {
+    const limits = TRANSISTOR_LIMITS;
+    settings = `<p class="muted">C collector, B base, E emitter. Current gain ${TRANSISTOR.forward}, at most ${limits.amps * 1000} mA, ${limits.watts} W and ${limits.reverseBaseVolts} V backwards at the base. ${module.type === "npn" ? "A current into the base lets current flow from C to E." : "A current out of the base lets current flow from E to C."}</p>`;
+  }
   if (module.type === "supply") {
     settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label>
       <label class="row">Voltage <input type="number" id="volts" min="0" max="30" step="0.1" value="${module.settings.volts}"> V</label>
@@ -360,6 +407,14 @@ function inspect() {
     turn(id, "position", Number((e.target as HTMLInputElement).value));
   });
   $("position")?.addEventListener("change", changed);
+  $("light")?.addEventListener("input", (e) => {
+    const value = Number((e.target as HTMLInputElement).value);
+    board = setSetting(board, id, "light", value);
+    const name = world.querySelector(`.module[data-id="${id}"] .name`);
+    if (name) name.textContent = `${board.modules.find((m) => m.id === id)!.label ?? id} · ${value} % light`;
+    send({ type: "set", id, key: "light", value });
+  });
+  $("light")?.addEventListener("change", changed);
   for (const choice of inspector.querySelectorAll<HTMLSelectElement>("[data-setting]")) {
     const key = choice.dataset.setting!;
     choice.addEventListener("change", () => set(id, key, key === "wave" ? choice.value : Number(choice.value)));
@@ -400,6 +455,13 @@ function readings() {
   if (module.type === "ground") rows.push(["Voltage", "0 V"]);
   else if (module.type === "scope") rows.push(["CH1", `${(s.volts[0] - s.volts[2]).toFixed(3)} V`], ["CH2", `${(s.volts[1] - s.volts[2]).toFixed(3)} V`]);
   else if (module.type === "meter") rows.push(["Reading", metered(module)], ["Fuse", s.broken ? "blown" : "ok"]);
+  else if (module.type === "npn" || module.type === "pnp") {
+    const [c, e, b] = s.volts;
+    const { collector, base } = transistorCurrents(module.type === "npn" ? 1 : -1, c, b, e);
+    rows.push(["U C–E", `${(c - e).toFixed(3)} V`], ["U B–E", `${(b - e).toFixed(3)} V`],
+      ["Collector", `${(collector * 1000).toFixed(2)} mA`], ["Base", `${(base * 1000).toFixed(3)} mA`],
+      ["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+  }
   else if (module.type === "pot") {
     const [first, second] = potSections(Number(module.settings.ohms), Number(module.settings.position));
     const ohms = (v: number) => formatOhms(Math.round(v));
@@ -955,6 +1017,7 @@ document.addEventListener("keydown", (event) => {
 /** Looks that the viewer keeps in his browser. */
 for (const [id, apply] of [
   ["symbols", (on: boolean) => document.body.classList.toggle("no-symbols", !on)],
+  ["plan", (on: boolean) => { diagram.hidden = !on; }],
   ["modern", (on: boolean) => document.body.classList.toggle("modern", on)],
 ] as const) {
   const box = $<HTMLInputElement>(id);

@@ -1,5 +1,6 @@
-import { LED_MODELS, type LedColor } from "./led.ts";
+import { DIODE as SILICON, LED_MODELS, type LedColor } from "./led.ts";
 import type { ModuleType, Settings } from "./module.ts";
+import { transistorCurrents } from "./solver.ts";
 
 export const RESISTOR: ModuleType = {
   type: "resistor",
@@ -199,6 +200,57 @@ export const SCOPE: ModuleType = {
 /** Instruments can be drawn larger or smaller. */
 export const SIZES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
+export const DIODE: ModuleType = {
+  type: "diode",
+  pluggable: true,
+  width: 4,
+  height: 2,
+  pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 4, y: 1 }],
+  settings: { reverseVolts: 75 },
+  elements: ([anode, cathode]) => [{ kind: "diode", anode, cathode, model: SILICON }],
+  loads: ({ volts, currents }, s) => [
+    { what: "current", ratio: currents[0] / SILICON.maxCurrent },
+    { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) },
+  ],
+};
+
+export const TRANSISTOR_LIMITS = { amps: 0.2, watts: 0.5, reverseBaseVolts: 6 };
+
+/** The pins are collector, emitter and base: the outer two give the length of the part. */
+const transistor = (type: "npn" | "pnp", sign: 1 | -1): ModuleType => ({
+  type,
+  pluggable: true,
+  width: 2,
+  height: 2,
+  pins: [{ name: "c", x: 0, y: 1 }, { name: "e", x: 2, y: 1 }, { name: "b", x: 1, y: 1 }],
+  settings: {},
+  elements: ([c, e, b]) => [{ kind: "transistor", c, b, e, sign }],
+  loads: ({ volts: [c, e, b] }) => {
+    const { collector, base } = transistorCurrents(sign, c, b, e);
+    return [
+      { what: "current", ratio: Math.max(Math.abs(collector), Math.abs(base)) / TRANSISTOR_LIMITS.amps },
+      { what: "power", ratio: Math.abs((c - e) * collector + (b - e) * base) / TRANSISTOR_LIMITS.watts },
+      { what: "reverse voltage", ratio: (sign * (e - b)) / TRANSISTOR_LIMITS.reverseBaseVolts },
+    ];
+  },
+});
+export const NPN = transistor("npn", 1);
+export const PNP = transistor("pnp", -1);
+
+/** A light dependent resistor: 1 MΩ in the dark, 200 Ω in bright light. */
+export const ldrOhms = (light: number): number => 1e6 * (200 / 1e6) ** (light / 100);
+
+export const LDR: ModuleType = {
+  type: "ldr",
+  pluggable: true,
+  width: 4,
+  height: 2,
+  pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],
+  settings: { light: 50, watts: 0.25 },
+  elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: ldrOhms(Number(s.light)) }],
+  loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }],
+};
+
 export const COLUMNS = 30;
 /** Height of every row of holes. The five rows above and below the trough are connected column by column. */
 export const ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };
@@ -221,5 +273,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [RESISTOR, POT, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

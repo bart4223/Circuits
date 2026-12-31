@@ -6,14 +6,14 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phases 0–6 and 10 done, Phase 7 (semiconductors) is next. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–6 and 10 done, Phase 7 (semiconductors) is in test. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
 
 | Action | How |
 |---|---|
-| Add a module | **+ Supply**, **+ Battery**, **+ Multimeter**, **+ Resistor**, **+ Potentiometer**, **+ LED**, **+ Ground**, **+ Breadboard** |
+| Add a module | **+ Supply**, **+ Battery**, **+ Multimeter**, **+ Resistor**, **+ Potentiometer**, **+ LED**, **+ LDR**, **+ Diode**, **+ NPN**, **+ PNP**, **+ Ground**, **+ Breadboard** |
 | Plug in | Drag a resistor, potentiometer, LED or ground onto the breadboard so that its legs sit in holes |
 | Connected holes | Hover over a hole |
 | Move | Drag it, or select it and use the arrow keys |
@@ -36,6 +36,9 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Size of an instrument | Drag the corner of the selected one, or choose **Size** in the panel |
 | Zoom | Pinch, mouse wheel, **−** **+**, **Fit** |
 | Undo, redo | `Cmd/Ctrl+Z`, with `Shift` for redo |
+| Diode, transistors | The ring marks the cathode of a diode; a transistor shows C, B and E below its legs |
+| Light sensor | Select it and move **Light**: its resistance goes from 1 MΩ (dark) to 200 Ω (bright) |
+| Schematic | The view at the bottom right draws the circuit diagram by itself: plus above, 0 V below. Click a part to select it, **⤢** makes it larger, the box **Schematic** hides it |
 | Samples | **Samples…**, the footer says what to try |
 | Switch, button | Click the switch, hold the red cap of the button |
 | Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, set volts per division in the panel |

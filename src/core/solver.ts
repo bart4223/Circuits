@@ -15,6 +15,8 @@ export type Element = { broken?: boolean } & (
   | { kind: "diode"; anode: number; cathode: number; model: LedModel }
   /** `volts` is its charge, the voltage from a to b that the last time step left behind. */
   | { kind: "capacitor"; a: number; b: number; farads: number; volts: number }
+  /** A bipolar transistor, `sign` 1 for NPN and -1 for PNP. */
+  | { kind: "transistor"; c: number; b: number; e: number; sign: 1 | -1 }
 );
 
 export interface Netlist {
@@ -34,6 +36,7 @@ export interface Solution {
 }
 
 const MAX_ITERATIONS = 100;
+const MAX_ROUNDS = 120;
 /** A solve without a time step looks at this short instant, in which no capacitor changes its charge. */
 const INSTANT = 1e-9;
 const TOLERANCE = 1e-7;
@@ -43,11 +46,25 @@ const CLOSED_OHMS = 0.01;
 /** A source at its limit is not an ideal current source, so that two of them in a row stay solvable. */
 const LIMITED_SIEMENS = 1e-6;
 
-const terminals = (e: Element): [number, number] =>
+const terminals = (e: Exclude<Element, { kind: "transistor" }>): [number, number] =>
   e.kind === "source" ? [e.plus, e.minus]
   : e.kind === "current" ? [e.from, e.to]
   : e.kind === "diode" ? [e.anode, e.cathode]
   : [e.a, e.b];
+
+/** A small signal transistor: saturation current and current gain forwards and backwards. */
+export const TRANSISTOR = { is: 1e-14, forward: 200, reverse: 2 };
+
+/**
+ * Currents into the collector and into the base after Ebers and Moll, for the voltages at the pins.
+ * What flows out of the emitter is their sum.
+ */
+export function transistorCurrents(sign: number, c: number, b: number, e: number): { collector: number; base: number } {
+  const { is, forward, reverse } = TRANSISTOR;
+  const ahead = is * (Math.exp((sign * (b - e)) / VT) - 1);
+  const back = is * (Math.exp((sign * (b - c)) / VT) - 1);
+  return { collector: sign * (ahead - back * (1 + 1 / reverse)), base: sign * (ahead / forward + back / reverse) };
+}
 
 /** Limits the step of a diode voltage, otherwise Newton-Raphson overshoots into huge exponentials (as in SPICE). */
 function limit(next: number, last: number, nvt: number, is: number): number {
@@ -70,15 +87,25 @@ export class Solver {
   private readonly fixed: Float64Array;
   private readonly x: Float64Array;
   private readonly diode: Float64Array;
+  /** The second junction of a transistor, base to collector; `diode` holds base to emitter. */
+  private readonly junction: Float64Array;
+  private readonly held: [Float64Array, Float64Array];
+  private iterations = 0;
   readonly solution: Solution;
 
   constructor(netlist: Netlist) {
     this.netlist = netlist;
     const size = netlist.nets - 1;
     const pairs: [number, number][] = [];
-    for (const e of netlist.elements) {
-      const [p, q] = terminals(e);
+    const couple = (p: number, q: number) => {
       if (p && q) pairs.push([p - 1, q - 1]);
+    };
+    for (const e of netlist.elements) {
+      if (e.kind === "transistor") {
+        couple(e.c, e.b);
+        couple(e.b, e.e);
+        couple(e.c, e.e);
+      } else couple(...terminals(e));
     }
     this.plan = plan(size, pairs);
     this.a = new Float64Array(size * size);
@@ -86,6 +113,8 @@ export class Solver {
     this.fixed = new Float64Array(size);
     this.x = new Float64Array(size);
     this.diode = new Float64Array(netlist.elements.length);
+    this.junction = new Float64Array(netlist.elements.length);
+    this.held = [new Float64Array(netlist.elements.length), new Float64Array(netlist.elements.length)];
     this.solution = {
       converged: false,
       iterations: 0,
@@ -107,40 +136,15 @@ export class Solver {
     }
   }
 
-  private inject(b: Float64Array, from: number, to: number, amps: number): void {
-    if (from) b[from - 1] -= amps;
-    if (to) b[to - 1] += amps;
-  }
-
-  /** Solves for the end of a time step of `seconds`. The charge of the capacitors stays as it is. */
-  solve(seconds = INSTANT): Solution {
+  /**
+   * Newton-Raphson from the present voltages. `hold` is a conductance across every transistor junction
+   * that pulls it towards the voltage it had before, 0 for the circuit as it really is.
+   */
+  private iterate(hold: number): boolean {
     const { nets, elements } = this.netlist;
-    const { a, base, fixed, x, diode, solution } = this;
-    const { volts, currents, limited } = solution;
+    const { a, base, fixed, x, diode, junction, held, solution } = this;
+    const { volts, limited } = solution;
     const used = this.plan.used;
-
-    // everything that is linear does not change while iterating
-    for (let i = 0; i < used.length; i++) base[used[i]] = 0;
-    fixed.fill(0);
-    for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);
-    for (const e of elements) {
-      if (e.broken) continue;
-      if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);
-      else if (e.kind === "switch") {
-        if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);
-      } else if (e.kind === "source") {
-        // one with a limit changes its behaviour while iterating
-        if (e.limit !== undefined) continue;
-        this.conductance(base, e.plus, e.minus, 1 / e.ohms);
-        this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);
-      } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);
-      else if (e.kind === "capacitor") {
-        // backward Euler: a resistor and a current source that hold the last charge
-        this.conductance(base, e.a, e.b, e.farads / seconds);
-        this.inject(fixed, e.b, e.a, (e.farads / seconds) * e.volts);
-      }
-    }
-
     let converged = false;
     let iterations = 0;
     while (!converged && iterations < MAX_ITERATIONS) {
@@ -166,6 +170,20 @@ export class Solver {
         this.conductance(a, e.anode, e.cathode, g);
         this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);
       }
+      for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
+        if (e.kind === "transistor" && !e.broken) this.transistor(e, diode[i], junction[i], a, x);
+      }
+      if (hold) {
+        for (let i = 0; i < elements.length; i++) {
+          const e = elements[i];
+          if (e.kind !== "transistor" || e.broken) continue;
+          for (const [memory, other] of [[held[0], e.e], [held[1], e.c]] as const) {
+            this.conductance(a, e.b, other, hold);
+            this.inject(x, other, e.b, hold * e.sign * memory[i]);
+          }
+        }
+      }
       solvePlanned(this.plan, a, x);
 
       converged = true;
@@ -190,7 +208,122 @@ export class Solver {
         if (Math.abs(next - wanted) > TOLERANCE) converged = false;
         diode[i] = next;
       }
+      for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
+        if (e.kind !== "transistor" || e.broken) continue;
+        for (const [memory, other] of [[diode, e.e], [junction, e.c]] as const) {
+          const wanted = e.sign * (volts[e.b] - volts[other]);
+          const next = limit(wanted, memory[i], VT, TRANSISTOR.is);
+          if (Math.abs(next - wanted) > TOLERANCE) converged = false;
+          memory[i] = next;
+        }
+      }
     }
+    this.iterations = iterations;
+    return converged;
+  }
+
+  /**
+   * In a circuit like a multivibrator the transistors can flip within no time at all, and Newton-Raphson
+   * does not find the other side. Then the junctions are only allowed to move bit by bit, as their own
+   * small capacitance would let them, and are let go more and more.
+   */
+  private creep(): boolean {
+    const state = [this.solution.volts, this.solution.limited, this.diode, this.junction] as const;
+    let total = 0;
+    let hold = 0.1;
+    this.held[0].set(this.diode);
+    this.held[1].set(this.junction);
+    for (let round = 0; round < MAX_ROUNDS && hold > 1e-7; round++) {
+      const before = state.map((values) => values.slice());
+      const converged = this.iterate(hold);
+      total += this.iterations;
+      if (converged) {
+        this.held[0].set(this.diode);
+        this.held[1].set(this.junction);
+        hold /= 3;
+      } else {
+        state.forEach((values, i) => values.set(before[i]));
+        hold *= 8;
+      }
+    }
+    const converged = this.iterate(0);
+    this.iterations += total;
+    return converged;
+  }
+
+  /** A current into the net `row` that grows with `g` times the voltage from `q` to `p`. */
+  private transfer(m: Float64Array, row: number, p: number, q: number, g: number): void {
+    const size = this.plan.size;
+    if (!row) return;
+    if (p) m[(row - 1) * size + p - 1] += g;
+    if (q) m[(row - 1) * size + q - 1] -= g;
+  }
+
+  /** A transistor becomes resistors, controlled sources and current sources that match it at the present voltages. */
+  private transistor(e: Extract<Element, { kind: "transistor" }>, ube: number, ubc: number, a: Float64Array, x: Float64Array): void {
+    const { is, forward, reverse } = TRANSISTOR;
+    const exps = [Math.exp(ube / VT), Math.exp(ubc / VT)];
+    const [gf, gr] = exps.map((exp) => (is * exp) / VT + GMIN);
+    const [ahead, back] = exps.map((exp) => is * (exp - 1));
+    const share = 1 + 1 / reverse;
+    // collector and base current as: conductance × voltage + what is left
+    const collector = e.sign * (ahead - back * share - gf * ube + gr * share * ubc);
+    const base = e.sign * (ahead / forward + back / reverse - (gf / forward) * ube - (gr / reverse) * ubc);
+    const rows: [number, number, number, number][] = [
+      [e.c, gf, -gr * share, collector],
+      [e.b, gf / forward, gr / reverse, base],
+      [e.e, -gf * (1 + 1 / forward), gr * (share - 1 / reverse), -collector - base],
+    ];
+    for (const [row, fromEmitter, fromCollector, rest] of rows) {
+      this.transfer(a, row, e.b, e.e, fromEmitter);
+      this.transfer(a, row, e.b, e.c, fromCollector);
+      if (row) x[row - 1] -= rest;
+    }
+  }
+
+  private inject(b: Float64Array, from: number, to: number, amps: number): void {
+    if (from) b[from - 1] -= amps;
+    if (to) b[to - 1] += amps;
+  }
+
+  /** Solves for the end of a time step of `seconds`. The charge of the capacitors stays as it is. */
+  solve(seconds = INSTANT): Solution {
+    const { nets, elements } = this.netlist;
+    const { a, base, fixed, x, diode, junction, solution } = this;
+    const { volts, currents, limited } = solution;
+    const used = this.plan.used;
+
+    // everything that is linear does not change while iterating
+    for (let i = 0; i < used.length; i++) base[used[i]] = 0;
+    fixed.fill(0);
+    for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);
+    for (const e of elements) {
+      if (e.broken) continue;
+      if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);
+      else if (e.kind === "switch") {
+        if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);
+      } else if (e.kind === "source") {
+        // one with a limit changes its behaviour while iterating
+        if (e.limit !== undefined) continue;
+        this.conductance(base, e.plus, e.minus, 1 / e.ohms);
+        this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);
+      } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);
+      else if (e.kind === "capacitor") {
+        // backward Euler: a resistor and a current source that hold the last charge
+        this.conductance(base, e.a, e.b, e.farads / seconds);
+        this.inject(fixed, e.b, e.a, (e.farads / seconds) * e.volts);
+      }
+    }
+
+    let iterations = 0;
+    let converged = this.iterate(0);
+    iterations += this.iterations;
+    if (!converged && elements.some((e) => e.kind === "transistor")) {
+      converged = this.creep();
+      iterations += this.iterations;
+    }
+
 
     for (let i = 0; i < elements.length; i++) {
       const e = elements[i];
@@ -204,6 +337,7 @@ export class Solver {
           : (e.volts - v) / e.ohms;
       }
       else if (e.kind === "current") currents[i] = e.amps;
+      else if (e.kind === "transistor") currents[i] = transistorCurrents(e.sign, volts[e.c], volts[e.b], volts[e.e]).collector;
       else if (e.kind === "capacitor") currents[i] = (e.farads / seconds) * (volts[e.a] - volts[e.b] - e.volts);
       else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);
     }
