@@ -38,7 +38,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Undo, redo | `Cmd/Ctrl+Z`, with `Shift` for redo |
 | Diode, transistors | The ring marks the cathode of a diode; a transistor shows C, B and E below its legs |
 | Light sensor | Select it and move **Light**: its resistance goes from 1 MΩ (dark) to 200 Ω (bright) |
-| Schematic | The view at the bottom right draws the circuit diagram by itself: plus above, 0 V below. Click a part to select it, **⤢** makes it larger, the box **Schematic** hides it |
+| Schematic | The view at the bottom right draws the circuit diagram by itself: plus above, 0 V below. Click a part to select it, drag its top left corner to resize it, **⤢** fills the whole board; zoom and move the plan like the board, double click shows all of it again; the box **Schematic** hides it |
 | Samples | **Samples…**, the footer says what to try |
 | Switch, button | Click the switch, hold the red cap of the button |
 | Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, set volts per division in the panel |

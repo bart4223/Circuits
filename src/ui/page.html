@@ -141,10 +141,14 @@
   body.modern #board { border-radius:14px; }
   #schematic { position:absolute; right:10px; bottom:10px; width:340px; max-height:55%; display:flex; flex-direction:column; padding:6px 8px 8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgb(0 0 0 / .2); }
   #schematic[hidden], #schematic.nothing { display:none; }
-  #schematic.large { width:min(760px, calc(100% - 20px)); max-height:calc(100% - 20px); z-index:2; }
-  #schematic .title { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600; }
+  #schematic.large { width:calc(100% - 20px); height:calc(100% - 20px); max-height:none; z-index:2; }
+  #schematic.sized { max-height:calc(100% - 20px); }
+  main:has(#inspector:not([hidden])) #schematic.large { right:auto; left:10px; width:calc(100% - 270px); }
+  #schematic.sized svg, #schematic.large svg { flex:1; height:100%; }
+  #schematic .grip { position:absolute; left:0; top:0; width:14px; height:14px; cursor:nwse-resize; touch-action:none; border-radius:8px 0 0 0; background:linear-gradient(135deg, var(--accent) 0 45%, transparent 45%); }
+  #schematic .title { padding-left:8px; display:flex; gap:8px; align-items:center; font-size:12px; font-weight:600; }
   #schematic .title button { padding:0 6px; }
-  #schematic svg { width:100%; min-height:0; align-self:center; }
+  #schematic svg { width:100%; min-height:0; cursor:grab; touch-action:none; user-select:none; }
   #schematic path { fill:none; stroke:var(--ink); stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
   #schematic .dots circle { fill:var(--ink); }
   #schematic text { fill:var(--ink); font-size:10px; }
@@ -212,6 +216,7 @@
   </svg>
   <p id="empty" hidden>The board is empty. Add a module above.</p>
   <section id="schematic" aria-label="Schematic">
+    <div class="grip" title="Drag to resize"></div>
     <div class="title"><span>Schematic</span><button id="enlarge" title="Larger or smaller">⤢</button></div>
     <svg></svg>
   </section>

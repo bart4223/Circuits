@@ -104,6 +104,7 @@ Question: do plugging and wiring work together?
 - [x] Sample: blinking circuit with two transistors
 - [x] Further samples: rectifier, transistor switch, night light
 - [x] Schematic of the circuit as a small view in the corner, drawn from the wiring
+- [x] The view can be resized freely, the plan inside zoomed and moved
 - [ ] Test diode, transistors, light sensor, the new samples and the schematic in the Mac app
 
 ## Phase 8 – ICs  (open)

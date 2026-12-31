@@ -10,6 +10,7 @@ import { History } from "../core/history.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
 import { schematic } from "../core/schematic.ts";
 import { schematicMarkup } from "./schematicview.ts";
+import { schematicPanel } from "./schematicpanel.ts";
 import type { Request } from "../core/protocol.ts";
 import { SAMPLES } from "../core/samples.ts";
 import type { State } from "../core/simulation.ts";
@@ -34,11 +35,7 @@ function drawSchematic() {
   if (drawn !== board) {
     drawn = board;
     const layout = schematic(circuitOf(board));
-    const svg = diagram.querySelector("svg")!;
-    svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
-    // no larger than drawn, a small circuit would look huge
-    svg.style.maxWidth = `${layout.width * 1.2}px`;
-    svg.innerHTML = schematicMarkup(layout, board.modules);
+    fillSchematic(layout.width, layout.height, schematicMarkup(layout, board.modules));
     diagram.classList.toggle("nothing", !layout.symbols.length);
   }
   const chosen = selected && "module" in selected ? selected.module : undefined;
@@ -48,15 +45,8 @@ function drawSchematic() {
   }
 }
 
-diagram.addEventListener("click", (event) => {
-  const target = event.target as Element;
-  if (target.closest("#enlarge")) {
-    diagram.classList.toggle("large");
-    return;
-  }
-  const part = target.closest<SVGGElement>("[data-part]");
-  if (!part) return;
-  selected = { module: part.dataset.part! };
+const fillSchematic = schematicPanel(diagram, (id) => {
+  selected = { module: id };
   draw();
 });
 
