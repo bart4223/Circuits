@@ -122,3 +122,36 @@ test("the sockets of a supply can move to its left side", () => {
   }
   assert.deepEqual(check(stringify(left, "x")).file!.board, left);
 });
+
+test("the measured series and parallel circuits obey the rules of their hints", () => {
+  const read = (id: string) => {
+    const state = run(sample(id));
+    assert.deepEqual(state.warnings, []);
+    return ["dmm1", "dmm2", "dmm3", "dmm4"].map((meter) => {
+      const { volts, current } = state.modules[meter];
+      const amps = SAMPLES.find((s) => s.id === id)!.board.modules.find((m) => m.id === meter)!.settings.mode === "amps";
+      return amps ? current : volts[0] - volts[1];
+    });
+  };
+  const [i, u1, u2, u] = read("series-measured");
+  near(i, 9 / 3200);
+  near(u1, 1000 * i);
+  near(u2, 2200 * i);
+  near(u, u1 + u2);
+  const [total, i1, i2, across] = read("parallel-measured");
+  near(i1, across / 1000);
+  near(i2, across / 2200);
+  near(total, i1 + i2);
+});
+
+test("the ohmmeter samples show each resistor and both together", () => {
+  for (const [id, total] of [["series-ohms", 3200], ["parallel-ohms", 1 / (1 / 1000 + 1 / 2200)]] as const) {
+    const state = run(sample(id));
+    assert.deepEqual(state.warnings, []);
+    const ohms = ["dmm1", "dmm2", "dmm3"].map((meter) => {
+      const { volts, current } = state.modules[meter];
+      return (volts[0] - volts[1]) / -current;
+    });
+    [1000, 2200, total].forEach((expected, i) => assert.ok(Math.abs(Math.abs(ohms[i]) - expected) < 1, `${id}: ${ohms[i]} instead of ${expected}`));
+  }
+});

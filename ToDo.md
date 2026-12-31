@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–4 and 10 done, Phase 5 in test
+# Circuits – ToDo (Bart4223) · Phases 0–5 and 10 done, Phase 6 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -74,7 +74,7 @@ Question: do plugging and wiring work together?
 - [x] Adjustable wire thickness
 - [x] Test plugging, moving and wiring in the Mac app
 
-## Phase 5 – Bench instruments  (in test)
+## Phase 5 – Bench instruments  (done)
 
 - [x] Power supply: voltage, current limit (CC), on/off, with knobs
 - [x] Buttons for common voltages
@@ -83,7 +83,9 @@ Question: do plugging and wiring work together?
 - [x] Battery: 1.5 V, 4.5 V, 9 V, breaks when shorted
 - [x] Multimeter: volts, amps (with fuse), ohms, wired with two leads
 - [x] Samples "Measuring", "Current limit" and "On battery"
-- [ ] Test supply, battery and multimeter in the Mac app
+- [x] Samples for series and parallel circuit with all readings
+- [x] Samples for series and parallel resistance with the ohmmeter
+- [x] Test supply, battery and multimeter in the Mac app
 
 ## Phase 6 – Time  (open)
 - [ ] Capacitor, switch, push button

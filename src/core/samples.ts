@@ -34,6 +34,13 @@ const feed = (from: number, to: number): [string, string, string][] =>
 
 const named = (module: BoardModule, label: string): BoardModule => ({ ...module, label });
 
+/** A meter above the breadboard with VΩA on the left, so that plus comes from the left. */
+const meter = (id: string, label: string, x: number, mode = "volts") =>
+  named(part(id, "meter", x, -8, { mode, swapped: true }), label);
+
+/** Straight leads are easier to follow. */
+const lead = (from: string, to: string, color: string): [string, string, string, Bend] => [from, to, color, [0, 0]];
+
 const light = (ohms: number, on = true): Board =>
   board(
     [
@@ -57,6 +64,78 @@ export const SAMPLES: Sample[] = [
         named(plug("d1", "led", "d", 9), "First"), named(plug("d2", "led", "c", 11), "Second"),
       ],
       [...RAILS, ...feed(5, 13)],
+    ),
+  },
+  {
+    id: "series-measured", name: "Series circuit, measured",
+    hint: "One current flows everywhere, the voltages add up: U1 + U2 = U. Try other values for R1 and R2.",
+    board: board(
+      [
+        named(supply, "Power"), breadboard,
+        named(plug("r1", "resistor", "c", 8, { ohms: 1000 }), "R1"), named(plug("r2", "resistor", "c", 18, { ohms: 2200 }), "R2"),
+        meter("dmm1", "I", 12, "amps"), meter("dmm2", "U1", 19), meter("dmm3", "U2", 29), meter("dmm4", "U", 36),
+      ],
+      [
+        ...RAILS, lead("bb1.tp3", "dmm1.v", "red"), lead("dmm1.com", "bb1.a8", "red"),
+        ["bb1.a12", "bb1.a18", "green"], ["bb1.a22", "bb1.tn22", "blue"],
+        lead("dmm2.v", "bb1.b8", "yellow"), lead("dmm2.com", "bb1.b12", "black"),
+        lead("dmm3.v", "bb1.b18", "orange"), lead("dmm3.com", "bb1.b22", "black"),
+        ["dmm4.v", "dmm1.com", "violet", [0, 3]], lead("dmm4.com", "bb1.tn28", "black"),
+      ],
+    ),
+  },
+  {
+    id: "parallel-measured", name: "Parallel circuit, measured",
+    hint: "Both resistors get the same voltage, the currents add up: I1 + I2 = I. Try other values for R1 and R2.",
+    board: board(
+      [
+        named(supply, "Power"), breadboard,
+        named(plug("r1", "resistor", "c", 8, { ohms: 1000 }), "R1"), named(plug("r2", "resistor", "c", 18, { ohms: 2200 }), "R2"),
+        meter("dmm1", "I", 12, "amps"), meter("dmm2", "I1", 19, "amps"), meter("dmm3", "I2", 29, "amps"), meter("dmm4", "U", 36),
+      ],
+      [
+        ["psu1.plus", "dmm1.v", "red"], lead("dmm1.com", "bb1.tp3", "red"), ["psu1.minus", "bb1.tn1", "blue"],
+        lead("bb1.tp8", "dmm2.v", "yellow"), lead("dmm2.com", "bb1.a8", "yellow"),
+        lead("bb1.tp18", "dmm3.v", "orange"), lead("dmm3.com", "bb1.a18", "orange"),
+        ["bb1.a12", "bb1.tn12", "blue"], ["bb1.a22", "bb1.tn22", "blue"],
+        lead("dmm4.v", "bb1.tp27", "violet"), lead("dmm4.com", "bb1.tn28", "black"),
+      ],
+    ),
+  },
+  {
+    id: "series-ohms", name: "Series resistance, ohmmeter",
+    hint: "In series the resistances add up: R = R1 + R2. No supply: ohms are measured without power.",
+    board: board(
+      [
+        breadboard,
+        named(plug("r1", "resistor", "c", 4, { ohms: 1000 }), "R1"), named(plug("r2", "resistor", "c", 11, { ohms: 2200 }), "R2"),
+        named(plug("r3", "resistor", "c", 18, { ohms: 1000 }), "R1"), named(plug("r4", "resistor", "c", 24, { ohms: 2200 }), "R2"),
+        meter("dmm1", "R1", 15, "ohms"), meter("dmm2", "R2", 22, "ohms"), meter("dmm3", "R1 + R2", 32, "ohms"),
+      ],
+      [
+        lead("dmm1.v", "bb1.a4", "red"), lead("dmm1.com", "bb1.a8", "black"),
+        lead("dmm2.v", "bb1.a11", "red"), lead("dmm2.com", "bb1.a15", "black"),
+        lead("dmm3.v", "bb1.a18", "red"), lead("dmm3.com", "bb1.a28", "black"),
+        ["bb1.b22", "bb1.b24", "green"],
+      ],
+    ),
+  },
+  {
+    id: "parallel-ohms", name: "Parallel resistance, ohmmeter",
+    hint: "In parallel the total is smaller than each resistor: 1/R = 1/R1 + 1/R2. No supply: ohms are measured without power.",
+    board: board(
+      [
+        breadboard,
+        named(plug("r1", "resistor", "c", 4, { ohms: 1000 }), "R1"), named(plug("r2", "resistor", "c", 11, { ohms: 2200 }), "R2"),
+        named(plug("r3", "resistor", "c", 18, { ohms: 1000 }), "R1"), named(plug("r4", "resistor", "c", 24, { ohms: 2200 }), "R2"),
+        meter("dmm1", "R1", 15, "ohms"), meter("dmm2", "R2", 22, "ohms"), meter("dmm3", "R1 || R2", 29, "ohms"),
+      ],
+      [
+        lead("dmm1.v", "bb1.a4", "red"), lead("dmm1.com", "bb1.a8", "black"),
+        lead("dmm2.v", "bb1.a11", "red"), lead("dmm2.com", "bb1.a15", "black"),
+        lead("dmm3.v", "bb1.a18", "red"), lead("dmm3.com", "bb1.a22", "black"),
+        ["bb1.b18", "bb1.b24", "green", [0, -2.5]], ["bb1.b22", "bb1.b28", "yellow", [0, -1]],
+      ],
     ),
   },
   {
