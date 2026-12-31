@@ -142,7 +142,12 @@ Question: do plugging and wiring work together?
 - [x] Colour of the buzzer
 - [x] Test in the Mac app
 
-## Phase 12 – Wiki  (open)
+## Phase 12 – Misc  (open)
+- [ ] Speaker (8 Ω): sounds as loud and as shaped as its signal, burns out with too much power
+- [ ] Audio amplifier LM386 (gain 20, 200 with a capacitor)
+- [ ] Sample: generator, volume potentiometer, LM386, speaker and scope
+
+## Phase 13 – Wiki  (open)
 - [ ] One short GIF per phase, GitHub wiki
 - [ ] `tools/make_gifs.py` kept in the project
 
