@@ -63,6 +63,10 @@ export function pinPosition(module: BoardModule, name: string): { x: number; y: 
   const type = CATALOG[module.type];
   const index = type.pins.findIndex((p) => p.name === name);
   if (index < 0) throw new Error(`${module.id} has no pin ${name}`);
+  const k = scaleOf(module);
+  // a scope arranges its three sockets itself, it stands upright
+  const own = type.arrange?.(module.settings)[index];
+  if (own) return { x: module.x + own.x * k, y: module.y + own.y * k };
   // the two sockets of an instrument can trade places
   const pin = type.pins[module.settings.swapped ? 1 - index : index];
   const { width: w, height: h } = type;
@@ -73,7 +77,6 @@ export function pinPosition(module: BoardModule, name: string): { x: number; y: 
     [w - pin.x, h - pin.y],
     [pin.y, w - pin.x],
   ][module.rotation];
-  const k = scaleOf(module);
   return { x: module.x + x * k, y: module.y + y * k };
 }
 

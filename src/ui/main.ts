@@ -12,7 +12,7 @@ import { BULBS, PAINTS, SOUNDS } from "../core/devices.ts";
 import { speaker } from "./sound.ts";
 import type { DarkMode, Host } from "../core/console.ts";
 import { consoleView } from "./console.ts";
-import { FORWARD_VOLTS, LED_COLORS, RED_LED, isHex, ledColor } from "../core/led.ts";
+import { FORWARD_VOLTS, LED_COLORS, RED_LED, isHex, ledColor, TRACE_COLORS } from "../core/led.ts";
 import { schematic } from "../core/schematic.ts";
 import { schematicMarkup } from "./schematicview.ts";
 import { schematicPanel } from "./schematicpanel.ts";
@@ -332,7 +332,7 @@ function setRange(id: string, range: number) {
 // ---- inspector ----
 
 /** The colour wheel next to the usual colours. */
-function colorWheel(what: "wire" | "color" | "paint", value: number | string): string {
+function colorWheel(what: "wire" | "color" | "paint" | "trace1" | "trace2", value: number | string): string {
   const own = isHex(value);
   return `<label class="swatch pick${own ? " chosen" : ""}" style="--own:${own ? value : "transparent"}" title="Any colour"><input type="color" data-pick="${what}" value="${own ? value : "#808080"}" aria-label="Any colour"></label>`;
 }
@@ -342,8 +342,10 @@ function colorWheel(what: "wire" | "color" | "paint", value: number | string): s
  * would close the colour window of the system.
  */
 function bindPicker() {
-  const input = inspector.querySelector<HTMLInputElement>("[data-pick]");
-  if (!input) return;
+  for (const input of inspector.querySelectorAll<HTMLInputElement>("[data-pick]")) bindWheel(input);
+}
+
+function bindWheel(input: HTMLInputElement) {
   const what = input.dataset.pick!;
   const apply = () => {
     if (!selected) return false;
@@ -352,7 +354,7 @@ function bindPicker() {
     else board = setSetting(board, selected.module, what, color);
     input.parentElement!.classList.add("chosen");
     input.parentElement!.style.setProperty("--own", color);
-    for (const swatch of inspector.querySelectorAll("button.swatch")) swatch.setAttribute("aria-pressed", "false");
+    for (const swatch of input.closest(".row")!.querySelectorAll("button.swatch")) swatch.setAttribute("aria-pressed", "false");
     drawBoard();
     return true;
   };
@@ -482,6 +484,12 @@ function inspect() {
   if ("paint" in CATALOG[module.type].settings) {
     settings += `<div class="row">${PAINTS.map((c) => `<button class="swatch ${c}" data-paint="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === module.settings.paint}"></button>`).join("")}${colorWheel("paint", module.settings.paint as string)}</div>`;
   }
+  if (module.type === "scope") {
+    for (const n of [1, 2]) {
+      const key = `trace${n}` as "trace1" | "trace2";
+      settings += `<div class="row">CH${n} ${Object.entries(TRACE_COLORS).map(([c, hex]) => `<button class="swatch" style="background:${hex}" data-trace="${key} ${c}" aria-label="CH${n} ${c}" title="${c}" aria-pressed="${c === module.settings[key]}"></button>`).join("")}${colorWheel(key, module.settings[key] as string)}</div>`;
+    }
+  }
   if ("size" in CATALOG[module.type].settings) {
     settings += `<label class="row">Size <select id="size">${SIZES.map((v) => `<option value="${v}"${v === module.settings.size ? " selected" : ""}>${v * 100} %</option>`).join("")}</select></label>`;
   }
@@ -489,7 +497,7 @@ function inspect() {
   if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
   inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
     <label class="row">Name <input id="label" maxlength="${LABEL_LENGTH}" size="16" placeholder="${module.id}"></label>${settings}<dl id="readings"></dl>
-    ${"swapped" in CATALOG[module.type].settings ? `<div class="row"><button data-do="swap" title="Let the two sockets trade places">⇄ Swap sockets</button>${"left" in CATALOG[module.type].settings ? `<button data-do="side">Sockets ${module.settings.left ? "right" : "left"}</button>` : ""}</div>` : ""}
+    ${"swapped" in CATALOG[module.type].settings ? `<div class="row"><button data-do="swap" title="Let the two sockets trade places">⇄ Swap ${module.type === "scope" ? "CH1 and CH2" : "sockets"}</button>${"left" in CATALOG[module.type].settings ? `<button data-do="side">${module.type === "scope" ? "GND" : "Sockets"} ${module.settings.left ? "right" : "left"}</button>` : ""}</div>` : ""}
     <div class="row">${holes || CATALOG[module.type].upright ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
   const label = $<HTMLInputElement>("label");
   label.value = module.label ?? "";
@@ -618,6 +626,10 @@ inspector.addEventListener("click", (event) => {
   else if (button.dataset.paint && "module" in selected) {
     // only the drawing changes, the circuit stays the same
     commit(setSetting(board, selected.module, "paint", button.dataset.paint), false);
+  }
+  else if (button.dataset.trace && "module" in selected) {
+    const [key, color] = button.dataset.trace.split(" ");
+    commit(setSetting(board, selected.module, key, color), false);
   }
   else if (button.dataset.do === "rotate" && "module" in selected) commit(rotateModule(board, selected.module));
   else if (button.dataset.do === "replace" && "module" in selected) send({ type: "replace", id: selected.module });

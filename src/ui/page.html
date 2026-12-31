@@ -121,12 +121,13 @@
   .mode.active path { stroke:#fff; }
   .tube { fill:#10231c; stroke:#000; } #board .legend { fill:#9fc7b2; font-size:10px; }
   .graticule { fill:none; stroke:#2f5244; stroke-width:1; } .zero { stroke:#7fa894; stroke-width:1; }
-  .trace { fill:none; stroke-width:2; stroke-linejoin:round; pointer-events:none; } .trace.one { stroke:#ffd21f; } .trace.two { stroke:#45d5ff; }
-  .legend .one { fill:#ffd21f; } .legend .two { fill:#45d5ff; }
+  .trace { fill:none; stroke-width:2; stroke-linejoin:round; pointer-events:none; } .trace.one { stroke:var(--ch1); } .trace.two { stroke:var(--ch2); }
+  .legend .one { fill:var(--ch1); } .legend .two { fill:var(--ch2); }
   .channel-switch { cursor:pointer; } .channel-switch rect { stroke-width:1.5; }
-  .channel-switch.one rect, .pin.channel.one:not(.off):not(:hover):not(.from) { fill:#ffd21f; }
-  .channel-switch.two rect, .pin.channel.two:not(.off):not(:hover):not(.from) { fill:#45d5ff; }
+  .channel-switch.one rect, .pin.channel.one:not(.off):not(:hover):not(.from) { fill:var(--ch1); }
+  .channel-switch.two rect, .pin.channel.two:not(.off):not(:hover):not(.from) { fill:var(--ch2); }
   #board .channel-switch .sign { fill:#1c1c1e; }
+  #board .channel-switch.one:not(.off) .sign { fill:var(--ink1); } #board .channel-switch.two:not(.off) .sign { fill:var(--ink2); }
   .channel-switch.off rect { fill:transparent; stroke:var(--ink); opacity:.45; } #board .channel-switch.off .sign { fill:var(--ink); opacity:.45; }
   .symbol { fill:none; stroke:var(--muted); stroke-width:2; stroke-linejoin:round; pointer-events:none; }
   .no-symbols .symbol { display:none; }
@@ -141,6 +142,13 @@
   .pin.hole.strip { fill:var(--accent); }
   .pin.hole:hover, .pin.hole.from { fill:var(--warn); }
   .trough { fill:var(--board); stroke:var(--line); }
+  .rail-back { display:none; stroke:#f4f5f7; stroke-width:7; }
+  /* a painted breadboard: rails keep their colour on a light strip, holes and print stay readable */
+  .module.board:not(.paint-grey) .rail-back { display:inline; }
+  .module.board:not(.paint-grey) .trough { fill:rgb(0 0 0 / .18); }
+  #board .module.board.shade .print { fill:#fff; } #board .module.board.bright .print { fill:#1c1c1e; }
+  .module.board.shade .pin.hole:not(.strip):not(:hover):not(.from) { fill:#e4e6ea; }
+  .module.board.bright .pin.hole:not(.strip):not(:hover):not(.from) { fill:#444; }
   .rail { stroke-width:2; } .rail.positive { stroke:#d9342b; } .rail.negative { stroke:#0a66d0; }
   #board .print { fill:var(--muted); font-size:10px; }
   .seated:not(.selected):not(:hover):not(.labelled) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
@@ -167,6 +175,20 @@
   .module.paint-own .case, .module.paint-own .base { fill:var(--paint); } .module.cap-own .press circle { fill:var(--paint); stroke:#222; }
   .surround { fill:#2c2e34; stroke:#8a8d96; stroke-width:3; } .cone { fill:#43464f; stroke:#1c1d22; stroke-width:1.5; } .dome { fill:#6b6f7a; stroke:#1c1d22; }
   .module.broken .cone, .module.broken .dome { fill:#4a3a2a; }
+  .module.paint-red .cell { fill:#c0392f; } .module.paint-orange .cell { fill:#f0932b; } .module.paint-yellow .cell { fill:#f2c94c; }
+  .module.paint-green .cell { fill:#2c7d45; } .module.paint-blue .cell { fill:#2a62b5; } .module.paint-black .cell { fill:#15161a; }
+  /* the potentiometer is blue as it comes */
+  .module.paint-grey .pot { fill:#8d929d; } .module.paint-red .pot { fill:#c0392f; } .module.paint-orange .pot { fill:#f0932b; } .module.paint-yellow .pot { fill:#f2c94c; }
+  .module.paint-green .pot { fill:#2c7d45; } .module.paint-black .pot { fill:#2b2d33; } .module.paint-own .pot { fill:var(--paint); }
+  .module.broken .pot { fill:#4a3a2a; }
+  .dial.one .knob circle { stroke:var(--ch1); stroke-width:3; } .dial.two .knob circle { stroke:var(--ch2); stroke-width:3; }
+  .module.paint-own .cell { fill:var(--paint); } .module.broken .cell { fill:#2a1d14; }
+  #board .module.shade > g:not(.caution) > text:not(.legend), #board .module.shade .channel-switch.off .sign { fill:#fff; }
+  /* light cases keep dark print, also in the dark look */
+  #board .module.bright > g:not(.caution) > text:not(.legend), #board .module.bright .channel-switch.off .sign { fill:#1c1c1e; }
+  .module.bright .symbol, .module.bright .channel-switch.off rect { stroke:#1c1c1e; }
+  #board .module.shade.limited > g > text.display.second { fill:#ffd21f; }
+  .module.shade .symbol, .module.shade .channel-switch.off rect { stroke:#fff; }
   .shaft-plate { fill:#c9ccd4; stroke:#777; stroke-width:1.5; } .rotor path { stroke:#555; stroke-width:5; stroke-linecap:round; } .rotor circle { fill:#d9342b; } .shaft { fill:#777; stroke:#333; }
   .caution { display:none; pointer-events:none; } .module.overloaded .caution { display:inline; animation:blink 1s steps(2, start) infinite; }
   .caution path { fill:#ffb02e; stroke:#7a4a00; stroke-width:1.5; stroke-linejoin:round; } #board .caution text { fill:#000; font-size:11px; font-weight:800; }
@@ -298,7 +320,7 @@
       <dt>switch</dt><dd>pins <code>a</code>, <code>b</code> · <code>closed</code></dd>
       <dt>button</dt><dd>pins <code>a</code>, <code>b</code>, closed while held</dd>
       <dt>generator</dt><dd>pins <code>out</code>, <code>gnd</code> · <code>wave</code> square, sine, triangle, <code>hz</code> 0.1 to 10000000, <code>amplitude</code>, <code>offset</code>, <code>on</code>, <code>swapped</code>, <code>left</code></dd>
-      <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 1e-7 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division, <code>on1</code>, <code>on2</code> show a channel</dd>
+      <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 1e-7 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division, <code>on1</code>, <code>on2</code> show a channel, <code>trace1</code>, <code>trace2</code> its colour</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>ldr</dt><dd>pins <code>a</code>, <code>b</code> · <code>light</code> 0 (dark, 1 MΩ) to 100 (bright, 200 Ω), <code>watts</code></dd>
       <dt>diode</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>reverseVolts</code> 1 to 100</dd>

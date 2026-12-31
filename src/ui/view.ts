@@ -1,6 +1,6 @@
 import { pinPosition, scaleOf, sizeOf, type BoardModule } from "../core/board.ts";
-import { isHex } from "../core/led.ts";
-import { CATALOG, CELLS, COLUMNS, ROWS, TIMEBASES, WAVES, isPolar, rangeLimits, rangeOf, type Cell } from "../core/catalog.ts";
+import { isHex, TRACE_COLORS } from "../core/led.ts";
+import { CATALOG, CELLS, COLUMNS, ROWS, TIMEBASES, WAVES, isPolar, rangeLimits, rangeOf, type Cell, VDIVS } from "../core/catalog.ts";
 import { GATE_KINDS } from "../core/chips.ts";
 import { BULBS, type Bulb } from "../core/devices.ts";
 import { colorRings } from "../core/colorcode.ts";
@@ -47,6 +47,15 @@ const SYMBOLS: Record<string, string> = {
   motor: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M12 14 V6 L16 11 L20 6 V14",
   ground: "M16 0 V8 M6 8 H26 M10 13 H22 M14 18 H18",
 };
+/** Clicks from one scale of a scope channel to the next, the largest one at the left. */
+function vdivKnob() {
+  const steps = [...VDIVS].reverse();
+  return {
+    toTurn: (v: number) => steps.filter((s) => s > v).length / (steps.length - 1),
+    fromTurn: (t: number) => steps[Math.round(t * (steps.length - 1))],
+  };
+}
+
 
 /** How a knob turns a setting: from 0 at its left stop to 1 at its right one. */
 export const KNOBS = {
@@ -56,6 +65,9 @@ export const KNOBS = {
     toTurn: (v: number) => TIMEBASES.filter((t) => t < v).length / (TIMEBASES.length - 1),
     fromTurn: (t: number) => TIMEBASES[Math.round(t * (TIMEBASES.length - 1))],
   },
+  // to the right the curve grows, so fewer volts make a division
+  vdiv1: vdivKnob(),
+  vdiv2: vdivKnob(),
   // turns through the range that is chosen, Hz, kHz or MHz
   hz: {
     toTurn: (v: number) => {
@@ -187,6 +199,15 @@ function artwork(module: BoardModule): string {
   return `<line class="leg" x1="20" y1="0" x2="20" y2="18"/><path class="earth" d="M6 18 H34 M11 25 H29 M16 32 H24"/>`;
 }
 
+/** How bright a colour like #ff8800 looks, from 0 to 255. */
+const brightness = (hex: string) => [1, 3, 5].reduce((sum, i, n) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][n], 0);
+
+/** On a dark case the print is white, on another painted one it stays dark, grey keeps the look's own. */
+function printShade(chosen: string): string {
+  if (chosen === "grey") return "";
+  return ["red", "green", "blue", "black"].includes(chosen) || (isHex(chosen) && brightness(chosen) < 150) ? " shade" : " bright";
+}
+
 function breadboardMarkup(module: BoardModule): string {
   const type = CATALOG[module.type];
   const w = type.width * UNIT;
@@ -194,7 +215,8 @@ function breadboardMarkup(module: BoardModule): string {
   const rails = Object.entries({ tp: -11, tn: 11, bp: -11, bn: 11 }).map(([rail, offset]) => {
     const y = ROWS[rail as keyof typeof ROWS] * UNIT;
     const plus = rail.endsWith("p");
-    return `<path class="rail ${plus ? "positive" : "negative"}" d="M${UNIT - 8} ${y + offset} H${COLUMNS * UNIT + 8}"/>
+    const line = `d="M${UNIT - 8} ${y + offset} H${COLUMNS * UNIT + 8}"`;
+    return `<path class="rail-back" ${line}/><path class="rail ${plus ? "positive" : "negative"}" ${line}/>
       <text class="print" x="7" y="${y + 4}">${plus ? "+" : "−"}</text>`;
   }).join("");
   const letters = [..."abcdefghij"].map((row) => `<text class="print" x="7" y="${ROWS[row as keyof typeof ROWS] * UNIT + 4}">${row}</text>`).join("");
@@ -202,7 +224,10 @@ function breadboardMarkup(module: BoardModule): string {
     .map((n) => `<text class="print" x="${n * UNIT}" y="${ROWS.a * UNIT - 14}">${n}</text><text class="print" x="${n * UNIT}" y="${ROWS.j * UNIT + 22}">${n}</text>`).join("");
   const holes = type.pins.map((pin) =>
     `<circle class="pin hole" data-pin="${module.id}.${pin.name}" cx="${pin.x * UNIT}" cy="${pin.y * UNIT}" r="3.5"><title>${module.id}.${pin.name}</title></circle>`).join("");
-  return `<g class="module" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+  const chosen = String(module.settings.paint);
+  const paint = isHex(chosen) ? "own" : chosen;
+  const tint = isHex(chosen) ? ` style="--paint:${chosen}"` : "";
+  return `<g class="module board paint-${paint}${printShade(chosen)}" data-id="${module.id}"${tint} transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     <rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>
     <rect class="case" width="${w}" height="${h}" rx="8"/>
     <rect class="trough" x="14" y="${ROWS.e * UNIT + 18}" width="${w - 28}" height="${(ROWS.f - ROWS.e) * UNIT - 36}" rx="4"/>
@@ -326,7 +351,13 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     face = `<text x="120" y="19">Oscilloscope</text><rect class="tube" x="20" y="28" width="200" height="160" rx="3"/>
       <path class="graticule" d="${lines}"/><path class="zero" d="M20 ${ZERO} h200"/>
       <polyline class="trace one"/><polyline class="trace two"/>
-      ${knob("timebase", Number(timebase), 120, 205)}<text class="print" x="156" y="209">Time/div</text>
+      ${CATALOG.scope.arrange!(module.settings).map((at, i) => {
+        // a knob stands over its socket, the one for the time over GND; a little to the left for its name
+        const x = at.x * UNIT - 8;
+        const n = i < 2 ? i + 1 : 0; // the sockets are CH1, CH2, GND
+        const key = n ? (`vdiv${n}` as "vdiv1" | "vdiv2") : "timebase";
+        return `<g class="dial${n ? ` ${n === 1 ? "one" : "two"}` : ""}">${knob(key, Number(module.settings[key]), x, 205)}</g><text class="print" x="${x + 28}" y="209">${n ? "V/div" : "Time"}</text>`;
+      }).join("")}
       <text class="legend" x="120" y="41">${scopeLegend(module.settings)}</text>`;
   }
   if (module.type === "meter") {
@@ -349,9 +380,17 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   const own = isHex(chosen) ? chosen : undefined;
   const light = lights ? ` ${own ? "own" : chosen}`
     : "paint" in type.settings ? ` ${module.type === "button" ? "cap" : "paint"}-${own ? "own" : chosen}` : "";
-  const tint = !own ? "" : lights ? ` style="--lens:${own};--rim:color-mix(in srgb, ${own} 55%, #000)"` : ` style="--paint:${own}"`;
+  const shade = ["scope", "supply", "battery", "generator"].includes(module.type) ? printShade(chosen) : "";
+  const vars = !own ? [] : lights ? [`--lens:${own}`, `--rim:color-mix(in srgb, ${own} 55%, #000)`] : [`--paint:${own}`];
+  // the colour of a channel goes to its trace, socket, switch and legend, with a sign that can be read on it
+  if (module.type === "scope") for (const n of [1, 2]) {
+    const set = String(module.settings[`trace${n}`]);
+    const color = isHex(set) ? set : TRACE_COLORS[set];
+    vars.push(`--ch${n}:${color}`, `--ink${n}:${brightness(color) < 120 ? "#fff" : "#1c1c1e"}`);
+  }
+  const tint = vars.length ? ` style="${vars.join(";")}"` : "";
   const glow = own && lights ? `<radialGradient id="halo-${module.id}"><stop offset="0" stop-color="${own}" stop-opacity=".9"/><stop offset="1" stop-color="${own}" stop-opacity="0"/></radialGradient>` : "";
-  return `<g class="module${light}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}"${tint} transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+  return `<g class="module${light}${shade}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}"${tint} transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     ${glow}${grab}
     <g transform="scale(${k})">
     <g transform="${turn}">${artwork(module)}</g>

@@ -3,13 +3,13 @@ import { BULBS, PAINTS, SOUNDS } from "./devices.ts";
 import { LABEL_LENGTH, WIRE_COLORS, colorName, WIRE_WIDTHS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
 import { CATALOG, CELLS, METER_MODES, WAVES } from "./catalog.ts";
 import { GATE_KINDS } from "./chips.ts";
-import { LED_COLORS, isHex } from "./led.ts";
+import { LED_COLORS, TRACE_COLORS, isHex } from "./led.ts";
 import type { Settings } from "./module.ts";
 
 /** Allowed values of the settings that are words. */
-export const CHOICES: Record<string, string[]> = { color: LED_COLORS, bulb: Object.keys(BULBS), sound: SOUNDS, paint: PAINTS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES, kind: Object.keys(GATE_KINDS) };
+export const CHOICES: Record<string, string[]> = { trace1: Object.keys(TRACE_COLORS), trace2: Object.keys(TRACE_COLORS), color: LED_COLORS, bulb: Object.keys(BULBS), sound: SOUNDS, paint: PAINTS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES, kind: Object.keys(GATE_KINDS) };
 /** These settings also take a colour of one's own. */
-export const FREE_COLORS = ["color", "paint"];
+export const FREE_COLORS = ["color", "paint", "trace1", "trace2"];
 /** Allowed values of the settings that are numbers. */
 export const LIMITS: Record<string, [number, number]> = {
   ohms: [1, 1e7],

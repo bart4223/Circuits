@@ -146,6 +146,13 @@ Question: do plugging and wiring work together?
 - [x] Speaker (8 Ω): sounds as loud and as shaped as its signal, burns out with too much power
 - [x] Audio amplifier LM386 (gain 20, 200 with a capacitor)
 - [x] Sample: generator, volume potentiometer, LM386, speaker and scope
+- [x] Sockets of the scope can trade places
+- [x] Colour of the scope
+- [x] Colour of the supply and the battery
+- [x] Colour of the breadboard
+- [x] Colours of the two scope channels
+- [x] Colour of the generator and the potentiometer
+- [x] Knobs for the volts per division of CH1 and CH2 on the scope
 - [ ] Test in the Mac app
 
 ## Phase 13 – Wiki  (open)

@@ -41,6 +41,8 @@ export interface ModuleType {
   width: number;
   height: number;
   pins: Pin[];
+  /** Where the pins are with other settings, in the order of `pins`, for more than two sockets that can trade places. */
+  arrange?(settings: Settings): { x: number; y: number }[];
   settings: Settings;
   /** Pins that are connected inside the module, like the rows of a breadboard. */
   strips?: string[][];

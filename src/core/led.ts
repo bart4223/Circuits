@@ -39,3 +39,6 @@ export const DIODE: LedModel = { is: 2.5e-9, n: 1.75, maxCurrent: 0.2 };
 export function ledCurrent(model: LedModel, volts: number): number {
   return model.is * (Math.exp(volts / (model.n * VT)) - 1);
 }
+
+/** The colours a channel of the scope can draw in, all bright enough for its dark screen. */
+export const TRACE_COLORS: Record<string, string> = { yellow: "#ffd21f", cyan: "#45d5ff", green: "#4cd964", red: "#ff5a4d", orange: "#ff9f1a", violet: "#c58bff", white: "#ffffff" };

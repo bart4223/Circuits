@@ -26,7 +26,7 @@ export const POT: ModuleType = {
   height: 2,
   // the wiper comes last: the two ends give the length of the part
   pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],
-  settings: { ohms: 10000, position: 50, watts: 0.25 },
+  settings: { ohms: 10000, position: 50, watts: 0.25, paint: "blue" },
   elements: ([a, b, wiper], s) => {
     const [first, second] = potSections(Number(s.ohms), Number(s.position));
     return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];
@@ -55,7 +55,7 @@ export const SUPPLY: ModuleType = {
   width: 6,
   height: 8,
   pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],
-  settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false, size: 1 },
+  settings: { volts: 9, limit: 1, ohms: 0.5, on: true, paint: "grey", swapped: false, left: false, size: 1 },
   elements: ([plus, minus], s) =>
     [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }],
 };
@@ -74,7 +74,7 @@ export const BATTERY: ModuleType = {
   width: 4,
   height: 6,
   pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],
-  settings: { cell: "9V", swapped: false, size: 1 },
+  settings: { cell: "9V", paint: "grey", swapped: false, size: 1 },
   elements: ([plus, minus], s) => {
     const { volts, ohms } = CELLS[s.cell as Cell];
     return [{ kind: "source", plus, minus, volts, ohms }];
@@ -184,7 +184,7 @@ export const GENERATOR: ModuleType = {
   width: 6,
   height: 9,
   pins: [{ name: "out", x: 6, y: 2 }, { name: "gnd", x: 6, y: 6 }],
-  settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, swapped: false, left: false, size: 1 },
+  settings: { wave: "square", hz: 1, amplitude: 2.5, offset: 2.5, on: true, paint: "grey", swapped: false, left: false, size: 1 },
   elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: 50 }],
   drive: (s, seconds) => (s.on ? wave(String(s.wave), Number(s.hz), Number(s.amplitude), Number(s.offset), seconds) : 0),
   loads: ({ currents }) => [{ what: "current", ratio: Math.abs(currents[0]) / GENERATOR_AMPS }],
@@ -201,7 +201,13 @@ export const SCOPE: ModuleType = {
   height: 12,
   pins: [{ name: "ch1", x: 2, y: 12 }, { name: "ch2", x: 6, y: 12 }, { name: "gnd", x: 10, y: 12 }],
   // on1, on2: whether a channel is shown; its input stays connected either way
-  settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2, on1: true, on2: true, size: 1 },
+  // swapped: CH2 comes before CH1, left: GND is the first socket instead of the last
+  settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2, on1: true, on2: true, trace1: "yellow", trace2: "cyan", paint: "grey", swapped: false, left: false, size: 1 },
+  arrange: ({ swapped, left }) => {
+    const at = (slot: number) => ({ x: 2 + 4 * slot, y: 12 });
+    const first = left ? 1 : 0;
+    return [at(first + (swapped ? 1 : 0)), at(first + (swapped ? 0 : 1)), at(left ? 0 : 2)];
+  },
   elements: ([a, b, gnd]) => [
     { kind: "resistor", a, b: gnd, ohms: METER.inputOhms },
     { kind: "resistor", a: b, b: gnd, ohms: METER.inputOhms },
@@ -274,7 +280,7 @@ export const BREADBOARD: ModuleType = {
   width: COLUMNS + 1,
   height: 19,
   pins: holes,
-  settings: {},
+  settings: { paint: "grey" },
   holes: true,
   strips: [
     ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),

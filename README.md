@@ -33,6 +33,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |
 | Supply on or off | The round button on the supply |
 | Move the view | Drag the empty board, or scroll |
+| Sockets of the scope | **Swap CH1 and CH2** and **GND left/right** in the panel; wires go along |
 | Size of an instrument or the motor | Drag the corner of the selected one, or choose **Size** in the panel |
 | Zoom | Pinch, mouse wheel, **−** **+**, **Fit** |
 | Undo, redo | `Cmd/Ctrl+Z`, with `Shift` for redo |
@@ -43,7 +44,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Chips | **+ 555**, **+ Gates**, **+ Inverters**, **+ Op-amp**, **+ 4017**, **+ 4026**, **+ 7-Segment**: plug them across the trough. Select one for its pins with their voltages; pointing at a pin name explains it |
 | Samples | **Samples…**, the footer says what to try |
 | Switch, button | Click the switch, hold the cap of the button; the panel offers colours for the housing of the switch and the cap of the button |
-| Any colour | Next to the fixed colours of LEDs, 7-segment display, buzzer, motor, switch, button and wires a colour wheel takes any colour; an LED of its own colour has the voltage of the usual LED closest in hue |
+| Any colour | Next to the fixed colours of LEDs, 7-segment display, supply, battery, breadboard, generator, potentiometer, scope and its two channels, buzzer, speaker, motor, switch, button and wires a colour wheel takes any colour; an LED of its own colour has the voltage of the usual LED closest in hue |
 | Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, click CH1 or CH2 to switch a channel off and on, set volts per division in the panel |
 | Generator | Choose the wave and Hz, kHz or MHz on its face, turn frequency and amplitude. Fast signals slow the time down |
 | Time | **Pause**, **Step**, **Real time** or slow motion |

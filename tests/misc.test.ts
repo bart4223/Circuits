@@ -1,7 +1,9 @@
+import { KNOBS } from "../src/ui/view.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Circuit } from "../src/core/netlist.ts";
-import { circuitOf } from "../src/core/board.ts";
+import { circuitOf, pinPosition } from "../src/core/board.ts";
+import { CATALOG } from "../src/core/catalog.ts";
 import { SAMPLES } from "../src/core/samples.ts";
 import { Simulation } from "../src/core/simulation.ts";
 
@@ -82,4 +84,43 @@ test("the loudspeaker sample stands full volume with the gain of 200", () => {
   };
   const state = run(new Simulation(loud), 3, 1e-4);
   assert.deepEqual(state.warnings.filter((w) => /overloaded|burnt|Short/.test(w)), []);
+});
+
+test("the sockets of a scope can trade places", () => {
+  const scope = (settings: Record<string, boolean>) => ({ id: "o", type: "scope", x: 0, y: 0, rotation: 0 as const, settings: { ...CATALOG.scope.settings, ...settings } });
+  const order = (settings: Record<string, boolean>) =>
+    ["ch1", "ch2", "gnd"].sort((a, b) => pinPosition(scope(settings), a).x - pinPosition(scope(settings), b).x).join(" ");
+  assert.equal(order({}), "ch1 ch2 gnd");
+  assert.equal(order({ swapped: true }), "ch2 ch1 gnd");
+  assert.equal(order({ left: true }), "gnd ch1 ch2");
+  assert.equal(order({ swapped: true, left: true }), "gnd ch2 ch1");
+});
+
+test("the scope can be coloured and is bare metal unless said otherwise", () => {
+  assert.equal(CATALOG.scope.settings.paint, "grey");
+});
+
+test("supply and battery can be coloured, grey is how they were", () => {
+  assert.equal(CATALOG.supply.settings.paint, "grey");
+  assert.equal(CATALOG.battery.settings.paint, "grey");
+});
+
+test("the breadboard can be coloured too", () => {
+  assert.equal(CATALOG.breadboard.settings.paint, "grey");
+});
+
+test("each channel of the scope has a colour to choose", () => {
+  assert.equal(CATALOG.scope.settings.trace1, "yellow");
+  assert.equal(CATALOG.scope.settings.trace2, "cyan");
+});
+
+test("generator and potentiometer can be coloured", () => {
+  assert.equal(CATALOG.generator.settings.paint, "grey");
+  assert.equal(CATALOG.pot.settings.paint, "blue");
+});
+
+test("the scale knobs of the scope step through the volts per division, larger curve to the right", () => {
+  assert.equal(KNOBS.vdiv1.fromTurn(0), 10);
+  assert.equal(KNOBS.vdiv1.fromTurn(1), 0.5);
+  assert.equal(KNOBS.vdiv2.fromTurn(KNOBS.vdiv2.toTurn(2)), 2);
 });
