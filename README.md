@@ -6,7 +6,7 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phases 0–8 and 10 done. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–8 and 10 done, Phase 9 in test. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
@@ -49,6 +49,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Save, load | **Save** or `Cmd/Ctrl+S`, **Load** (JSON files) |
 | Edit as text | **Editor**: change the JSON, then **Apply** |
 | Keep the board for the next start | **Restore** (on by default) |
+| Type commands | **Console** or Ctrl+K / ⌘K, see below |
 
 Too much current burns a part out. **Replace** in its inspector brings a new one, so does **Undo**.
 **New**, **Load**, a sample and **Apply** of another circuit ask first if something is not saved.
@@ -81,6 +82,32 @@ feel to the electronics bench, with two differences:
 3. Hold the probes of the **Multimeter** to two pins and read the voltage.
 4. Swap the resistor for a smaller one. The LED gets brighter, or burns out.
 
+### Console
+Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape.
+```
+add supply
+add resistor r1 330
+add led d1 red
+wire psu1.plus r1.a
+wire r1.b d1.anode
+wire d1.cathode psu1.minus
+set psu1.voltage 9v
+measure d1.anode d1.cathode
+```
+| Command | Does |
+|---|---|
+| `add`, `remove`, `name`, `move`, `rotate`, `replace` | Modules; values like `4k7`, `100n`, `2kHz` |
+| `wire`, `unwire` | Wires, with a colour if wanted |
+| `plug r1 c5` | Puts the first leg of a part into a breadboard hole |
+| `set`, `press`, `release` | Values and push buttons |
+| `measure`, `list` | Voltages, modules and wires |
+| `pause`, `run`, `speed 1/10` | Time |
+| `new`, `save`, `load`, `sample`, `undo`, `redo`, `edit`, `fit` | The board and its files |
+
+`help` shows all commands, `help 555` or `help r1` the pins and values of a part. Tab completes, → takes the
+grey suggestion, ↑ and ↓ repeat earlier lines. One table in `src/core/console.ts` is the source for running,
+help, completion and suggestions.
+
 ## Planned use
 - **Board:** drag modules, rotate them, zoom and pan, everything snaps to the grid
 - **Two ways to build:** wire pins directly, or plug parts into a **Breadboard** module with connected hole rows;
@@ -92,16 +119,7 @@ feel to the electronics bench, with two differences:
 - **Wires:** drag from pin to pin, coloured like jumper wires, drawn as splines
 - **Values:** click a part to set it (resistance, capacitance, LED colour); resistors show their colour rings
 - **Undo / Redo** and **New**
-- **Console** with suggestion and Tab completion
-  ```
-  add resistor r1 330
-  add led d1 red
-  wire psu1.plus r1.a
-  wire r1.b d1.anode
-  wire d1.cathode psu1.minus
-  set psu1.voltage 9v
-  measure d1.anode d1.cathode
-  ```
+- **Console** with suggestion and Tab completion (see above)
 - **Circuit files** (JSON), built-in samples, editor with help and live validation, restore on start
 - **Dark mode** following the system, "Modern look" checkbox
 

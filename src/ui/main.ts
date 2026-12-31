@@ -8,6 +8,8 @@ import { TRANSISTOR, transistorCurrents } from "../core/solver.ts";
 import { e12 } from "../core/colorcode.ts";
 import { GATE_KINDS, SEGMENTS } from "../core/chips.ts";
 import { History } from "../core/history.ts";
+import type { Host } from "../core/console.ts";
+import { consoleView } from "./console.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
 import { schematic } from "../core/schematic.ts";
 import { schematicMarkup } from "./schematicview.ts";
@@ -1020,8 +1022,92 @@ if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop
   $("install").addEventListener("click", () => void desktop!.install!.request());
 }).catch(() => {});
 
+// ---- console ----
+
+const host: Host = {
+  board: () => board,
+  change(next, electric = true) {
+    drag = undefined;
+    drop();
+    // what was selected may be gone
+    if (selected && ("wire" in selected ? next.wires.length !== board.wires.length : !next.modules.some((m) => m.id === (selected as { module: string }).module))) {
+      selected = undefined;
+    }
+    commit(next, electric);
+  },
+  set,
+  replace: (id) => void send({ type: "replace", id }),
+  press(id, down) {
+    if (down) held.add(id);
+    else held.delete(id);
+    send({ type: "set", id, key: "pressed", value: down });
+    draw();
+  },
+  async state() {
+    await send({ type: "tick", milliseconds: 0 });
+    return state;
+  },
+  middle() {
+    const box = svg.getBoundingClientRect();
+    const middle = inWorld({ x: box.width / 2, y: box.height / 2 });
+    return { x: Math.round(middle.x / UNIT) - 2, y: Math.round(middle.y / UNIT) - 2 };
+  },
+  undo() {
+    const can = history.canUndo;
+    travel(history.undo());
+    return can;
+  },
+  redo() {
+    const can = history.canRedo;
+    travel(history.redo());
+    return can;
+  },
+  async fresh() {
+    if (!(await mayReplace())) return false;
+    show(EMPTY, "Circuit");
+    status("Empty board");
+    return true;
+  },
+  save,
+  load: () => picker.click(),
+  async sample(id) {
+    const sample = SAMPLES.find((s) => s.id === id);
+    if (!sample || !(await mayReplace())) return false;
+    show(sample.board, sample.name);
+    status(sample.hint);
+    return true;
+  },
+  edit: () => showEditor(true),
+  fit,
+  pause,
+  speed(value) {
+    $<HTMLSelectElement>("speed").value = String(value);
+    live();
+  },
+};
+
+const panel = $("console");
+const prompt = consoleView(panel, host);
+
+function showConsole(on: boolean) {
+  panel.hidden = !on;
+  $("console-toggle").setAttribute("aria-pressed", String(on));
+  if (on) prompt.focus();
+  else svg.focus();
+}
+
+$("console-toggle").addEventListener("click", () => showConsole(panel.hidden === true));
+panel.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") showConsole(false);
+});
+
 document.addEventListener("keydown", (event) => {
   if (question.open) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    showConsole(panel.hidden === true);
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
     event.preventDefault();
     void save();
@@ -1080,11 +1166,12 @@ function speed() {
   return Number($<HTMLSelectElement>("speed").value);
 }
 let paused = false;
-$("pause").addEventListener("click", () => {
-  paused = !paused;
+function pause(on: boolean) {
+  paused = on;
   $("pause").setAttribute("aria-pressed", String(paused));
   $<HTMLButtonElement>("step").disabled = !paused;
-});
+}
+$("pause").addEventListener("click", () => pause(!paused));
 // one step is as much time as passes between two pictures
 $("step").addEventListener("click", () => void send({ type: "tick", milliseconds: TICK, speed: speed() }));
 $("speed").addEventListener("change", live);

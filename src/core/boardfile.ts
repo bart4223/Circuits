@@ -6,7 +6,7 @@ import { LED_COLORS } from "./led.ts";
 import type { Settings } from "./module.ts";
 
 /** Allowed values of the settings that are words. */
-const CHOICES: Record<string, string[]> = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES, kind: Object.keys(GATE_KINDS) };
+export const CHOICES: Record<string, string[]> = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES, kind: Object.keys(GATE_KINDS) };
 /** Allowed values of the settings that are numbers. */
 export const LIMITS: Record<string, [number, number]> = {
   ohms: [1, 1e7],
@@ -27,7 +27,7 @@ export const LIMITS: Record<string, [number, number]> = {
   light: [0, 100],
 };
 /** The resistance inside a supply shares its name with the value of a resistor but has its own range. */
-const limitsOf = (type: string, key: string): [number, number] =>
+export const limitsOf = (type: string, key: string): [number, number] =>
   type === "supply" && key === "ohms" ? [0.01, 1000] : LIMITS[key];
 
 /** One line per module and wire, easy to read and to edit. Settings are only written if they differ. */
