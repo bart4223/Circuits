@@ -21,7 +21,16 @@ export interface BoardWire {
   from: string;
   to: string;
   color: number;
+  /** Where its middle lies, in grid units from halfway between its ends. Without it the wire hangs. */
+  bend?: Bend;
+  /** Thickness in pixels at zoom 1, only kept if it is not the usual one. */
+  width?: number;
 }
+
+export const WIRE_WIDTH = 5;
+export const WIRE_WIDTHS: [number, number] = [3, 12];
+
+export type Bend = [number, number];
 
 /** Everything that is on the board. It is never changed, every edit makes a new one. */
 export interface Board {
@@ -31,7 +40,7 @@ export interface Board {
 
 export const EMPTY: Board = { modules: [], wires: [] };
 export const WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
-const PREFIX: Record<string, string> = { resistor: "r", led: "d", supply: "psu", ground: "gnd", breadboard: "bb" };
+const PREFIX: Record<string, string> = { resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb" };
 
 export const circuitOf = (board: Board): Circuit => ({
   modules: board.modules,
@@ -96,13 +105,14 @@ export function plugs(board: Board): [string, string][] {
   });
 }
 
-/** The places a plugged part takes: its legs and everything between them. */
+/** The places a plugged part takes: its legs, everything between the first two, and any further leg. */
 function covered(part: BoardModule): string[] {
   const pins = pinsOf(part);
-  const [a, b = a] = pins;
+  const [a, b = a, ...more] = pins;
   const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
-  return Array.from({ length: steps + 1 }, (_, i) =>
+  const between = Array.from({ length: steps + 1 }, (_, i) =>
     `${a.x + Math.sign(b.x - a.x) * i},${a.y + Math.sign(b.y - a.y) * i}`);
+  return [...between, ...more.map((pin) => `${pin.x},${pin.y}`)];
 }
 
 function apart(a: BoardModule, b: BoardModule): boolean {
@@ -225,6 +235,39 @@ export function connect(board: Board, from: string, to: string): Board {
   const same = (w: BoardWire) => (w.from === from && w.to === to) || (w.from === to && w.to === from);
   if (from === to || board.wires.some(same)) return board;
   return { ...board, wires: [...board.wires, { from, to, color: colorFor(board, from, to) }] };
+}
+
+/** Plugs one end of a wire into another pin, the colour stays. Unchanged if that would connect nothing new. */
+export function moveWire(board: Board, index: number, end: "from" | "to", pin: string): Board {
+  const wire = board.wires[index];
+  if (!wire) return board;
+  findPin(board, pin);
+  const next = { ...wire, [end]: pin };
+  const double = board.wires.some((w) => (w.from === next.from && w.to === next.to) || (w.from === next.to && w.to === next.from));
+  if (next.from === next.to || double) return board;
+  return { ...board, wires: board.wires.map((w, i) => (i === index ? next : w)) };
+}
+
+/** Without a bend the wire hangs again. */
+const shaped = ({ bend: _old, ...wire }: BoardWire, bend?: Bend): BoardWire => (bend ? { ...wire, bend } : wire);
+
+export const bendWire = (board: Board, index: number, bend?: Bend): Board => ({
+  ...board,
+  wires: board.wires.map((w, i) => (i === index ? shaped(w, bend) : w)),
+});
+
+const sized = ({ width: _old, ...wire }: BoardWire, width?: number): BoardWire =>
+  (width === undefined || width === WIRE_WIDTH ? wire : { ...wire, width });
+
+export const sizeWire = (board: Board, index: number, width?: number): Board => ({
+  ...board,
+  wires: board.wires.map((w, i) => (i === index ? sized(w, width) : w)),
+});
+
+/** Gives every wire the shape and thickness of one of them, not its colour. */
+export function styleAll(board: Board, index: number): Board {
+  const { bend, width } = board.wires[index];
+  return { ...board, wires: board.wires.map((w) => sized(shaped(w, bend), width)) };
 }
 
 export const removeWire = (board: Board, index: number): Board => ({

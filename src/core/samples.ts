@@ -25,7 +25,7 @@ const RAILS: [string, string, string][] = [["psu1.plus", "bb1.tp1", "red"], ["ps
 
 /** Parts plugged in so that the leg in column `column` of a row is their first one. */
 const inRow = { a: 4, b: 5, c: 6, d: 7 };
-const plug = (id: string, type: "resistor" | "led", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
+const plug = (id: string, type: "resistor" | "pot" | "led", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
   part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
 
 /** Feeds column `from` from the plus rail and leads column `to` back to the minus rail. */
@@ -88,6 +88,16 @@ export const SAMPLES: Sample[] = [
         named(plug("r1", "resistor", "c", 5, { ohms: 820 }), "Protect"), named(plug("d1", "led", "d", 9), "Lamp"),
       ],
       [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "psu2.plus", "orange"], ["psu2.minus", "bb1.tn1", "blue"], ...feed(5, 11)],
+    ),
+  },
+  {
+    id: "dimmer", name: "Dimmer", hint: "Turn the knob of Dimmer: more resistance, less light.",
+    board: board(
+      [
+        named(supply, "Power"), breadboard, named(plug("r1", "resistor", "c", 5, { ohms: 470 }), "Protect"),
+        named(plug("p1", "pot", "d", 9, { ohms: 1000 }), "Dimmer"), named(plug("d1", "led", "d", 17), "Lamp"),
+      ],
+      [...RAILS, ...feed(5, 19), ["bb1.a11", "bb1.a17", "yellow"]],
     ),
   },
   {

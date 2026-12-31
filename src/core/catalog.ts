@@ -12,6 +12,26 @@ export const RESISTOR: ModuleType = {
   loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }],
 };
 
+/** The wiper divides the track. It never gets quite to the end, so that no section is a dead short. */
+export const potSections = (ohms: number, position: number): [number, number] =>
+  [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];
+
+export const POT: ModuleType = {
+  type: "pot",
+  pluggable: true,
+  width: 4,
+  height: 2,
+  // the wiper comes last: the two ends give the length of the part
+  pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],
+  settings: { ohms: 10000, position: 50, watts: 0.25 },
+  elements: ([a, b, wiper], s) => {
+    const [first, second] = potSections(Number(s.ohms), Number(s.position));
+    return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];
+  },
+  // the track stands as much current in a short section as in the whole of it
+  loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }],
+};
+
 export const LED: ModuleType = {
   type: "led",
   pluggable: true,
@@ -67,5 +87,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [RESISTOR, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [RESISTOR, POT, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

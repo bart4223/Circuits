@@ -1,9 +1,9 @@
 import {
-  EMPTY, WIRE_COLORS, addModule, breadboardOf, circuitOf, colorWire, connect, findPin, moveModule, removeModule,
+  EMPTY, WIRE_COLORS, addModule, bendWire, sizeWire, styleAll, WIRE_WIDTH, WIRE_WIDTHS, breadboardOf, circuitOf, colorWire, connect, findPin, moveModule, moveWire, removeModule,
   removeWire, riders, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
-import { CATALOG } from "../core/catalog.ts";
+import { CATALOG, potSections } from "../core/catalog.ts";
 import { e12 } from "../core/colorcode.ts";
 import { History } from "../core/history.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
@@ -13,7 +13,7 @@ import type { State } from "../core/simulation.ts";
 import { startEngine } from "./engine.ts";
 import { saveText } from "./files.ts";
 import { drawIcon } from "./icon.ts";
-import { NAMES, UNIT, formatOhms, moduleMarkup, wirePath } from "./view.ts";
+import { NAMES, UNIT, formatOhms, knobAngle, moduleMarkup, wireMiddle, wirePath } from "./view.ts";
 
 const TICK = 50;
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -85,6 +85,7 @@ function set(id: string, key: string, value: number | boolean | string) {
 
 function travel(next: { board: Board; name: string } | undefined) {
   if (!next) return;
+  drop();
   ({ board, name } = next);
   selected = undefined;
   keep();
@@ -94,6 +95,7 @@ function travel(next: { board: Board; name: string } | undefined) {
 
 function remove() {
   if (!selected) return;
+  drop();
   const next = "module" in selected ? removeModule(board, selected.module) : removeWire(board, selected.wire);
   selected = undefined;
   commit(next);
@@ -115,10 +117,23 @@ const at = (pin: string, on = board) => {
 
 function drawWires(on = board) {
   $<SVGGElement>("wires").innerHTML = on.wires.map((wire, i) => {
-    const d = wirePath(at(wire.from, on), at(wire.to, on));
+    const d = wirePath(at(wire.from, on), at(wire.to, on), wire.bend);
     const active = selected && "wire" in selected && selected.wire === i ? " selected" : "";
-    return `<path class="wire edge${active}" d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" data-wire="${i}" d="${d}"/>`;
+    const width = `style="--w:${wire.width ?? WIRE_WIDTH}px"`;
+    return `<path class="wire edge${active}" ${width} d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" ${width} data-wire="${i}" d="${d}"/>`;
   }).join("");
+  // the ends of a selected wire can be taken and plugged in elsewhere
+  if (selected && "wire" in selected && on.wires[selected.wire]) {
+    const wire = on.wires[selected.wire];
+    for (const end of ["from", "to"] as const) {
+      const { x, y } = at(wire[end], on);
+      $<SVGGElement>("wires").insertAdjacentHTML("beforeend",
+        `<circle class="end ${WIRE_COLORS[wire.color]}" data-end="${end}" data-pin="${wire[end]}" cx="${x}" cy="${y}" r="8"><title>Drag to another pin</title></circle>`);
+    }
+    const middle = wireMiddle(at(wire.from, on), at(wire.to, on), wire.bend);
+    $<SVGGElement>("wires").insertAdjacentHTML("beforeend",
+      `<circle class="bend" data-bend="${selected.wire}" cx="${middle.x}" cy="${middle.y}" r="6"><title>Drag to bend</title></circle>`);
+  }
 }
 
 function draw() {
@@ -165,6 +180,15 @@ function live() {
   readings();
 }
 
+/** Turns a potentiometer without drawing anything anew. The caller tells the history when it is done. */
+function turn(id: string, position: number) {
+  board = setSetting(board, id, "position", position);
+  world.querySelector(`.module[data-id="${id}"] .knob`)?.setAttribute("transform", `rotate(${knobAngle(position)} 40 22)`);
+  const slider = document.getElementById("position") as HTMLInputElement | null;
+  if (slider && selected && "module" in selected && selected.module === id) slider.value = String(position);
+  send({ type: "set", id, key: "position", value: position });
+}
+
 // ---- inspector ----
 
 function inspect() {
@@ -174,8 +198,17 @@ function inspect() {
     const wire = board.wires[selected.wire];
     const swatches = WIRE_COLORS.map((color, i) =>
       `<button class="swatch ${color}" data-color="${i}" aria-label="${color}" aria-pressed="${wire.color === i}"></button>`).join("");
-    inspector.innerHTML = `<h2>Wire</h2><p>${wire.from} → ${wire.to}</p><div class="row">${swatches}</div>
+    inspector.innerHTML = `<h2>Wire</h2><p>${wire.from} → ${wire.to}</p><p class="muted">Drag one of its ends to another pin, or its middle to bend it.</p><div class="row">${swatches}</div>
+      <label class="row">Thickness <input type="range" id="width" min="${WIRE_WIDTHS[0]}" max="${WIRE_WIDTHS[1]}" value="${wire.width ?? WIRE_WIDTH}"></label>
+      <div class="row"><button data-shape="straight">Straight</button><button data-shape="hang">Hanging</button><button data-shape="all" title="Give all wires this shape and thickness">All like this</button></div>
       <div class="row"><button data-do="remove">Delete</button></div>`;
+    // redraws only the wires while the slider moves, Undo gets one step when it is let go
+    const index = selected.wire;
+    $("width").addEventListener("input", (e) => {
+      board = sizeWire(board, index, Number((e.target as HTMLInputElement).value));
+      drawWires();
+    });
+    $("width").addEventListener("change", changed);
     return;
   }
   const id = selected.module;
@@ -184,6 +217,13 @@ function inspect() {
   if (module.type === "resistor") {
     const options = e12(10, 1e6).map((v) => `<option value="${v}"${v === module.settings.ohms ? " selected" : ""}>${formatOhms(v)}</option>`).join("");
     settings = `<label class="row">Value <select id="value">${options}</select></label><p class="muted">Rated for ${module.settings.watts} W</p>`;
+  }
+  if (module.type === "pot") {
+    const options = [100, 470, 1000, 4700, 10000, 47000, 100000, 1e6];
+    if (!options.includes(Number(module.settings.ohms))) options.push(Number(module.settings.ohms));
+    settings = `<label class="row">Value <select id="value">${options.sort((a, b) => a - b).map((v) => `<option value="${v}"${v === module.settings.ohms ? " selected" : ""}>${formatOhms(v)}</option>`).join("")}</select></label>
+      <label class="row">Turn <input type="range" id="position" min="0" max="100" value="${module.settings.position}"></label>
+      <p class="muted">Rated for ${module.settings.watts} W, the middle pin is the wiper</p>`;
   }
   if (module.type === "led") {
     const color = module.settings.color as LedColor;
@@ -208,6 +248,11 @@ function inspect() {
     if (e.key === "Enter" || e.key === "Escape") svg.focus();
   });
   $("value")?.addEventListener("change", (e) => set(id, "ohms", Number((e.target as HTMLSelectElement).value)));
+  // while the slider moves only the knob is redrawn, and Undo gets one step when it is let go
+  $("position")?.addEventListener("input", (e) => {
+    turn(id, Number((e.target as HTMLInputElement).value));
+  });
+  $("position")?.addEventListener("change", changed);
   $("on")?.addEventListener("change", (e) => set(id, "on", (e.target as HTMLInputElement).checked));
 }
 
@@ -220,6 +265,12 @@ function readings() {
   if (!module || !s || !list || CATALOG[module.type].holes) return;
   const rows: [string, string][] = [];
   if (module.type === "ground") rows.push(["Voltage", "0 V"]);
+  else if (module.type === "pot") {
+    const [first, second] = potSections(Number(module.settings.ohms), Number(module.settings.position));
+    const ohms = (v: number) => formatOhms(Math.round(v));
+    rows.push(["a to wiper", ohms(first)], ["wiper to b", ohms(second)], ["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`],
+      ["Current", `${(s.current * 1000).toFixed(2)} mA`], ["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+  }
   else {
     rows.push(["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`], ["Current", `${(s.current * 1000).toFixed(2)} mA`]);
     if (module.type !== "supply") rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
@@ -232,7 +283,12 @@ function readings() {
 inspector.addEventListener("click", (event) => {
   const button = (event.target as HTMLElement).closest("button");
   if (!button || !selected) return;
-  if (button.dataset.do === "remove") remove();
+  if (button.dataset.shape && "wire" in selected) {
+    const { wire } = selected;
+    const shape = button.dataset.shape;
+    commit(shape === "all" ? styleAll(board, wire) : bendWire(board, wire, shape === "straight" ? [0, 0] : undefined), false);
+  }
+  else if (button.dataset.do === "remove") remove();
   else if (button.dataset.light && "module" in selected) {
     set(selected.module, "color", button.dataset.light);
   }
@@ -246,29 +302,49 @@ inspector.addEventListener("click", (event) => {
 type Drag =
   | { kind: "pan"; x: number; y: number; moved: boolean }
   | { kind: "module"; module: BoardModule; x: number; y: number; to: { x: number; y: number } }
-  | { kind: "wire"; from: string; moved: boolean };
+  | { kind: "wire"; from: string; moved: boolean; origin: string }
+  | { kind: "bend"; index: number; before: Board }
+  | { kind: "knob"; id: string; center: { x: number; y: number }; angle: number; position: number; start: number };
 
 let drag: Drag | undefined;
 /** The pin of a wire that was started by a click. */
 let pending: string | undefined;
+/** Set while the wire in the hand is an existing one with one end pulled out. */
+let carried: { index: number; end: "from" | "to" } | undefined;
+
+/** Lets go of a wire, without changing anything. */
+function drop() {
+  pending = undefined;
+  carried = undefined;
+  preview();
+}
 
 const local = (event: { clientX: number; clientY: number }) => {
   const box = svg.getBoundingClientRect();
   return { x: event.clientX - box.left, y: event.clientY - box.top };
 };
+/** Degrees clockwise from twelve o'clock. */
+const bearing = (event: PointerEvent, center: { x: number; y: number }) =>
+  (Math.atan2(event.clientX - center.x, center.y - event.clientY) * 180) / Math.PI;
+
 const inWorld = (p: { x: number; y: number }) => ({ x: (p.x - view.x) / view.zoom, y: (p.y - view.y) / view.zoom });
 
 function preview(end?: { x: number; y: number }) {
   const from = drag?.kind === "wire" ? drag.from : pending;
   $<SVGPathElement>("loose").setAttribute("d", from && end ? wirePath(at(from), end) : "");
   for (const pin of world.querySelectorAll<SVGElement>(".pin")) pin.classList.toggle("from", pin.dataset.pin === from);
+  for (const wire of world.querySelectorAll<SVGElement>(".wire, .end")) {
+    const own = wire.classList.contains("end") || (wire.classList.contains("edge")
+      ? (wire.nextElementSibling as SVGElement).dataset.wire : wire.dataset.wire) === String(carried?.index);
+    wire.classList.toggle("carried", !!carried && !!from && own);
+  }
 }
 
 function finishWire(from: string, to: string) {
-  pending = undefined;
+  const moving = carried;
   drag = undefined;
-  preview();
-  commit(connect(board, from, to));
+  drop();
+  commit(moving ? moveWire(board, moving.index, moving.end, to) : connect(board, from, to));
 }
 
 svg.addEventListener("pointerdown", (event) => {
@@ -279,15 +355,26 @@ svg.addEventListener("pointerdown", (event) => {
   if (pin) {
     if (pending && pending !== pin) return finishWire(pending, pin);
     pending = undefined;
-    drag = { kind: "wire", from: pin, moved: false };
+    carried = undefined;
+    const end = target.dataset.end as "from" | "to" | undefined;
+    let from = pin;
+    if (end && selected && "wire" in selected) {
+      carried = { index: selected.wire, end };
+      from = board.wires[selected.wire][end === "from" ? "to" : "from"];
+    }
+    drag = { kind: "wire", from, origin: pin, moved: false };
     svg.setPointerCapture(event.pointerId);
     return preview(at(pin));
   }
-  pending = undefined;
-  preview();
+  drop();
   const power = target.closest<SVGElement>("[data-power]")?.dataset.power;
   if (power) return set(power, "on", !board.modules.find((m) => m.id === power)!.settings.on);
 
+  const bend = target.dataset.bend;
+  if (bend !== undefined) {
+    drag = { kind: "bend", index: Number(bend), before: board };
+    return svg.setPointerCapture(event.pointerId);
+  }
   const wire = target.dataset.wire;
   if (wire !== undefined) {
     selected = { wire: Number(wire) };
@@ -296,7 +383,17 @@ svg.addEventListener("pointerdown", (event) => {
   const id = target.closest<SVGElement>(".module")?.dataset.id;
   const start = local(event);
   svg.setPointerCapture(event.pointerId);
-  if (id) {
+  const knob = target.closest(".knob");
+  if (id && knob) {
+    const box = knob.querySelector("circle")!.getBoundingClientRect();
+    const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const position = Number(board.modules.find((m) => m.id === id)!.settings.position);
+    selected = { module: id };
+    drag = { kind: "knob", id, center, angle: bearing(event, center), position, start: position };
+    drawWires();
+    inspect();
+    live();
+  } else if (id) {
     const module = board.modules.find((m) => m.id === id)!;
     selected = { module: id };
     drag = { kind: "module", module, x: start.x, y: start.y, to: { x: module.x, y: module.y } };
@@ -325,7 +422,23 @@ svg.addEventListener("pointermove", (event) => {
   // while a wire is dragged the pointer is captured, so ask what lies under it
   light(document.elementFromPoint(event.clientX, event.clientY)?.closest<SVGElement>("[data-pin]")?.dataset.pin);
   if (!drag) return pending ? preview(inWorld(p)) : undefined;
-  if (drag.kind === "wire") {
+  if (drag.kind === "bend") {
+    const { from, to } = board.wires[drag.index];
+    const [a, b, m] = [at(from), at(to), inWorld(p)];
+    const x = m.x - (a.x + b.x) / 2;
+    const y = m.y - (a.y + b.y) / 2;
+    // close to the straight line it snaps to it
+    const units = (v: number) => Math.round((v / UNIT) * 10) / 10;
+    board = bendWire(board, drag.index, Math.hypot(x, y) < 8 ? [0, 0] : [units(x), units(y)]);
+    drawWires();
+  } else if (drag.kind === "knob") {
+    // only the change of the angle counts, so the knob does not jump when grabbed or at its stops
+    const angle = bearing(event, drag.center);
+    const step = ((angle - drag.angle + 540) % 360) - 180;
+    drag.angle = angle;
+    drag.position = Math.min(100, Math.max(0, drag.position + step / 2.7));
+    turn(drag.id, Math.round(drag.position));
+  } else if (drag.kind === "wire") {
     drag.moved = true;
     preview(inWorld(p));
   } else if (drag.kind === "pan") {
@@ -360,12 +473,20 @@ svg.addEventListener("pointerup", (event) => {
   const done = drag;
   drag = undefined;
   if (!done) return;
-  if (done.kind === "wire") {
+  if (done.kind === "bend") {
+    if (board !== done.before) changed();
+    draw();
+  } else if (done.kind === "knob") {
+    if (Math.round(done.position) !== done.start) changed();
+  } else if (done.kind === "wire") {
     const pin = document.elementFromPoint(event.clientX, event.clientY)?.closest<SVGElement>("[data-pin]")?.dataset.pin;
-    if (pin && pin !== done.from) return finishWire(done.from, pin);
     // a click without dragging keeps the wire in the hand until the next pin
-    if (pin === done.from) pending = done.from;
-    preview(pending ? at(pending) : undefined);
+    if (pin === done.origin) {
+      pending = done.from;
+      return preview(at(done.origin));
+    }
+    if (pin && pin !== done.from) return finishWire(done.from, pin);
+    drop();
   } else if (done.kind === "pan") {
     if (!done.moved) {
       selected = undefined;
@@ -379,8 +500,9 @@ svg.addEventListener("pointerup", (event) => {
 });
 
 svg.addEventListener("pointercancel", () => {
+  if (drag?.kind === "knob" || drag?.kind === "bend") changed();
   drag = undefined;
-  preview();
+  drop();
   draw();
 });
 
@@ -465,8 +587,7 @@ function show(next: Board, title: string, baseline = true) {
   name = title;
   if (baseline) saved = stringify(board, name);
   selected = undefined;
-  pending = undefined;
-  preview();
+  drop();
   changed();
   draw();
   fit();
@@ -606,10 +727,9 @@ document.addEventListener("keydown", (event) => {
   else if (command) return;
   else if (key === "delete" || key === "backspace") remove();
   else if (key === "escape") {
-    pending = undefined;
     drag = undefined;
     selected = undefined;
-    preview();
+    drop();
     draw();
   } else if (key === "r" && selected && "module" in selected) commit(rotateModule(board, selected.module));
   else if (key.startsWith("arrow") && selected && "module" in selected) {

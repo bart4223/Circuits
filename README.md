@@ -13,15 +13,19 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 
 | Action | How |
 |---|---|
-| Add a module | **+ Supply**, **+ Resistor**, **+ LED**, **+ Ground**, **+ Breadboard** |
-| Plug in | Drag a resistor, LED or ground onto the breadboard so that its legs sit in holes |
+| Add a module | **+ Supply**, **+ Resistor**, **+ Potentiometer**, **+ LED**, **+ Ground**, **+ Breadboard** |
+| Plug in | Drag a resistor, potentiometer, LED or ground onto the breadboard so that its legs sit in holes |
 | Connected holes | Hover over a hole |
 | Move | Drag it, or select it and use the arrow keys |
 | Rotate, delete | `R`, `Del`, or the buttons of the inspector |
 | Wire | Drag from pin to pin, or click one pin and then the other |
 | Wire colour | Click the wire |
 | Name a module | Select it and type into **Name**; an empty field shows the id again |
+| Move a wire | Select it and drag one of its ends to another pin |
+| Shape a wire | Select it and drag its middle; **Straight**, **Hanging** and **All like this** are in the panel |
+| Wire thickness | Select the wire and use the **Thickness** slider |
 | Resistor value | Select the resistor |
+| Potentiometer | Select it, choose the value, turn its knob with the mouse or use the slider |
 | LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |
 | Supply on or off | The round button on the supply |
 | Move the view | Drag the empty board, or scroll |
@@ -90,7 +94,7 @@ feel to the electronics bench, with two differences:
 ## Modules (planned)
 | Group | Modules | Phase |
 |---|---|---|
-| Basics | Resistor, LED, Ground, Breadboard | 1–3 |
+| Basics | Resistor, Potentiometer, LED, Ground, Breadboard | 1–3 |
 | Bench | Power supply, Battery, Multimeter | 5 |
 | Time | Capacitor, Switch, Push button, Oscilloscope, Function generator | 6 |
 | Semiconductors | Diode, Transistor (NPN, PNP), Potentiometer, LDR | 7 |

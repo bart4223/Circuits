@@ -68,6 +68,10 @@ Question: do plugging and wiring work together?
 - [x] All samples built on the breadboard
 - [x] LED colours with their forward voltages
 - [x] Own names for modules
+- [x] Potentiometer with a "Dimmer" sample
+- [x] Move the ends of a wire to other pins
+- [x] Bend wires or make them straight
+- [x] Adjustable wire thickness
 - [ ] Test plugging, moving and wiring in the Mac app
 
 ## Phase 5 – Bench instruments  (open)

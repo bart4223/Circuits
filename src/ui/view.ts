@@ -5,7 +5,7 @@ import { colorRings } from "../core/colorcode.ts";
 /** Pixels per grid unit at zoom 1. */
 export const UNIT = 20;
 
-export const NAMES: Record<string, string> = { resistor: "Resistor", led: "LED", supply: "Supply", ground: "Ground", breadboard: "Breadboard" };
+export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", led: "LED", supply: "Supply", ground: "Ground", breadboard: "Breadboard" };
 
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
@@ -16,10 +16,14 @@ const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeA
 /** Schematic symbols, drawn in a box of 32 × 20. */
 const SYMBOLS: Record<string, string> = {
   resistor: "M0 10 H6 M26 10 H32 M6 5 H26 V15 H6 Z",
+  pot: "M0 12 H6 M26 12 H32 M6 7 H26 V17 H6 Z M9 22 L23 2 M17 3 L23 2 L23 8",
   led: "M0 12 H10 M20 12 H32 M10 6 V18 L20 12 Z M20 6 V18 M18 5 L23 0 M23 8 L28 3",
   supply: "M0 10 H12 M20 10 H32 M12 1 V19 M20 5 V15",
   ground: "M16 0 V8 M6 8 H26 M10 13 H22 M14 18 H18",
 };
+
+/** The knob turns through three quarters of a circle. */
+export const knobAngle = (position: number) => position * 2.7 - 135;
 
 /** The drawing of a module without rotation, with its top left corner at 0, 0. */
 function artwork(module: BoardModule): string {
@@ -28,6 +32,10 @@ function artwork(module: BoardModule): string {
       .map((color, i) => `<rect class="ring ${color}" x="${[24, 33, 42, 54][i]}" y="9" width="5" height="22"/>`)
       .join("");
     return `<line class="leg" x1="0" y1="20" x2="80" y2="20"/><rect class="resistor" x="14" y="9" width="52" height="22" rx="8"/>${rings}`;
+  }
+  if (module.type === "pot") {
+    return `<path class="leg" d="M0 20 H80 M40 20 V0"/><circle class="pot" cx="40" cy="22" r="16"/>
+      <g class="knob" transform="rotate(${knobAngle(Number(module.settings.position))} 40 22)"><circle cx="40" cy="22" r="11"/><path d="M40 13 V19"/><title>Turn</title></g>`;
   }
   if (module.type === "led") {
     return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
@@ -111,7 +119,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     face = `<text x="${w / 2}" y="${h / 2 - 22}">Supply</text><text class="display" x="${w / 2}" y="${h / 2 + 8}"></text>
       <g class="power" data-power="${module.id}" transform="translate(${w / 2} ${h / 2 + 36})"><circle r="11"/><path d="M0 -6 V0 M-4 -3.5 A5.5 5.5 0 1 0 4 -3.5"/><title>Supply on or off</title></g>`;
   }
-  const value = module.type === "resistor" ? ` · ${formatOhms(Number(module.settings.ohms))}` : "";
+  const value = module.type === "resistor" || module.type === "pot" ? ` · ${formatOhms(Number(module.settings.ohms))}` : "";
   const symbol = module.type === "supply" ? `translate(6 6)` : `translate(${w - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
@@ -127,8 +135,24 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   </g>`;
 }
 
-/** A cable that hangs: one cubic Bézier with both handles below, as in Sonority. */
-export function wirePath(a: { x: number; y: number }, b: { x: number; y: number }): string {
-  const sag = 16 + 0.15 * Math.hypot(b.x - a.x, b.y - a.y);
-  return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
+type Point = { x: number; y: number };
+
+const sagOf = (a: Point, b: Point) => 16 + 0.15 * Math.hypot(b.x - a.x, b.y - a.y);
+
+/** The point halfway along a wire, where it can be taken to bend it. */
+export function wireMiddle(a: Point, b: Point, bend?: [number, number]): Point {
+  const [dx, dy] = bend ? [bend[0] * UNIT, bend[1] * UNIT] : [0, sagOf(a, b) * 0.75];
+  return { x: (a.x + b.x) / 2 + dx, y: (a.y + b.y) / 2 + dy };
+}
+
+/**
+ * One cubic Bézier with both handles shifted by the same amount, as in Sonority. Without a bend they
+ * are below and the cable hangs; [0, 0] is a straight line.
+ */
+export function wirePath(a: Point, b: Point, bend?: [number, number]): string {
+  const middle = wireMiddle(a, b, bend);
+  // the curve reaches three quarters of the way to its handles
+  const dx = ((middle.x - (a.x + b.x) / 2) * 4) / 3;
+  const dy = ((middle.y - (a.y + b.y) / 2) * 4) / 3;
+  return `M${a.x} ${a.y} C${a.x + dx} ${a.y + dy} ${b.x + dx} ${b.y + dy} ${b.x} ${b.y}`;
 }

@@ -44,6 +44,11 @@
   .module.selected .hit { stroke:var(--accent); stroke-dasharray:5 4; }
   .module.hot .hit { fill:rgb(255 120 0 / calc(var(--heat) * .55)); }
   .module.blocked .hit { stroke:var(--warn); stroke-dasharray:none; }
+  .pot { fill:#3d6ea8; stroke:#1f3d63; stroke-width:1.5; }
+  .knob { cursor:grab; }
+  .knob circle { fill:#e8e6df; stroke:#777; stroke-width:1.5; }
+  .knob path { stroke:#222; stroke-width:3; stroke-linecap:round; }
+  .module.broken .pot { fill:#4a3a2a; }
   .leg { stroke:#999; stroke-width:4; stroke-linecap:round; }
   .case { fill:var(--case); stroke:var(--line); stroke-width:2; }
   .earth { fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round; }
@@ -82,15 +87,21 @@
   .seated:not(.selected):not(:hover):not(.labelled) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
   #board .labelled .name { fill:var(--ink); font-weight:600; stroke:var(--case); stroke-width:4; stroke-linejoin:round; paint-order:stroke; }
   input#label { font:inherit; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); }
-  .wire { fill:none; stroke-width:5; stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
-  .wire.edge { stroke:var(--ink); stroke-opacity:.35; stroke-width:7; pointer-events:none; }
-  .wire.selected { stroke-width:8; }
-  .wire.edge.selected { stroke:var(--accent); stroke-opacity:1; stroke-width:13; }
+  .wire { fill:none; stroke-width:var(--w); stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
+  .wire.edge { stroke:var(--ink); stroke-opacity:.35; stroke-width:calc(var(--w) + 2px); pointer-events:none; }
+  .wire.selected { stroke-width:calc(var(--w) + 3px); }
+  .wire.edge.selected { stroke:var(--accent); stroke-opacity:1; stroke-width:calc(var(--w) + 8px); }
   .wire.red { stroke:#d9342b; } .wire.blue { stroke:#0a66d0; } .wire.yellow { stroke:#e8b800; } .wire.green { stroke:#178a3a; }
   .wire.orange { stroke:#f07c00; } .wire.violet { stroke:#8b4fd0; } .wire.black { stroke:#222; } .wire.white { stroke:#f5f5f5; }
+  .end { stroke:var(--accent); stroke-width:3; cursor:grab; }
+  .end.red { fill:#d9342b; } .end.blue { fill:#0a66d0; } .end.yellow { fill:#e8b800; } .end.green { fill:#178a3a; }
+  .end.orange { fill:#f07c00; } .end.violet { fill:#8b4fd0; } .end.black { fill:#222; } .end.white { fill:#f5f5f5; }
+  .bend { fill:var(--panel); stroke:var(--accent); stroke-width:3; cursor:move; }
+  .wire.carried + .bend, .end.carried ~ .bend { opacity:0; }
+  .wire.carried { opacity:.2; } .end.carried { opacity:0; }
   #loose { fill:none; stroke:var(--accent); stroke-width:4; stroke-dasharray:8 6; pointer-events:none; }
   body.modern .case { stroke-width:1; filter:drop-shadow(0 4px 8px rgb(20 20 60 / .25)); }
-  body.modern .resistor, body.modern .lens { filter:drop-shadow(0 2px 3px rgb(20 20 60 / .35)); }
+  body.modern .resistor, body.modern .pot, body.modern .lens { filter:drop-shadow(0 2px 3px rgb(20 20 60 / .35)); }
   body.modern button, body.modern select { border-radius:8px; }
   body.modern .group, body.modern #inspector { background:var(--panel); border-radius:12px; box-shadow:0 4px 14px rgb(20 20 60 / .12); }
   body.modern #board { border-radius:14px; }
@@ -116,7 +127,7 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="resistor">+ Resistor</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
+    <button data-add="supply">+ Supply</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group"><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button></span>
   <span class="group">
@@ -156,11 +167,12 @@
     <dl>
       <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>label</code> (a name of your own), <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
       <dt>resistor</dt><dd>pins <code>a</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>watts</code> 0.05 to 100</dd>
+      <dt>pot</dt><dd>pins <code>a</code>, <code>wiper</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>position</code> 0 to 100, <code>watts</code> 0.05 to 100</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>
       <dt>ground</dt><dd>pin <code>gnd</code></dd>
       <dt>breadboard</dt><dd>holes <code>a1</code> to <code>j30</code>, rails <code>tp</code>, <code>tn</code> (top), <code>bp</code>, <code>bn</code> (bottom) with 1 to 30. A leg in a hole is connected.</dd>
-      <dt>wires</dt><dd>[from, to, colour], pins as <code>"r1.a"</code>; red, blue, yellow, green, orange, violet, black, white</dd>
+      <dt>wires</dt><dd>[from, to, colour, bend, thickness], the last two are optional, bend <code>[0, 0]</code> is straight, thickness 3 to 12; pins as <code>"r1.a"</code>; red, blue, yellow, green, orange, violet, black, white</dd>
     </dl>
   </details>
 </aside>

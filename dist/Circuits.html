@@ -44,6 +44,11 @@
   .module.selected .hit { stroke:var(--accent); stroke-dasharray:5 4; }
   .module.hot .hit { fill:rgb(255 120 0 / calc(var(--heat) * .55)); }
   .module.blocked .hit { stroke:var(--warn); stroke-dasharray:none; }
+  .pot { fill:#3d6ea8; stroke:#1f3d63; stroke-width:1.5; }
+  .knob { cursor:grab; }
+  .knob circle { fill:#e8e6df; stroke:#777; stroke-width:1.5; }
+  .knob path { stroke:#222; stroke-width:3; stroke-linecap:round; }
+  .module.broken .pot { fill:#4a3a2a; }
   .leg { stroke:#999; stroke-width:4; stroke-linecap:round; }
   .case { fill:var(--case); stroke:var(--line); stroke-width:2; }
   .earth { fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round; }
@@ -82,15 +87,21 @@
   .seated:not(.selected):not(:hover):not(.labelled) .name, .seated:not(.selected):not(:hover) .symbol { display:none; }
   #board .labelled .name { fill:var(--ink); font-weight:600; stroke:var(--case); stroke-width:4; stroke-linejoin:round; paint-order:stroke; }
   input#label { font:inherit; padding:3px 6px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); }
-  .wire { fill:none; stroke-width:5; stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
-  .wire.edge { stroke:var(--ink); stroke-opacity:.35; stroke-width:7; pointer-events:none; }
-  .wire.selected { stroke-width:8; }
-  .wire.edge.selected { stroke:var(--accent); stroke-opacity:1; stroke-width:13; }
+  .wire { fill:none; stroke-width:var(--w); stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
+  .wire.edge { stroke:var(--ink); stroke-opacity:.35; stroke-width:calc(var(--w) + 2px); pointer-events:none; }
+  .wire.selected { stroke-width:calc(var(--w) + 3px); }
+  .wire.edge.selected { stroke:var(--accent); stroke-opacity:1; stroke-width:calc(var(--w) + 8px); }
   .wire.red { stroke:#d9342b; } .wire.blue { stroke:#0a66d0; } .wire.yellow { stroke:#e8b800; } .wire.green { stroke:#178a3a; }
   .wire.orange { stroke:#f07c00; } .wire.violet { stroke:#8b4fd0; } .wire.black { stroke:#222; } .wire.white { stroke:#f5f5f5; }
+  .end { stroke:var(--accent); stroke-width:3; cursor:grab; }
+  .end.red { fill:#d9342b; } .end.blue { fill:#0a66d0; } .end.yellow { fill:#e8b800; } .end.green { fill:#178a3a; }
+  .end.orange { fill:#f07c00; } .end.violet { fill:#8b4fd0; } .end.black { fill:#222; } .end.white { fill:#f5f5f5; }
+  .bend { fill:var(--panel); stroke:var(--accent); stroke-width:3; cursor:move; }
+  .wire.carried + .bend, .end.carried ~ .bend { opacity:0; }
+  .wire.carried { opacity:.2; } .end.carried { opacity:0; }
   #loose { fill:none; stroke:var(--accent); stroke-width:4; stroke-dasharray:8 6; pointer-events:none; }
   body.modern .case { stroke-width:1; filter:drop-shadow(0 4px 8px rgb(20 20 60 / .25)); }
-  body.modern .resistor, body.modern .lens { filter:drop-shadow(0 2px 3px rgb(20 20 60 / .35)); }
+  body.modern .resistor, body.modern .pot, body.modern .lens { filter:drop-shadow(0 2px 3px rgb(20 20 60 / .35)); }
   body.modern button, body.modern select { border-radius:8px; }
   body.modern .group, body.modern #inspector { background:var(--panel); border-radius:12px; box-shadow:0 4px 14px rgb(20 20 60 / .12); }
   body.modern #board { border-radius:14px; }
@@ -116,7 +127,7 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="resistor">+ Resistor</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
+    <button data-add="supply">+ Supply</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group"><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button></span>
   <span class="group">
@@ -156,11 +167,12 @@
     <dl>
       <dt>modules</dt><dd><code>id</code>, <code>type</code>, <code>label</code> (a name of your own), <code>at</code> [x, y] in grid units, <code>turn</code> 0, 90, 180, 270, <code>settings</code></dd>
       <dt>resistor</dt><dd>pins <code>a</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>watts</code> 0.05 to 100</dd>
+      <dt>pot</dt><dd>pins <code>a</code>, <code>wiper</code>, <code>b</code> · <code>ohms</code> 1 to 10000000, <code>position</code> 0 to 100, <code>watts</code> 0.05 to 100</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>ohms</code> inside 0.01 to 1000, <code>on</code></dd>
       <dt>ground</dt><dd>pin <code>gnd</code></dd>
       <dt>breadboard</dt><dd>holes <code>a1</code> to <code>j30</code>, rails <code>tp</code>, <code>tn</code> (top), <code>bp</code>, <code>bn</code> (bottom) with 1 to 30. A leg in a hole is connected.</dd>
-      <dt>wires</dt><dd>[from, to, colour], pins as <code>"r1.a"</code>; red, blue, yellow, green, orange, violet, black, white</dd>
+      <dt>wires</dt><dd>[from, to, colour, bend, thickness], the last two are optional, bend <code>[0, 0]</code> is straight, thickness 3 to 12; pins as <code>"r1.a"</code>; red, blue, yellow, green, orange, violet, black, white</dd>
     </dl>
   </details>
 </aside>
@@ -196,6 +208,22 @@
     settings: { ohms: 330, watts: 0.25 },
     elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],
     loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]
+  };
+  var potSections = (ohms, position) => [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];
+  var POT = {
+    type: "pot",
+    pluggable: true,
+    width: 4,
+    height: 2,
+    // the wiper comes last: the two ends give the length of the part
+    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],
+    settings: { ohms: 1e4, position: 50, watts: 0.25 },
+    elements: ([a, b, wiper], s) => {
+      const [first, second] = potSections(Number(s.ohms), Number(s.position));
+      return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];
+    },
+    // the track stands as much current in a short section as in the whole of it
+    loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }]
   };
   var LED = {
     type: "led",
@@ -245,14 +273,16 @@
     elements: () => []
   };
   var CATALOG = Object.fromEntries(
-    [RESISTOR, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module])
+    [RESISTOR, POT, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module])
   );
 
   // src/core/board.ts
   var LABEL_LENGTH = 24;
+  var WIRE_WIDTH = 5;
+  var WIRE_WIDTHS = [3, 12];
   var EMPTY = { modules: [], wires: [] };
   var WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
-  var PREFIX = { resistor: "r", led: "d", supply: "psu", ground: "gnd", breadboard: "bb" };
+  var PREFIX = { resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb" };
   var circuitOf = (board3) => ({
     modules: board3.modules,
     wires: [...board3.wires.map((w) => [w.from, w.to]), ...plugs(board3)]
@@ -301,9 +331,10 @@
   }
   function covered(part2) {
     const pins = pinsOf(part2);
-    const [a, b = a] = pins;
+    const [a, b = a, ...more] = pins;
     const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
-    return Array.from({ length: steps + 1 }, (_, i) => `${a.x + Math.sign(b.x - a.x) * i},${a.y + Math.sign(b.y - a.y) * i}`);
+    const between = Array.from({ length: steps + 1 }, (_, i) => `${a.x + Math.sign(b.x - a.x) * i},${a.y + Math.sign(b.y - a.y) * i}`);
+    return [...between, ...more.map((pin) => `${pin.x},${pin.y}`)];
   }
   function apart(a, b) {
     const s = sizeOf(a);
@@ -400,6 +431,29 @@
     if (from === to || board3.wires.some(same)) return board3;
     return { ...board3, wires: [...board3.wires, { from, to, color: colorFor(board3, from, to) }] };
   }
+  function moveWire(board3, index, end, pin) {
+    const wire = board3.wires[index];
+    if (!wire) return board3;
+    findPin(board3, pin);
+    const next = { ...wire, [end]: pin };
+    const double = board3.wires.some((w) => w.from === next.from && w.to === next.to || w.from === next.to && w.to === next.from);
+    if (next.from === next.to || double) return board3;
+    return { ...board3, wires: board3.wires.map((w, i) => i === index ? next : w) };
+  }
+  var shaped = ({ bend: _old, ...wire }, bend) => bend ? { ...wire, bend } : wire;
+  var bendWire = (board3, index, bend) => ({
+    ...board3,
+    wires: board3.wires.map((w, i) => i === index ? shaped(w, bend) : w)
+  });
+  var sized = ({ width: _old, ...wire }, width) => width === void 0 || width === WIRE_WIDTH ? wire : { ...wire, width };
+  var sizeWire = (board3, index, width) => ({
+    ...board3,
+    wires: board3.wires.map((w, i) => i === index ? sized(w, width) : w)
+  });
+  function styleAll(board3, index) {
+    const { bend, width } = board3.wires[index];
+    return { ...board3, wires: board3.wires.map((w) => sized(shaped(w, bend), width)) };
+  }
   var removeWire = (board3, index) => ({
     ...board3,
     wires: board3.wires.filter((_, i) => i !== index)
@@ -413,6 +467,7 @@
   var LIMITS = {
     ohms: [1, 1e7],
     watts: [0.05, 100],
+    position: [0, 100],
     volts: [0, 30],
     reverseVolts: [1, 100]
   };
@@ -433,7 +488,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
         ...changed2.length ? { settings: Object.fromEntries(changed2) } : {}
       };
     });
-    const wires = board3.wires.map((w) => [w.from, w.to, WIRE_COLORS[w.color]]);
+    const wires = board3.wires.map((w) => [w.from, w.to, WIRE_COLORS[w.color], ...w.bend ? [w.bend] : [], ...w.width ? [w.width] : []]);
     return `{
   "circuits": 1,
   "name": ${JSON.stringify(name2)},
@@ -467,15 +522,15 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const entries = json.modules.map((entry, i) => [entry, i]).sort(([a], [b]) => holds(a) - holds(b));
     entries.forEach(([entry, i]) => {
       if (!isObject(entry)) return errors.push(`Module ${i + 1} is not an object`);
-      const { id, type, at: at2, turn = 0, settings = {}, label = "" } = entry;
+      const { id, type, at: at2, turn: turn2 = 0, settings = {}, label = "" } = entry;
       if (typeof id !== "string" || !/^[a-z][a-z0-9_-]*$/i.test(id)) return errors.push(`Module ${i + 1} needs an "id" of letters and digits`);
       if (typeof type !== "string" || !Object.hasOwn(CATALOG, type)) return errors.push(`${id}: "type" must be one of ${Object.keys(CATALOG).join(", ")}`);
       if (board3.modules.some((m) => m.id === id)) return errors.push(`The id ${id} is used twice`);
       if (!Array.isArray(at2) || at2.length !== 2 || !at2.every((n) => Number.isInteger(n) && Math.abs(n) <= 1e3)) {
         return errors.push(`${id}: "at" must be two whole numbers, like [4, 2]`);
       }
-      if (![0, 90, 180, 270].includes(turn)) return errors.push(`${id}: "turn" must be 0, 90, 180 or 270`);
-      if (CATALOG[type].holes && turn !== 0) return errors.push(`${id}: a breadboard cannot be turned`);
+      if (![0, 90, 180, 270].includes(turn2)) return errors.push(`${id}: "turn" must be 0, 90, 180 or 270`);
+      if (CATALOG[type].holes && turn2 !== 0) return errors.push(`${id}: a breadboard cannot be turned`);
       if (typeof label !== "string" || label.length > LABEL_LENGTH) return errors.push(`${id}: "label" must be a text of at most ${LABEL_LENGTH} characters`);
       if (!isObject(settings)) return errors.push(`${id}: "settings" must be an object`);
       ignored(entry, ["id", "type", "label", "at", "turn", "settings"], `${id}: `);
@@ -497,7 +552,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
           else values[key] = value;
         }
       }
-      let module = { id, type, x: at2[0], y: at2[1], rotation: turn / 90, settings: values };
+      let module = { id, type, x: at2[0], y: at2[1], rotation: turn2 / 90, settings: values };
       if (label.trim()) module.label = label.trim();
       if (!isFree(board3, module)) {
         module = freeSpot(board3, module);
@@ -518,12 +573,20 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     };
     (json.wires ?? []).forEach((wire, i) => {
       if (!Array.isArray(wire) || wire.length < 2) return errors.push(`Wire ${i + 1} must be like ["r1.b", "d1.anode"]`);
-      const [from, to, color = "green"] = wire;
+      const [from, to, color = "green", ...style] = wire;
+      const bend = style.find((s) => Array.isArray(s));
+      const width = style.find((s) => typeof s === "number");
       for (const pin of [from, to]) if (!exists(pin)) return errors.push(`Wire ${i + 1}: there is no pin ${JSON.stringify(pin)}`);
       if (!WIRE_COLORS.includes(color)) return errors.push(`Wire ${i + 1}: the colour must be one of ${WIRE_COLORS.join(", ")}`);
+      const isBend = Array.isArray(bend) && bend.length === 2 && bend.every((n) => typeof n === "number" && Math.abs(n) <= 100);
+      if (style.some((s) => Array.isArray(s) ? !isBend : typeof s !== "number")) {
+        return errors.push(`Wire ${i + 1}: after the colour come a bend of two numbers, like [0, 0], and a thickness`);
+      }
+      const [thin, thick] = WIRE_WIDTHS;
+      if (width !== void 0 && !(width >= thin && width <= thick)) return errors.push(`Wire ${i + 1}: the thickness must be from ${thin} to ${thick}`);
       const double = board3.wires.some((w) => w.from === from && w.to === to || w.from === to && w.to === from);
       if (from === to || double) return notes.push(`Wire ${i + 1} is ignored, it connects nothing new`);
-      board3 = { ...board3, wires: [...board3.wires, { from, to, color: WIRE_COLORS.indexOf(color) }] };
+      board3 = { ...board3, wires: [...board3.wires, { from, to, color: WIRE_COLORS.indexOf(color), ...isBend ? { bend } : {}, ...width ? { width } : {} }] };
     });
     if (errors.length) return failed();
     return { file: { board: board3, name: typeof json.name === "string" && json.name.trim() ? json.name : "Circuit" }, errors, notes };
@@ -677,6 +740,21 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
           named(plug("d1", "led", "d", 9), "Lamp")
         ],
         [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "psu2.plus", "orange"], ["psu2.minus", "bb1.tn1", "blue"], ...feed(5, 11)]
+      )
+    },
+    {
+      id: "dimmer",
+      name: "Dimmer",
+      hint: "Turn the knob of Dimmer: more resistance, less light.",
+      board: board(
+        [
+          named(supply, "Power"),
+          breadboard,
+          named(plug("r1", "resistor", "c", 5, { ohms: 470 }), "Protect"),
+          named(plug("p1", "pot", "d", 9, { ohms: 1e3 }), "Dimmer"),
+          named(plug("d1", "led", "d", 17), "Lamp")
+        ],
+        [...RAILS, ...feed(5, 19), ["bb1.a11", "bb1.a17", "yellow"]]
       )
     },
     {
@@ -1076,8 +1154,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   async function startEngine() {
     const routes = [
-      ["Web Worker (blob URL)", () => URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, ohms: 0.5, on: true },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") currents[i] = (e.volts - (volts[e.plus] - volts[e.minus])) / e.ohms;\n        else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id)\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n'], { type: "text/javascript" }))],
-      ["Web Worker (data URL)", () => "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, ohms: 0.5, on: true },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") currents[i] = (e.volts - (volts[e.plus] - volts[e.minus])) / e.ohms;\n        else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id)\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n')]
+      ["Web Worker (blob URL)", () => URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var potSections = (ohms, position) => [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];\n  var POT = {\n    type: "pot",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    // the wiper comes last: the two ends give the length of the part\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],\n    settings: { ohms: 1e4, position: 50, watts: 0.25 },\n    elements: ([a, b, wiper], s) => {\n      const [first, second] = potSections(Number(s.ohms), Number(s.position));\n      return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];\n    },\n    // the track stands as much current in a short section as in the whole of it\n    loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, ohms: 0.5, on: true },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, POT, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") currents[i] = (e.volts - (volts[e.plus] - volts[e.minus])) / e.ohms;\n        else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id)\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n'], { type: "text/javascript" }))],
+      ["Web Worker (data URL)", () => "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/led.ts\n  var VT = 0.02585;\n  var led = (volts) => ({ is: 0.02 / Math.exp(volts / (2 * VT)), n: 2, maxCurrent: 0.03 });\n  var FORWARD_VOLTS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, white: 3.1 };\n  var LED_COLORS = Object.keys(FORWARD_VOLTS);\n  var LED_MODELS = Object.fromEntries(LED_COLORS.map((c) => [c, led(FORWARD_VOLTS[c])]));\n  var RED_LED = LED_MODELS.red;\n\n  // src/core/catalog.ts\n  var RESISTOR = {\n    type: "resistor",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],\n    settings: { ohms: 330, watts: 0.25 },\n    elements: ([a, b], s) => [{ kind: "resistor", a, b, ohms: Number(s.ohms) }],\n    loads: ({ volts, currents }, s) => [{ what: "power", ratio: Math.abs((volts[0] - volts[1]) * currents[0]) / Number(s.watts) }]\n  };\n  var potSections = (ohms, position) => [Math.max(1, ohms * position / 100), Math.max(1, ohms * (1 - position / 100))];\n  var POT = {\n    type: "pot",\n    pluggable: true,\n    width: 4,\n    height: 2,\n    // the wiper comes last: the two ends give the length of the part\n    pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }, { name: "wiper", x: 2, y: 0 }],\n    settings: { ohms: 1e4, position: 50, watts: 0.25 },\n    elements: ([a, b, wiper], s) => {\n      const [first, second] = potSections(Number(s.ohms), Number(s.position));\n      return [{ kind: "resistor", a, b: wiper, ohms: first }, { kind: "resistor", a: wiper, b, ohms: second }];\n    },\n    // the track stands as much current in a short section as in the whole of it\n    loads: ({ currents }, s) => [{ what: "power", ratio: Math.max(...currents.map((i) => i * i)) * Number(s.ohms) / Number(s.watts) }]\n  };\n  var LED = {\n    type: "led",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],\n    settings: { color: "red", reverseVolts: 5 },\n    elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color] }],\n    loads: ({ volts, currents }, s) => [\n      { what: "current", ratio: currents[0] / LED_MODELS[s.color].maxCurrent },\n      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) }\n    ]\n  };\n  var SUPPLY = {\n    type: "supply",\n    width: 6,\n    height: 8,\n    pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],\n    settings: { volts: 9, ohms: 0.5, on: true },\n    elements: ([plus, minus], s) => [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms) }]\n  };\n  var GROUND = {\n    type: "ground",\n    pluggable: true,\n    width: 2,\n    height: 2,\n    pins: [{ name: "gnd", x: 1, y: 0 }],\n    settings: {},\n    elements: () => []\n  };\n  var COLUMNS = 30;\n  var ROWS = { tp: 1, tn: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };\n  var columns = Array.from({ length: COLUMNS }, (_, i) => i + 1);\n  var holes = Object.entries(ROWS).flatMap(([row, y]) => columns.map((x) => ({ name: `${row}${x}`, x, y })));\n  var BREADBOARD = {\n    type: "breadboard",\n    width: COLUMNS + 1,\n    height: 19,\n    pins: holes,\n    settings: {},\n    holes: true,\n    strips: [\n      ...["tp", "tn", "bp", "bn"].map((rail) => columns.map((x) => `${rail}${x}`)),\n      ...["abcde", "fghij"].flatMap((rows) => columns.map((x) => [...rows].map((row) => `${row}${x}`)))\n    ],\n    elements: () => []\n  };\n  var CATALOG = Object.fromEntries(\n    [RESISTOR, POT, LED, SUPPLY, GROUND, BREADBOARD].map((module) => [module.type, module])\n  );\n\n  // src/core/module.ts\n  function readingOf(nets, first, count, solution) {\n    return {\n      volts: nets.map((net) => solution.volts[net]),\n      currents: Array.from(solution.currents.subarray(first, first + count))\n    };\n  }\n\n  // src/core/netlist.ts\n  function compile(circuit) {\n    const parent = /* @__PURE__ */ new Map();\n    const find = (pin) => {\n      const up = parent.get(pin);\n      if (up === void 0) throw new Error(`unknown pin ${pin}`);\n      if (up === pin) return pin;\n      const root = find(up);\n      parent.set(pin, root);\n      return root;\n    };\n    const types = circuit.modules.map((part) => {\n      const type = CATALOG[part.type];\n      if (!type) throw new Error(`unknown module type ${part.type}`);\n      for (const pin of type.pins) {\n        const name = `${part.id}.${pin.name}`;\n        if (parent.has(name)) throw new Error(`id ${part.id} is used twice`);\n        parent.set(name, name);\n      }\n      return type;\n    });\n    circuit.modules.forEach((part, i) => {\n      for (const [first, ...others] of types[i].strips ?? []) {\n        for (const other of others) parent.set(find(`${part.id}.${other}`), find(`${part.id}.${first}`));\n      }\n    });\n    const wired = /* @__PURE__ */ new Set();\n    for (const [from, to] of circuit.wires) {\n      parent.set(find(from), find(to));\n      wired.add(from).add(to);\n    }\n    const grounds = circuit.modules.filter((part) => part.type === "ground").map((part) => find(`${part.id}.gnd`));\n    if (!grounds.length) {\n      const supply = circuit.modules.find((part) => part.type === "supply");\n      if (supply) grounds.push(find(`${supply.id}.minus`));\n    }\n    const numbers = new Map(grounds.map((root) => [root, 0]));\n    let nets = 1;\n    const net = (pin) => {\n      const root = find(pin);\n      if (!numbers.has(root)) numbers.set(root, nets++);\n      return numbers.get(root);\n    };\n    const elements = [];\n    const modules = circuit.modules.map((part, i) => {\n      const type = types[i];\n      const settings = { ...type.settings, ...part.settings };\n      const pins = type.pins.map((pin) => net(`${part.id}.${pin.name}`));\n      const own = type.elements(pins, settings);\n      const first = elements.length;\n      elements.push(...own);\n      return { id: part.id, type: part.type, settings, nets: pins, first, count: own.length };\n    });\n    return { netlist: { nets, elements }, modules, loose: [...parent.keys()].filter((pin) => !wired.has(pin)) };\n  }\n\n  // src/core/linear.ts\n  function plan(size, pairs) {\n    const neighbours = Array.from({ length: size }, () => /* @__PURE__ */ new Set());\n    for (const [p, q] of pairs) {\n      if (p === q) continue;\n      neighbours[p].add(q);\n      neighbours[q].add(p);\n    }\n    const used = [];\n    for (let i = 0; i < size; i++) {\n      used.push(i * size + i);\n      for (const j of neighbours[i]) used.push(i * size + j);\n    }\n    const order = new Int32Array(size);\n    const ends = new Int32Array(size);\n    const rows = [];\n    const open = new Set(Array.from({ length: size }, (_, i) => i));\n    for (let step = 0; step < size; step++) {\n      let k = -1;\n      for (const i of open) if (k < 0 || neighbours[i].size < neighbours[k].size) k = i;\n      open.delete(k);\n      order[step] = k;\n      const linked = [...neighbours[k]];\n      for (const i of linked) {\n        rows.push(i);\n        neighbours[i].delete(k);\n        for (const j of linked) {\n          if (i === j || neighbours[i].has(j)) continue;\n          neighbours[i].add(j);\n          used.push(i * size + j);\n        }\n      }\n      ends[step] = rows.length;\n    }\n    return { size, used: Int32Array.from(used), order, ends, rows: Int32Array.from(rows) };\n  }\n  function solvePlanned({ size, order, ends, rows }, a, b) {\n    let start = 0;\n    for (let step = 0; step < size; step++) {\n      const k = order[step];\n      const end = ends[step];\n      const pivot = a[k * size + k];\n      for (let r = start; r < end; r++) {\n        const i = rows[r];\n        const factor = a[i * size + k] / pivot;\n        if (factor === 0) continue;\n        for (let c = start; c < end; c++) a[i * size + rows[c]] -= factor * a[k * size + rows[c]];\n        b[i] -= factor * b[k];\n      }\n      start = end;\n    }\n    for (let step = size - 1; step >= 0; step--) {\n      const k = order[step];\n      let sum = b[k];\n      for (let c = step ? ends[step - 1] : 0; c < ends[step]; c++) sum -= a[k * size + rows[c]] * b[rows[c]];\n      b[k] = sum / a[k * size + k];\n    }\n  }\n\n  // src/core/solver.ts\n  var MAX_ITERATIONS = 100;\n  var TOLERANCE = 1e-7;\n  var GMIN = 1e-11;\n  var CLOSED_OHMS = 0.01;\n  var terminals = (e) => e.kind === "source" ? [e.plus, e.minus] : e.kind === "current" ? [e.from, e.to] : e.kind === "diode" ? [e.anode, e.cathode] : [e.a, e.b];\n  function limit(next, last, nvt, is) {\n    const critical = nvt * Math.log(nvt / (Math.SQRT2 * is));\n    if (next <= critical || Math.abs(next - last) <= 2 * nvt) return next;\n    if (last <= 0) return nvt * Math.log(next / nvt);\n    const arg = 1 + (next - last) / nvt;\n    return arg > 0 ? last + nvt * Math.log(arg) : critical;\n  }\n  var Solver = class {\n    netlist;\n    plan;\n    a;\n    base;\n    fixed;\n    x;\n    diode;\n    solution;\n    constructor(netlist) {\n      this.netlist = netlist;\n      const size = netlist.nets - 1;\n      const pairs = [];\n      for (const e of netlist.elements) {\n        const [p, q] = terminals(e);\n        if (p && q) pairs.push([p - 1, q - 1]);\n      }\n      this.plan = plan(size, pairs);\n      this.a = new Float64Array(size * size);\n      this.base = new Float64Array(size * size);\n      this.fixed = new Float64Array(size);\n      this.x = new Float64Array(size);\n      this.diode = new Float64Array(netlist.elements.length);\n      this.solution = {\n        converged: false,\n        iterations: 0,\n        volts: new Float64Array(netlist.nets),\n        currents: new Float64Array(netlist.elements.length)\n      };\n    }\n    conductance(m, p, q, g) {\n      const size = this.plan.size;\n      if (p === q) return;\n      if (p) m[(p - 1) * size + p - 1] += g;\n      if (q) m[(q - 1) * size + q - 1] += g;\n      if (p && q) {\n        m[(p - 1) * size + q - 1] -= g;\n        m[(q - 1) * size + p - 1] -= g;\n      }\n    }\n    inject(b, from, to, amps) {\n      if (from) b[from - 1] -= amps;\n      if (to) b[to - 1] += amps;\n    }\n    solve() {\n      const { nets, elements } = this.netlist;\n      const { a, base, fixed, x, diode, solution } = this;\n      const { volts, currents } = solution;\n      const used = this.plan.used;\n      for (let i = 0; i < used.length; i++) base[used[i]] = 0;\n      fixed.fill(0);\n      for (let net = 1; net < nets; net++) this.conductance(base, net, 0, GMIN);\n      for (const e of elements) {\n        if (e.broken) continue;\n        if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);\n        else if (e.kind === "switch") {\n          if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);\n        } else if (e.kind === "source") {\n          this.conductance(base, e.plus, e.minus, 1 / e.ohms);\n          this.inject(fixed, e.minus, e.plus, e.volts / e.ohms);\n        } else if (e.kind === "current") this.inject(fixed, e.from, e.to, e.amps);\n      }\n      let converged = false;\n      let iterations = 0;\n      while (!converged && iterations < MAX_ITERATIONS) {\n        iterations++;\n        for (let i = 0; i < used.length; i++) a[used[i]] = base[used[i]];\n        x.set(fixed);\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const nvt = e.model.n * VT;\n          const exp = Math.exp(diode[i] / nvt);\n          const g = e.model.is * exp / nvt + GMIN;\n          this.conductance(a, e.anode, e.cathode, g);\n          this.inject(x, e.anode, e.cathode, e.model.is * (exp - 1) - g * diode[i]);\n        }\n        solvePlanned(this.plan, a, x);\n        converged = true;\n        for (let net = 1; net < nets; net++) {\n          if (Math.abs(x[net - 1] - volts[net]) > TOLERANCE) converged = false;\n          volts[net] = x[net - 1];\n        }\n        for (let i = 0; i < elements.length; i++) {\n          const e = elements[i];\n          if (e.kind !== "diode" || e.broken) continue;\n          const wanted = volts[e.anode] - volts[e.cathode];\n          const next = limit(wanted, diode[i], e.model.n * VT, e.model.is);\n          if (Math.abs(next - wanted) > TOLERANCE) converged = false;\n          diode[i] = next;\n        }\n      }\n      for (let i = 0; i < elements.length; i++) {\n        const e = elements[i];\n        if (e.broken) currents[i] = 0;\n        else if (e.kind === "resistor") currents[i] = (volts[e.a] - volts[e.b]) / e.ohms;\n        else if (e.kind === "switch") currents[i] = e.closed ? (volts[e.a] - volts[e.b]) / CLOSED_OHMS : 0;\n        else if (e.kind === "source") currents[i] = (e.volts - (volts[e.plus] - volts[e.minus])) / e.ohms;\n        else if (e.kind === "current") currents[i] = e.amps;\n        else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);\n      }\n      solution.converged = converged;\n      solution.iterations = iterations;\n      return solution;\n    }\n  };\n\n  // src/core/simulation.ts\n  var SHORT_AMPS = 1;\n  var OPEN_AMPS = 1e-6;\n  var COOLING = 2;\n  var Simulation = class {\n    compiled;\n    solver;\n    heat = /* @__PURE__ */ new Map();\n    broken = /* @__PURE__ */ new Map();\n    time = 0;\n    /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */\n    constructor(circuit, previous) {\n      this.compiled = compile(circuit);\n      if (previous) {\n        this.time = previous.time;\n        for (const part of this.compiled.modules) {\n          if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;\n          const heat = previous.heat.get(part.id);\n          const broken = previous.broken.get(part.id);\n          if (heat !== void 0) this.heat.set(part.id, heat);\n          if (broken === void 0) continue;\n          this.broken.set(part.id, broken);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n        }\n      }\n      this.solver = new Solver(this.compiled.netlist);\n      this.solver.solve();\n    }\n    part(id) {\n      const part = this.compiled.modules.find((m) => m.id === id);\n      if (!part) throw new Error(`unknown module ${id}`);\n      return part;\n    }\n    /** Changes a setting without touching the wiring. */\n    set(id, key, value) {\n      const part = this.part(id);\n      part.settings[key] = value;\n      const elements = CATALOG[part.type].elements(part.nets, part.settings);\n      elements.forEach((element, i) => {\n        element.broken = this.broken.has(id);\n        this.compiled.netlist.elements[part.first + i] = element;\n      });\n      this.solver.solve();\n    }\n    /** Puts a new part where a broken one was. */\n    replace(id) {\n      const part = this.part(id);\n      this.broken.delete(id);\n      this.heat.delete(id);\n      for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;\n      this.solver.solve();\n    }\n    /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */\n    step(seconds) {\n      const solution = this.solver.solve();\n      this.time += seconds;\n      let changed = false;\n      for (const part of this.compiled.modules) {\n        const type = CATALOG[part.type];\n        if (!type.loads || this.broken.has(part.id)) continue;\n        const loads = type.loads(readingOf(part.nets, part.first, part.count, solution), part.settings);\n        const worst = loads.reduce((a, b) => b.ratio > a.ratio ? b : a);\n        const before = this.heat.get(part.id) ?? 0;\n        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);\n        this.heat.set(part.id, Math.min(1, heat));\n        if (heat >= 1) {\n          this.broken.set(part.id, worst.what);\n          for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;\n          changed = true;\n        }\n      }\n      if (changed) this.solver.solve();\n    }\n    state() {\n      const { solution, netlist } = this.solver;\n      const modules = {};\n      const warnings = [];\n      for (const part of this.compiled.modules) {\n        const reading = readingOf(part.nets, part.first, part.count, solution);\n        const current = reading.currents[0] ?? 0;\n        modules[part.id] = {\n          volts: reading.volts,\n          current,\n          heat: this.heat.get(part.id) ?? 0,\n          broken: this.broken.get(part.id)\n        };\n        const source = netlist.elements[part.first];\n        if (part.type !== "supply" || source.kind !== "source" || source.volts === 0) continue;\n        if (source.plus === source.minus || current > SHORT_AMPS) warnings.push(`Short circuit at ${part.id}`);\n        else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);\n      }\n      for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);\n      return { time: this.time, converged: solution.converged, modules, warnings };\n    }\n  };\n\n  // src/core/protocol.ts\n  var STEP = 1;\n  var MAX_TICK = 100;\n  function createHost() {\n    let simulation;\n    let pending = 0;\n    return (request) => {\n      if (request.type === "ping") return { type: "pong" };\n      if (request.type === "load") simulation = new Simulation(request.circuit, request.fresh ? void 0 : simulation);\n      if (!simulation) return { type: "none" };\n      if (request.type === "set") simulation.set(request.id, request.key, request.value);\n      if (request.type === "replace") simulation.replace(request.id);\n      if (request.type === "tick") {\n        for (pending += Math.min(request.milliseconds, MAX_TICK); pending >= STEP; pending -= STEP) simulation.step(STEP / 1e3);\n      }\n      return { type: "state", state: simulation.state() };\n    };\n  }\n\n  // src/worker/worker.ts\n  var handle = createHost();\n  onmessage = (event) => {\n    postMessage({ id: event.data.id, response: handle(event.data.request) });\n  };\n})();\n')]
     ];
     for (const [route, url] of routes) {
       try {
@@ -1159,19 +1237,25 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
 
   // src/ui/view.ts
   var UNIT = 20;
-  var NAMES = { resistor: "Resistor", led: "LED", supply: "Supply", ground: "Ground", breadboard: "Breadboard" };
+  var NAMES = { resistor: "Resistor", pot: "Potentiometer", led: "LED", supply: "Supply", ground: "Ground", breadboard: "Breadboard" };
   var formatOhms = (value) => value >= 1e6 ? `${value / 1e6} M\u03A9` : value >= 1e3 ? `${value / 1e3} k\u03A9` : `${value} \u03A9`;
   var escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   var SYMBOLS = {
     resistor: "M0 10 H6 M26 10 H32 M6 5 H26 V15 H6 Z",
+    pot: "M0 12 H6 M26 12 H32 M6 7 H26 V17 H6 Z M9 22 L23 2 M17 3 L23 2 L23 8",
     led: "M0 12 H10 M20 12 H32 M10 6 V18 L20 12 Z M20 6 V18 M18 5 L23 0 M23 8 L28 3",
     supply: "M0 10 H12 M20 10 H32 M12 1 V19 M20 5 V15",
     ground: "M16 0 V8 M6 8 H26 M10 13 H22 M14 18 H18"
   };
+  var knobAngle = (position) => position * 2.7 - 135;
   function artwork(module) {
     if (module.type === "resistor") {
       const rings = colorRings(Number(module.settings.ohms)).map((color, i) => `<rect class="ring ${color}" x="${[24, 33, 42, 54][i]}" y="9" width="5" height="22"/>`).join("");
       return `<line class="leg" x1="0" y1="20" x2="80" y2="20"/><rect class="resistor" x="14" y="9" width="52" height="22" rx="8"/>${rings}`;
+    }
+    if (module.type === "pot") {
+      return `<path class="leg" d="M0 20 H80 M40 20 V0"/><circle class="pot" cx="40" cy="22" r="16"/>
+      <g class="knob" transform="rotate(${knobAngle(Number(module.settings.position))} 40 22)"><circle cx="40" cy="22" r="11"/><path d="M40 13 V19"/><title>Turn</title></g>`;
     }
     if (module.type === "led") {
       return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
@@ -1222,7 +1306,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const { width, height } = sizeOf(module);
     const w = width * UNIT;
     const h = height * UNIT;
-    const turn = [
+    const turn2 = [
       "",
       `translate(${type.height * UNIT} 0) rotate(90)`,
       `translate(${type.width * UNIT} ${type.height * UNIT}) rotate(180)`,
@@ -1245,13 +1329,13 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       face = `<text x="${w / 2}" y="${h / 2 - 22}">Supply</text><text class="display" x="${w / 2}" y="${h / 2 + 8}"></text>
       <g class="power" data-power="${module.id}" transform="translate(${w / 2} ${h / 2 + 36})"><circle r="11"/><path d="M0 -6 V0 M-4 -3.5 A5.5 5.5 0 1 0 4 -3.5"/><title>Supply on or off</title></g>`;
     }
-    const value = module.type === "resistor" ? ` \xB7 ${formatOhms(Number(module.settings.ohms))}` : "";
+    const value = module.type === "resistor" || module.type === "pot" ? ` \xB7 ${formatOhms(Number(module.settings.ohms))}` : "";
     const symbol = module.type === "supply" ? `translate(6 6)` : `translate(${w - 14} -17)`;
     const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
     const light3 = module.type === "led" ? ` ${module.settings.color}` : "";
     return `<g class="module${light3}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     ${grab}
-    <g transform="${turn}">${artwork(module)}</g>
+    <g transform="${turn2}">${artwork(module)}</g>
     ${face}
     <path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>
     <path class="burn" d="M${w / 2 - 12} ${h / 2 - 12} l24 24 m0 -24 l-24 24"/>
@@ -1259,9 +1343,16 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     ${pins}
   </g>`;
   }
-  function wirePath(a, b) {
-    const sag = 16 + 0.15 * Math.hypot(b.x - a.x, b.y - a.y);
-    return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
+  var sagOf = (a, b) => 16 + 0.15 * Math.hypot(b.x - a.x, b.y - a.y);
+  function wireMiddle(a, b, bend) {
+    const [dx, dy] = bend ? [bend[0] * UNIT, bend[1] * UNIT] : [0, sagOf(a, b) * 0.75];
+    return { x: (a.x + b.x) / 2 + dx, y: (a.y + b.y) / 2 + dy };
+  }
+  function wirePath(a, b, bend) {
+    const middle = wireMiddle(a, b, bend);
+    const dx = (middle.x - (a.x + b.x) / 2) * 4 / 3;
+    const dy = (middle.y - (a.y + b.y) / 2) * 4 / 3;
+    return `M${a.x} ${a.y} C${a.x + dx} ${a.y + dy} ${b.x + dx} ${b.y + dy} ${b.x} ${b.y}`;
   }
 
   // src/ui/main.ts
@@ -1316,6 +1407,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   function travel(next) {
     if (!next) return;
+    drop();
     ({ board: board2, name } = next);
     selected = void 0;
     keep();
@@ -1324,6 +1416,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   function remove() {
     if (!selected) return;
+    drop();
     const next = "module" in selected ? removeModule(board2, selected.module) : removeWire(board2, selected.wire);
     selected = void 0;
     commit(next);
@@ -1340,10 +1433,26 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   };
   function drawWires(on = board2) {
     $("wires").innerHTML = on.wires.map((wire, i) => {
-      const d = wirePath(at(wire.from, on), at(wire.to, on));
+      const d = wirePath(at(wire.from, on), at(wire.to, on), wire.bend);
       const active = selected && "wire" in selected && selected.wire === i ? " selected" : "";
-      return `<path class="wire edge${active}" d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" data-wire="${i}" d="${d}"/>`;
+      const width = `style="--w:${wire.width ?? WIRE_WIDTH}px"`;
+      return `<path class="wire edge${active}" ${width} d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" ${width} data-wire="${i}" d="${d}"/>`;
     }).join("");
+    if (selected && "wire" in selected && on.wires[selected.wire]) {
+      const wire = on.wires[selected.wire];
+      for (const end of ["from", "to"]) {
+        const { x, y } = at(wire[end], on);
+        $("wires").insertAdjacentHTML(
+          "beforeend",
+          `<circle class="end ${WIRE_COLORS[wire.color]}" data-end="${end}" data-pin="${wire[end]}" cx="${x}" cy="${y}" r="8"><title>Drag to another pin</title></circle>`
+        );
+      }
+      const middle = wireMiddle(at(wire.from, on), at(wire.to, on), wire.bend);
+      $("wires").insertAdjacentHTML(
+        "beforeend",
+        `<circle class="bend" data-bend="${selected.wire}" cx="${middle.x}" cy="${middle.y}" r="6"><title>Drag to bend</title></circle>`
+      );
+    }
   }
   function draw() {
     lit = "";
@@ -1384,14 +1493,29 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if ($("warnings").textContent !== warnings) $("warnings").textContent = warnings;
     readings();
   }
+  function turn(id, position) {
+    board2 = setSetting(board2, id, "position", position);
+    world.querySelector(`.module[data-id="${id}"] .knob`)?.setAttribute("transform", `rotate(${knobAngle(position)} 40 22)`);
+    const slider = document.getElementById("position");
+    if (slider && selected && "module" in selected && selected.module === id) slider.value = String(position);
+    send({ type: "set", id, key: "position", value: position });
+  }
   function inspect() {
     inspector.hidden = !selected;
     if (!selected) return;
     if ("wire" in selected) {
       const wire = board2.wires[selected.wire];
       const swatches = WIRE_COLORS.map((color, i) => `<button class="swatch ${color}" data-color="${i}" aria-label="${color}" aria-pressed="${wire.color === i}"></button>`).join("");
-      inspector.innerHTML = `<h2>Wire</h2><p>${wire.from} \u2192 ${wire.to}</p><div class="row">${swatches}</div>
+      inspector.innerHTML = `<h2>Wire</h2><p>${wire.from} \u2192 ${wire.to}</p><p class="muted">Drag one of its ends to another pin, or its middle to bend it.</p><div class="row">${swatches}</div>
+      <label class="row">Thickness <input type="range" id="width" min="${WIRE_WIDTHS[0]}" max="${WIRE_WIDTHS[1]}" value="${wire.width ?? WIRE_WIDTH}"></label>
+      <div class="row"><button data-shape="straight">Straight</button><button data-shape="hang">Hanging</button><button data-shape="all" title="Give all wires this shape and thickness">All like this</button></div>
       <div class="row"><button data-do="remove">Delete</button></div>`;
+      const index = selected.wire;
+      $("width").addEventListener("input", (e) => {
+        board2 = sizeWire(board2, index, Number(e.target.value));
+        drawWires();
+      });
+      $("width").addEventListener("change", changed);
       return;
     }
     const id = selected.module;
@@ -1400,6 +1524,13 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if (module.type === "resistor") {
       const options = e12(10, 1e6).map((v) => `<option value="${v}"${v === module.settings.ohms ? " selected" : ""}>${formatOhms(v)}</option>`).join("");
       settings = `<label class="row">Value <select id="value">${options}</select></label><p class="muted">Rated for ${module.settings.watts} W</p>`;
+    }
+    if (module.type === "pot") {
+      const options = [100, 470, 1e3, 4700, 1e4, 47e3, 1e5, 1e6];
+      if (!options.includes(Number(module.settings.ohms))) options.push(Number(module.settings.ohms));
+      settings = `<label class="row">Value <select id="value">${options.sort((a, b) => a - b).map((v) => `<option value="${v}"${v === module.settings.ohms ? " selected" : ""}>${formatOhms(v)}</option>`).join("")}</select></label>
+      <label class="row">Turn <input type="range" id="position" min="0" max="100" value="${module.settings.position}"></label>
+      <p class="muted">Rated for ${module.settings.watts} W, the middle pin is the wiper</p>`;
     }
     if (module.type === "led") {
       const color = module.settings.color;
@@ -1423,6 +1554,10 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
       if (e.key === "Enter" || e.key === "Escape") svg.focus();
     });
     $("value")?.addEventListener("change", (e) => set(id, "ohms", Number(e.target.value)));
+    $("position")?.addEventListener("input", (e) => {
+      turn(id, Number(e.target.value));
+    });
+    $("position")?.addEventListener("change", changed);
     $("on")?.addEventListener("change", (e) => set(id, "on", e.target.checked));
   }
   function readings() {
@@ -1434,7 +1569,17 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if (!module || !s || !list || CATALOG[module.type].holes) return;
     const rows = [];
     if (module.type === "ground") rows.push(["Voltage", "0 V"]);
-    else {
+    else if (module.type === "pot") {
+      const [first, second] = potSections(Number(module.settings.ohms), Number(module.settings.position));
+      const ohms = (v) => formatOhms(Math.round(v));
+      rows.push(
+        ["a to wiper", ohms(first)],
+        ["wiper to b", ohms(second)],
+        ["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`],
+        ["Current", `${(s.current * 1e3).toFixed(2)} mA`],
+        ["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]
+      );
+    } else {
       rows.push(["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`], ["Current", `${(s.current * 1e3).toFixed(2)} mA`]);
       if (module.type !== "supply") rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
     }
@@ -1445,7 +1590,11 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   inspector.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button || !selected) return;
-    if (button.dataset.do === "remove") remove();
+    if (button.dataset.shape && "wire" in selected) {
+      const { wire } = selected;
+      const shape = button.dataset.shape;
+      commit(shape === "all" ? styleAll(board2, wire) : bendWire(board2, wire, shape === "straight" ? [0, 0] : void 0), false);
+    } else if (button.dataset.do === "remove") remove();
     else if (button.dataset.light && "module" in selected) {
       set(selected.module, "color", button.dataset.light);
     } else if (button.dataset.do === "rotate" && "module" in selected) commit(rotateModule(board2, selected.module));
@@ -1454,21 +1603,32 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   });
   var drag;
   var pending;
+  var carried;
+  function drop() {
+    pending = void 0;
+    carried = void 0;
+    preview();
+  }
   var local = (event) => {
     const box = svg.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
+  var bearing = (event, center) => Math.atan2(event.clientX - center.x, center.y - event.clientY) * 180 / Math.PI;
   var inWorld = (p) => ({ x: (p.x - view.x) / view.zoom, y: (p.y - view.y) / view.zoom });
   function preview(end) {
     const from = drag?.kind === "wire" ? drag.from : pending;
     $("loose").setAttribute("d", from && end ? wirePath(at(from), end) : "");
     for (const pin of world.querySelectorAll(".pin")) pin.classList.toggle("from", pin.dataset.pin === from);
+    for (const wire of world.querySelectorAll(".wire, .end")) {
+      const own = wire.classList.contains("end") || (wire.classList.contains("edge") ? wire.nextElementSibling.dataset.wire : wire.dataset.wire) === String(carried?.index);
+      wire.classList.toggle("carried", !!carried && !!from && own);
+    }
   }
   function finishWire(from, to) {
-    pending = void 0;
+    const moving = carried;
     drag = void 0;
-    preview();
-    commit(connect(board2, from, to));
+    drop();
+    commit(moving ? moveWire(board2, moving.index, moving.end, to) : connect(board2, from, to));
   }
   svg.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
@@ -1478,14 +1638,25 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if (pin) {
       if (pending && pending !== pin) return finishWire(pending, pin);
       pending = void 0;
-      drag = { kind: "wire", from: pin, moved: false };
+      carried = void 0;
+      const end = target.dataset.end;
+      let from = pin;
+      if (end && selected && "wire" in selected) {
+        carried = { index: selected.wire, end };
+        from = board2.wires[selected.wire][end === "from" ? "to" : "from"];
+      }
+      drag = { kind: "wire", from, origin: pin, moved: false };
       svg.setPointerCapture(event.pointerId);
       return preview(at(pin));
     }
-    pending = void 0;
-    preview();
+    drop();
     const power = target.closest("[data-power]")?.dataset.power;
     if (power) return set(power, "on", !board2.modules.find((m) => m.id === power).settings.on);
+    const bend = target.dataset.bend;
+    if (bend !== void 0) {
+      drag = { kind: "bend", index: Number(bend), before: board2 };
+      return svg.setPointerCapture(event.pointerId);
+    }
     const wire = target.dataset.wire;
     if (wire !== void 0) {
       selected = { wire: Number(wire) };
@@ -1494,7 +1665,17 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const id = target.closest(".module")?.dataset.id;
     const start = local(event);
     svg.setPointerCapture(event.pointerId);
-    if (id) {
+    const knob = target.closest(".knob");
+    if (id && knob) {
+      const box = knob.querySelector("circle").getBoundingClientRect();
+      const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const position = Number(board2.modules.find((m) => m.id === id).settings.position);
+      selected = { module: id };
+      drag = { kind: "knob", id, center, angle: bearing(event, center), position, start: position };
+      drawWires();
+      inspect();
+      live();
+    } else if (id) {
       const module = board2.modules.find((m) => m.id === id);
       selected = { module: id };
       drag = { kind: "module", module, x: start.x, y: start.y, to: { x: module.x, y: module.y } };
@@ -1519,7 +1700,21 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const p = local(event);
     light2(document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-pin]")?.dataset.pin);
     if (!drag) return pending ? preview(inWorld(p)) : void 0;
-    if (drag.kind === "wire") {
+    if (drag.kind === "bend") {
+      const { from, to } = board2.wires[drag.index];
+      const [a, b, m] = [at(from), at(to), inWorld(p)];
+      const x = m.x - (a.x + b.x) / 2;
+      const y = m.y - (a.y + b.y) / 2;
+      const units = (v) => Math.round(v / UNIT * 10) / 10;
+      board2 = bendWire(board2, drag.index, Math.hypot(x, y) < 8 ? [0, 0] : [units(x), units(y)]);
+      drawWires();
+    } else if (drag.kind === "knob") {
+      const angle = bearing(event, drag.center);
+      const step = (angle - drag.angle + 540) % 360 - 180;
+      drag.angle = angle;
+      drag.position = Math.min(100, Math.max(0, drag.position + step / 2.7));
+      turn(drag.id, Math.round(drag.position));
+    } else if (drag.kind === "wire") {
       drag.moved = true;
       preview(inWorld(p));
     } else if (drag.kind === "pan") {
@@ -1552,11 +1747,19 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     const done = drag;
     drag = void 0;
     if (!done) return;
-    if (done.kind === "wire") {
+    if (done.kind === "bend") {
+      if (board2 !== done.before) changed();
+      draw();
+    } else if (done.kind === "knob") {
+      if (Math.round(done.position) !== done.start) changed();
+    } else if (done.kind === "wire") {
       const pin = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-pin]")?.dataset.pin;
+      if (pin === done.origin) {
+        pending = done.from;
+        return preview(at(done.origin));
+      }
       if (pin && pin !== done.from) return finishWire(done.from, pin);
-      if (pin === done.from) pending = done.from;
-      preview(pending ? at(pending) : void 0);
+      drop();
     } else if (done.kind === "pan") {
       if (!done.moved) {
         selected = void 0;
@@ -1569,8 +1772,9 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     }
   });
   svg.addEventListener("pointercancel", () => {
+    if (drag?.kind === "knob" || drag?.kind === "bend") changed();
     drag = void 0;
-    preview();
+    drop();
     draw();
   });
   function zoom(factor, around) {
@@ -1638,8 +1842,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     name = title;
     if (baseline) saved = stringify(board2, name);
     selected = void 0;
-    pending = void 0;
-    preview();
+    drop();
     changed();
     draw();
     fit();
@@ -1764,10 +1967,9 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     else if (command) return;
     else if (key === "delete" || key === "backspace") remove();
     else if (key === "escape") {
-      pending = void 0;
       drag = void 0;
       selected = void 0;
-      preview();
+      drop();
       draw();
     } else if (key === "r" && selected && "module" in selected) commit(rotateModule(board2, selected.module));
     else if (key.startsWith("arrow") && selected && "module" in selected) {
