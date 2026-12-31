@@ -1,4 +1,4 @@
-import { DIODE as SILICON, LED_MODELS, type LedColor } from "./led.ts";
+import { DIODE as SILICON, LED_MODELS, ledColor } from "./led.ts";
 import type { ModuleType, Settings } from "./module.ts";
 import { CHIPS } from "./chips.ts";
 import { DEVICES } from "./devices.ts";
@@ -42,9 +42,9 @@ export const LED: ModuleType = {
   height: 2,
   pins: [{ name: "anode", x: 0, y: 1 }, { name: "cathode", x: 2, y: 1 }],
   settings: { color: "red", reverseVolts: 5 },
-  elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[s.color as LedColor] }],
+  elements: ([anode, cathode], s) => [{ kind: "diode", anode, cathode, model: LED_MODELS[ledColor(s.color)] }],
   loads: ({ volts, currents }, s) => [
-    { what: "current", ratio: currents[0] / LED_MODELS[s.color as LedColor].maxCurrent },
+    { what: "current", ratio: currents[0] / LED_MODELS[ledColor(s.color)].maxCurrent },
     { what: "reverse voltage", ratio: (volts[1] - volts[0]) / Number(s.reverseVolts) },
   ],
 };
@@ -141,7 +141,7 @@ export const SWITCH: ModuleType = {
   width: 4,
   height: 2,
   pins: [{ name: "a", x: 0, y: 1 }, { name: "b", x: 4, y: 1 }],
-  settings: { closed: false },
+  settings: { closed: false, paint: "grey" },
   elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.closed }],
   loads: ({ currents }) => [{ what: "current", ratio: Math.abs(currents[0]) / SWITCH_AMPS.switch }],
 };
@@ -152,7 +152,7 @@ export const SWITCH_AMPS = { switch: 2, button: 0.5 };
 export const BUTTON: ModuleType = {
   ...SWITCH,
   type: "button",
-  settings: { pressed: false },
+  settings: { pressed: false, paint: "red" },
   elements: ([a, b], s) => [{ kind: "switch", a, b, closed: !!s.pressed }],
   loads: ({ currents }) => [{ what: "current", ratio: Math.abs(currents[0]) / SWITCH_AMPS.button }],
 };

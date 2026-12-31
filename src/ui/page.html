@@ -113,7 +113,7 @@
   .base { fill:#4a4e57; stroke:#23262c; stroke-width:1.5; }
   .toggle, .press { cursor:pointer; }
   .toggle rect { fill:#b9bcc4; stroke:#23262c; } .toggle.closed rect { fill:#178a3a; } .toggle circle { fill:#fff; stroke:#23262c; stroke-width:1.5; }
-  .press circle { fill:#d9342b; stroke:#7c1712; stroke-width:2; } .press.down circle { fill:#8f1a13; } .press.held circle { stroke:var(--accent); stroke-width:4; }
+  .press circle { fill:#d9342b; stroke:#7c1712; stroke-width:2; } .press.down circle { filter:brightness(.65); } .press.held circle { stroke:var(--accent); stroke-width:4; }
   .can { fill:#2c4f86; stroke:#16294a; stroke-width:1.5; } .stripe { fill:#c9d4e8; } .disc { fill:#d8862f; stroke:#8a5210; stroke-width:1.5; }
   .module.broken .can, .module.broken .disc { fill:#2a1d14; }
   .mode rect { fill:var(--panel); stroke:var(--line); stroke-width:1.5; } .mode.active rect { fill:var(--accent); stroke:var(--accent); } #board .mode rect + text { font-size:10px; }
@@ -153,7 +153,18 @@
   .filament { fill:none; stroke:#7a6a55; stroke-width:1.5; stroke-linejoin:round; }
   .socket { fill:#9a9ca3; stroke:#55575e; }
   .buzzer { fill:#25272d; stroke:#000; stroke-width:1.5; } .hole-of-buzzer { fill:#000; stroke:#555; }
+  .module.paint-grey .buzzer { fill:#b9bdc6; } .module.paint-red .buzzer { fill:#c0392f; } .module.paint-orange .buzzer { fill:#d97a14; }
+  .module.paint-yellow .buzzer { fill:#d9ad1c; } .module.paint-green .buzzer { fill:#2c7d45; } .module.paint-blue .buzzer { fill:#2a62b5; }
+  .module.paint-own .buzzer { fill:var(--paint); }
   .waves { fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; display:none; } .module.sounding .waves { display:inline; }
+  .module.paint-red .case { fill:#d9534f; } .module.paint-orange .case { fill:#f0932b; } .module.paint-yellow .case { fill:#f2c94c; }
+  .module.paint-green .case { fill:#3fa45b; } .module.paint-blue .case { fill:#3d7fd9; } .module.paint-black .case { fill:#33353a; }
+  .module.paint-red .base { fill:#c0392f; } .module.paint-orange .base { fill:#d97a14; } .module.paint-yellow .base { fill:#d9ad1c; }
+  .module.paint-green .base { fill:#2c7d45; } .module.paint-blue .base { fill:#2a62b5; } .module.paint-black .base { fill:#15161a; }
+  .module.cap-grey .press circle { fill:#c4c7ce; stroke:#6b6f78; } .module.cap-orange .press circle { fill:#f07c00; stroke:#8a4600; }
+  .module.cap-yellow .press circle { fill:#f2c200; stroke:#8a6a00; } .module.cap-green .press circle { fill:#22a447; stroke:#0d5a22; }
+  .module.cap-blue .press circle { fill:#2f7bff; stroke:#0b3a8a; } .module.cap-black .press circle { fill:#26282d; stroke:#000; }
+  .module.paint-own .case, .module.paint-own .base { fill:var(--paint); } .module.cap-own .press circle { fill:var(--paint); stroke:#222; }
   .shaft-plate { fill:#c9ccd4; stroke:#777; stroke-width:1.5; } .rotor path { stroke:#555; stroke-width:5; stroke-linecap:round; } .rotor circle { fill:#d9342b; } .shaft { fill:#777; stroke:#333; }
   .caution { display:none; pointer-events:none; } .module.overloaded .caution { display:inline; animation:blink 1s steps(2, start) infinite; }
   .caution path { fill:#ffb02e; stroke:#7a4a00; stroke-width:1.5; stroke-linejoin:round; } #board .caution text { fill:#000; font-size:11px; font-weight:800; }
@@ -208,7 +219,12 @@
   .swatch[aria-pressed=true] { outline:3px solid var(--accent); outline-offset:1px; }
   .swatch.red { background:#d9342b; } .swatch.blue { background:#0a66d0; } .swatch.yellow { background:#e8b800; } .swatch.green { background:#178a3a; }
   .swatch.orange { background:#f07c00; } .swatch.violet { background:#8b4fd0; } .swatch.black { background:#222; } .swatch.white { background:#f5f5f5; }
+  .swatch.grey { background:#b9bdc6; }
   .swatch { cursor:pointer; }
+  /* any colour: a wheel as long as none is chosen */
+  .swatch.pick { position:relative; display:inline-block; flex:none; box-sizing:border-box; border:1px solid var(--line); background:conic-gradient(#f33, #fd0, #3c3, #0cc, #36f, #c3c, #f33); }
+  .swatch.pick.chosen { background:var(--own); outline:3px solid var(--accent); outline-offset:1px; }
+  .swatch.pick input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
   dl { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:8px 0 0; font-variant-numeric:tabular-nums; }
   dd { margin:0; }
   #empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; margin:0; color:var(--muted); pointer-events:none; }

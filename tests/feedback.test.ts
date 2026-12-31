@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import type { Circuit } from "../src/core/netlist.ts";
 import { Flow } from "../src/core/flow.ts";
 import { Simulation } from "../src/core/simulation.ts";
-import { circuitOf } from "../src/core/board.ts";
+import { circuitOf, pinPosition, sizeOf } from "../src/core/board.ts";
+import { CATALOG } from "../src/core/catalog.ts";
+import { ledColor } from "../src/core/led.ts";
+import { check, stringify } from "../src/core/boardfile.ts";
 import { SAMPLES } from "../src/core/samples.ts";
 
 const run = (simulation: Simulation, seconds: number, step = 1e-4) => {
@@ -122,4 +125,53 @@ test("no sample hurts a part, also with its switches closed and buttons held", (
     const state = run(simulation, 1.5);
     assert.deepEqual(state.warnings.filter((w) => /overloaded|burnt/.test(w)), [], id);
   }
+});
+
+test("a motor sounds higher and louder the faster it turns", () => {
+  const heard = (volts: number) => run(new Simulation(across("motor", volts, {}, ["plus", "minus"])), 2).modules.x.sound!;
+  const [slow, fast] = [heard(3), heard(6)];
+  assert.equal(slow.voice, "motor");
+  assert.ok(fast.hz > slow.hz && fast.level > slow.level && slow.level > 0);
+  assert.equal(heard(0).level, 0);
+});
+
+test("a motor can be drawn larger, turned or not", () => {
+  for (const rotation of [0, 1] as const) {
+    const module = { id: "m1", type: "motor", x: 0, y: 0, rotation, settings: { load: 0, size: 2 } };
+    const size = sizeOf(module);
+    assert.deepEqual(size, rotation ? { width: 8, height: 12 } : { width: 12, height: 8 });
+    for (const name of ["plus", "minus"]) {
+      const pin = pinPosition(module, name);
+      assert.ok(pin.x >= 0 && pin.x <= size.width && pin.y >= 0 && pin.y <= size.height);
+    }
+  }
+});
+
+test("the sockets of a motor can trade places, its colour is a setting", () => {
+  const module = { id: "m1", type: "motor", x: 0, y: 0, rotation: 0 as const, settings: { load: 0, size: 1, paint: "blue", swapped: false } };
+  const swapped = { ...module, settings: { ...module.settings, swapped: true } };
+  assert.deepEqual(pinPosition(swapped, "plus"), pinPosition(module, "minus"));
+  const text = stringify({ modules: [swapped], wires: [] }, "m");
+  assert.deepEqual(check(text).file!.board.modules[0].settings, swapped.settings);
+  assert.ok(check(text.replace("blue", "pink")).errors.length || check(text.replace("blue", "pink")).notes.length);
+});
+
+test("switch and button can be coloured, the button stays red unless said otherwise", () => {
+  assert.equal(CATALOG.button.settings.paint, "red");
+  assert.equal(CATALOG.switch.settings.paint, "grey");
+  assert.equal(CATALOG.buzzer.settings.paint, "black");
+});
+
+test("any colour can be chosen, an LED then behaves like the closest usual one", () => {
+  assert.deepEqual(["#ff2200", "#ffcc00", "#20e040", "#3070ff", "#f8f8f0", "#aa22ff", "blue"].map(ledColor),
+    ["red", "yellow", "green", "blue", "white", "blue", "blue"]);
+  const board = {
+    modules: [{ id: "d1", type: "led", x: 0, y: 0, rotation: 0 as const, settings: { ...CATALOG.led.settings, color: "#ff8800" } },
+      { id: "s1", type: "switch", x: 0, y: 6, rotation: 0 as const, settings: { ...CATALOG.switch.settings, paint: "#123456" } }],
+    wires: [{ from: "d1.anode", to: "s1.a", color: "#abcdef" }],
+  };
+  const read = check(stringify(board, "c"));
+  assert.deepEqual(read.errors, []);
+  assert.deepEqual(read.file!.board, board);
+  assert.ok(check(stringify(board, "c").replace("#abcdef", "#abc")).errors.length);
 });

@@ -1,13 +1,15 @@
 // Circuit files as JSON: writing, and checking with readable messages.
-import { BULBS, SOUNDS } from "./devices.ts";
-import { LABEL_LENGTH, WIRE_COLORS, WIRE_WIDTHS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
+import { BULBS, PAINTS, SOUNDS } from "./devices.ts";
+import { LABEL_LENGTH, WIRE_COLORS, colorName, WIRE_WIDTHS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
 import { CATALOG, CELLS, METER_MODES, WAVES } from "./catalog.ts";
 import { GATE_KINDS } from "./chips.ts";
-import { LED_COLORS } from "./led.ts";
+import { LED_COLORS, isHex } from "./led.ts";
 import type { Settings } from "./module.ts";
 
 /** Allowed values of the settings that are words. */
-export const CHOICES: Record<string, string[]> = { color: LED_COLORS, bulb: Object.keys(BULBS), sound: SOUNDS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES, kind: Object.keys(GATE_KINDS) };
+export const CHOICES: Record<string, string[]> = { color: LED_COLORS, bulb: Object.keys(BULBS), sound: SOUNDS, paint: PAINTS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES, kind: Object.keys(GATE_KINDS) };
+/** These settings also take a colour of one's own. */
+export const FREE_COLORS = ["color", "paint"];
 /** Allowed values of the settings that are numbers. */
 export const LIMITS: Record<string, [number, number]> = {
   ohms: [1, 1e7],
@@ -45,7 +47,7 @@ export function stringify(board: Board, name: string): string {
       ...(changed.length ? { settings: Object.fromEntries(changed) } : {}),
     };
   });
-  const wires = board.wires.map((w) => [w.from, w.to, WIRE_COLORS[w.color], ...(w.bend ? [w.bend] : []), ...(w.width ? [w.width] : [])]);
+  const wires = board.wires.map((w) => [w.from, w.to, colorName(w.color), ...(w.bend ? [w.bend] : []), ...(w.width ? [w.width] : [])]);
   return `{\n  "circuits": 1,\n  "name": ${JSON.stringify(name)},\n  "modules": ${list(modules)},\n  "wires": ${list(wires)}\n}\n`;
 }
 
@@ -103,7 +105,8 @@ export function check(text: string): Check {
         continue;
       }
       if (Object.hasOwn(CHOICES, key)) {
-        if (!(CHOICES[key] as unknown[]).includes(value)) errors.push(`${id}: "${key}" must be one of ${CHOICES[key].join(", ")}`);
+        if (FREE_COLORS.includes(key) && isHex(value)) values[key] = value.toLowerCase();
+        else if (!(CHOICES[key] as unknown[]).includes(value)) errors.push(`${id}: "${key}" must be one of ${CHOICES[key].join(", ")}${FREE_COLORS.includes(key) ? " or like #ff8800" : ""}`);
         else values[key] = value as string;
       } else if (typeof values[key] === "boolean") {
         if (typeof value !== "boolean") errors.push(`${id}: "${key}" must be true or false`);
@@ -143,7 +146,7 @@ export function check(text: string): Check {
     const bend = style.find((s) => Array.isArray(s));
     const width = style.find((s) => typeof s === "number");
     for (const pin of [from, to]) if (!exists(pin)) return errors.push(`Wire ${i + 1}: there is no pin ${JSON.stringify(pin)}`);
-    if (!WIRE_COLORS.includes(color)) return errors.push(`Wire ${i + 1}: the colour must be one of ${WIRE_COLORS.join(", ")}`);
+    if (!WIRE_COLORS.includes(color) && !isHex(color)) return errors.push(`Wire ${i + 1}: the colour must be one of ${WIRE_COLORS.join(", ")} or like #ff8800`);
     const isBend = Array.isArray(bend) && bend.length === 2 && bend.every((n) => typeof n === "number" && Math.abs(n) <= 100);
     if (style.some((s) => (Array.isArray(s) ? !isBend : typeof s !== "number"))) {
       return errors.push(`Wire ${i + 1}: after the colour come a bend of two numbers, like [0, 0], and a thickness`);
@@ -152,7 +155,7 @@ export function check(text: string): Check {
     if (width !== undefined && !(width >= thin && width <= thick)) return errors.push(`Wire ${i + 1}: the thickness must be from ${thin} to ${thick}`);
     const double = board.wires.some((w) => (w.from === from && w.to === to) || (w.from === to && w.to === from));
     if (from === to || double) return notes.push(`Wire ${i + 1} is ignored, it connects nothing new`);
-    board = { ...board, wires: [...board.wires, { from, to, color: WIRE_COLORS.indexOf(color), ...(isBend ? { bend: bend as [number, number] } : {}), ...(width ? { width } : {}) }] };
+    board = { ...board, wires: [...board.wires, { from, to, color: isHex(color) ? color.toLowerCase() : WIRE_COLORS.indexOf(color), ...(isBend ? { bend: bend as [number, number] } : {}), ...(width ? { width } : {}) }] };
   });
   if (errors.length) return failed();
   return { file: { board, name: typeof json.name === "string" && json.name.trim() ? json.name : "Circuit" }, errors, notes };

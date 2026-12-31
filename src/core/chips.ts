@@ -2,7 +2,7 @@
  * Integrated circuits as behaviour models: they read the voltages at their pins and drive their outputs.
  * Digital outputs follow one time step later; the op-amp is part of the system of equations.
  */
-import { LED_MODELS, type LedColor } from "./led.ts";
+import { LED_MODELS, ledColor } from "./led.ts";
 import type { Load, Memory, ModuleType, Pin, Reading } from "./module.ts";
 
 export interface ChipPin {
@@ -270,10 +270,10 @@ export const DISPLAY = chip("display", "7 segments", "Eight LEDs with a common c
   strips: [["k1", "k2"]],
   settings: { color: "red" },
   elements: (nets, settings) => SEGMENTS.map((s) => ({
-    kind: "diode", anode: nets[DISPLAY_PINS.findIndex((p) => p.name === s)], cathode: nets[2], model: LED_MODELS[settings.color as LedColor],
+    kind: "diode", anode: nets[DISPLAY_PINS.findIndex((p) => p.name === s)], cathode: nets[2], model: LED_MODELS[ledColor(settings.color)],
   })),
   loads: ({ volts, currents }: Reading, settings) => [
-    { what: "current", ratio: Math.max(...currents) / LED_MODELS[settings.color as LedColor].maxCurrent },
+    { what: "current", ratio: Math.max(...currents) / LED_MODELS[ledColor(settings.color)].maxCurrent },
     { what: "reverse voltage", ratio: Math.max(...SEGMENTS.map((s) => volts[2] - volts[DISPLAY_PINS.findIndex((p) => p.name === s)])) / 5 },
   ],
 });

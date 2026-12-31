@@ -53,7 +53,7 @@ export const BUZZER_TYPE: ModuleType = {
   width: 2,
   height: 2,
   pins: [{ name: "plus", x: 0, y: 1 }, { name: "minus", x: 2, y: 1 }],
-  settings: { sound: "active" },
+  settings: { sound: "active", paint: "black" },
   elements: ([a, b]) => [{ kind: "resistor", a, b, ohms: BUZZER.ohms }],
   advance({ volts }, s, memory, seconds) {
     const volt = volts[0] - volts[1];
@@ -96,14 +96,19 @@ export const BUZZER_TYPE: ModuleType = {
  */
 export const MOTOR = {
   volts: 6, ohms: 20, friction: 0.02, brake: 0.4, inertia: 0.09, watts: 1.5, amps: 0.5, turns: 1.5,
+  /** The hum it makes hardly turning, and how much higher it gets by a speed of 1. */
+  hum: 70, rise: 110,
 };
+
+/** The colours a motor can be had in; grey is the bare metal. */
+export const PAINTS = ["grey", "red", "orange", "yellow", "green", "blue", "black"];
 
 export const MOTOR_TYPE: ModuleType = {
   type: "motor",
   width: 6,
   height: 4,
   pins: [{ name: "plus", x: 0, y: 1 }, { name: "minus", x: 0, y: 3 }],
-  settings: { load: 0 },
+  settings: { load: 0, paint: "grey", swapped: false, size: 1 },
   elements: ([plus, minus]) => [{ kind: "source", plus, minus, volts: 0, ohms: MOTOR.ohms }],
   live(element, memory) {
     if (element.kind === "source") element.volts = (memory.speed ?? 0) * MOTOR.volts;
@@ -122,7 +127,15 @@ export const MOTOR_TYPE: ModuleType = {
     memory.speed = next;
     memory.angle = ((memory.angle ?? 0) + next * MOTOR.turns * 360 * seconds) % 360;
   },
-  report: (memory) => ({ speed: memory.speed ?? 0, angle: memory.angle ?? 0 }),
+  report: (memory) => {
+    // the faster it turns, the higher and louder it sounds
+    const pace = Math.abs(memory.speed ?? 0);
+    return {
+      speed: memory.speed ?? 0,
+      angle: memory.angle ?? 0,
+      sound: { voice: "motor", hz: MOTOR.hum + pace * MOTOR.rise, level: pace < 0.03 ? 0 : Math.min(0.75, 0.12 + 0.4 * pace) },
+    };
+  },
   loads: ({ volts, currents }) => {
     const amps = Math.abs(currents[0]);
     // what is not turned into movement becomes heat in the winding

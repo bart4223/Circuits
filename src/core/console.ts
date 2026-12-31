@@ -1,9 +1,10 @@
 /** The console: one table of commands is the source for running, help, completion and suggestions. */
 import {
-  EMPTY, LABEL_LENGTH, WIRE_COLORS, addModule, breadboardOf, connect, findPin, isFree, isSeated, moveModule,
+  EMPTY, LABEL_LENGTH, WIRE_COLORS, colorName, addModule, breadboardOf, connect, findPin, isFree, isSeated, moveModule,
   removeModule, removeWire, resizeModule, rotateModule, setLabel, setSetting, type Board, type BoardModule,
 } from "./board.ts";
-import { CHOICES, limitsOf } from "./boardfile.ts";
+import { CHOICES, FREE_COLORS, limitsOf } from "./boardfile.ts";
+import { isHex } from "./led.ts";
 import { CATALOG } from "./catalog.ts";
 import { SAMPLES } from "./samples.ts";
 import type { State } from "./simulation.ts";
@@ -106,6 +107,7 @@ export function parseNumber(text: string, key = ""): number {
 
 /** The value of a setting from what was typed, checked like in a circuit file. */
 function parseSetting(type: string, key: string, text: string): number | boolean | string {
+  if (FREE_COLORS.includes(key) && isHex(text)) return text.toLowerCase();
   if (Object.hasOwn(CHOICES, key)) {
     const choice = CHOICES[key].find((c) => c.toLowerCase() === text.toLowerCase());
     if (choice === undefined) throw new Error(`"${key}" is one of ${CHOICES[key].join(", ")}`);
@@ -191,8 +193,10 @@ export const COMMANDS: Command[] = [
       const next = connect(board, pin(board, from), pin(board, to));
       if (next === board) throw new Error(from === to ? "A wire needs two pins" : `${from} and ${to} are already connected`);
       if (color !== undefined) {
-        const index = WIRE_COLORS.indexOf(color.toLowerCase());
-        if (index < 0) throw new Error(`Colours are ${WIRE_COLORS.join(", ")}`);
+        const word = color.toLowerCase();
+        const named = WIRE_COLORS.indexOf(word);
+        const index = named >= 0 ? named : isHex(word) ? word : -1;
+        if (index === -1) throw new Error(`Colours are ${WIRE_COLORS.join(", ")} or like #ff8800`);
         next.wires[next.wires.length - 1] = { ...next.wires.at(-1)!, color: index };
       }
       host.change(next);
@@ -220,8 +224,10 @@ export const COMMANDS: Command[] = [
     run([target, text], host) {
       const [id, typed = ""] = target.split(".");
       const module = find(host.board(), id);
-      const key = settingsOf(module.type).includes(typed) ? typed : SETTING_NAMES[typed] ?? typed;
       const keys = settingsOf(module.type);
+      let key = keys.includes(typed) ? typed : SETTING_NAMES[typed] ?? typed;
+      // the colour of a motor is its paint
+      if (key === "color" && keys.includes("paint")) key = "paint";
       if (!keys.includes(key)) throw new Error(keys.length ? `${id} has no setting "${typed}", it has ${keys.join(", ")}` : `${id} has nothing to set`);
       const value = parseSetting(module.type, key, text);
       // a larger instrument may have to move, so that goes over the board
@@ -328,7 +334,7 @@ export const COMMANDS: Command[] = [
         return [m.id.padEnd(8), m.type.padEnd(11), m.label ? `"${m.label}"` : "", ...values, base ? `in ${base.id}` : "", id ? `at ${m.x} ${m.y}` : ""].filter(Boolean).join("  ");
       });
       for (const { from, to, color } of board.wires) {
-        if (!id || from.startsWith(`${id}.`) || to.startsWith(`${id}.`)) lines.push(`${from} - ${to}  ${WIRE_COLORS[color]}`);
+        if (!id || from.startsWith(`${id}.`) || to.startsWith(`${id}.`)) lines.push(`${from} - ${to}  ${colorName(color)}`);
       }
       return lines.length ? lines : ["The board is empty"];
     },

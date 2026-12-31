@@ -25,7 +25,7 @@ export interface Reading {
 export interface Outward {
   /** How hot the filament of a lamp is, 1 is its normal light. */
   glow?: number;
-  sound?: { hz: number; level: number };
+  sound?: { voice?: "motor"; hz: number; level: number };
   /** Of a motor: 1 is about its speed at 6 V, negative backwards; the angle of its shaft in degrees. */
   speed?: number;
   angle?: number;

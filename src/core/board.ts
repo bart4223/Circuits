@@ -20,7 +20,8 @@ export const LABEL_LENGTH = 24;
 export interface BoardWire {
   from: string;
   to: string;
-  color: number;
+  /** A place in WIRE_COLORS, or a colour of its own like #ff8800. */
+  color: number | string;
   /** Where its middle lies, in grid units from halfway between its ends. Without it the wire hangs. */
   bend?: Bend;
   /** Thickness in pixels at zoom 1, only kept if it is not the usual one. */
@@ -40,6 +41,7 @@ export interface Board {
 
 export const EMPTY: Board = { modules: [], wires: [] };
 export const WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
+export const colorName = (color: number | string): string => (typeof color === "number" ? WIRE_COLORS[color] : color);
 const PREFIX: Record<string, string> = { timer: "u", gate: "u", inverter: "u", opamp: "u", ring: "u", counter: "u", display: "seg", ldr: "ldr", diode: "di", npn: "q", pnp: "q", capacitor: "c", switch: "s", button: "btn", generator: "gen", scope: "osc", resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm", lamp: "la", buzzer: "bz", motor: "m" };
 
 export const circuitOf = (board: Board): Circuit => ({
@@ -50,10 +52,10 @@ export const circuitOf = (board: Board): Circuit => ({
 export function sizeOf(module: BoardModule): { width: number; height: number } {
   const { width, height } = CATALOG[module.type];
   const k = scaleOf(module);
-  return module.rotation % 2 ? { width: height, height: width } : { width: width * k, height: height * k };
+  return module.rotation % 2 ? { width: height * k, height: width * k } : { width: width * k, height: height * k };
 }
 
-/** How much larger than usual a module is drawn; only instruments have this setting. */
+/** How much larger than usual a module is drawn; only instruments and the motor have this setting. */
 export const scaleOf = (module: BoardModule): number => Number(module.settings.size ?? 1);
 
 /** Position of a pin on the board, in grid units. */
@@ -306,7 +308,7 @@ export const removeWire = (board: Board, index: number): Board => ({
   wires: board.wires.filter((_, i) => i !== index),
 });
 
-export const colorWire = (board: Board, index: number, color: number): Board => ({
+export const colorWire = (board: Board, index: number, color: number | string): Board => ({
   ...board,
   wires: board.wires.map((w, i) => (i === index ? { ...w, color } : w)),
 });

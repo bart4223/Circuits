@@ -1,5 +1,5 @@
 import {
-  EMPTY, WIRE_COLORS, addModule, bendWire, sizeWire, styleAll, WIRE_WIDTH, WIRE_WIDTHS, breadboardOf, circuitOf, colorWire, connect, findPin, moveModule, moveWire, removeModule,
+  EMPTY, WIRE_COLORS, colorName, addModule, bendWire, sizeWire, styleAll, WIRE_WIDTH, WIRE_WIDTHS, breadboardOf, circuitOf, colorWire, connect, findPin, moveModule, moveWire, removeModule,
   removeWire, riders, resizeModule, rotateModule, setLabel, setSetting, LABEL_LENGTH, sizeOf, type Board, type BoardModule,
 } from "../core/board.ts";
 import { check, stringify } from "../core/boardfile.ts";
@@ -8,11 +8,11 @@ import { TRANSISTOR, transistorCurrents } from "../core/solver.ts";
 import { e12 } from "../core/colorcode.ts";
 import { GATE_KINDS, SEGMENTS } from "../core/chips.ts";
 import { History } from "../core/history.ts";
-import { BULBS, SOUNDS } from "../core/devices.ts";
+import { BULBS, PAINTS, SOUNDS } from "../core/devices.ts";
 import { speaker } from "./sound.ts";
 import type { DarkMode, Host } from "../core/console.ts";
 import { consoleView } from "./console.ts";
-import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
+import { FORWARD_VOLTS, LED_COLORS, RED_LED, isHex, ledColor } from "../core/led.ts";
 import { schematic } from "../core/schematic.ts";
 import { schematicMarkup } from "./schematicview.ts";
 import { schematicPanel } from "./schematicpanel.ts";
@@ -172,7 +172,8 @@ function drawWires(on = board) {
     const d = wirePath(at(wire.from, on), at(wire.to, on), wire.bend);
     const active = selected && "wire" in selected && selected.wire === i ? " selected" : "";
     const width = `style="--w:${wire.width ?? WIRE_WIDTH}px"`;
-    return `<path class="wire edge${active}" ${width} d="${d}"/><path class="wire ${WIRE_COLORS[wire.color]}${active}" ${width} data-wire="${i}" d="${d}"/><path class="flow" data-flow="${i}" ${width} d="${d}"/>`;
+    const look = isHex(wire.color) ? `style="--w:${wire.width ?? WIRE_WIDTH}px;stroke:${wire.color}"` : width;
+    return `<path class="wire edge${active}" ${width} d="${d}"/><path class="wire ${colorName(wire.color)}${active}" ${look} data-wire="${i}" d="${d}"/><path class="flow" data-flow="${i}" ${width} d="${d}"/>`;
   }).join("");
   // the ends of a selected wire can be taken and plugged in elsewhere
   if (selected && "wire" in selected && on.wires[selected.wire]) {
@@ -180,12 +181,26 @@ function drawWires(on = board) {
     for (const end of ["from", "to"] as const) {
       const { x, y } = at(wire[end], on);
       $<SVGGElement>("wires").insertAdjacentHTML("beforeend",
-        `<circle class="end ${WIRE_COLORS[wire.color]}" data-end="${end}" data-pin="${wire[end]}" cx="${x}" cy="${y}" r="8"><title>Drag to another pin</title></circle>`);
+        `<circle class="end ${colorName(wire.color)}" style="${isHex(wire.color) ? `fill:${wire.color}` : ""}" data-end="${end}" data-pin="${wire[end]}" cx="${x}" cy="${y}" r="8"><title>Drag to another pin</title></circle>`);
     }
     const middle = wireMiddle(at(wire.from, on), at(wire.to, on), wire.bend);
     $<SVGGElement>("wires").insertAdjacentHTML("beforeend",
       `<circle class="bend" data-bend="${selected.wire}" cx="${middle.x}" cy="${middle.y}" r="6"><title>Drag to bend</title></circle>`);
   }
+}
+
+/** Only the modules, as `draw` does it. */
+function drawModules() {
+  // breadboards lie underneath what is plugged into them
+  const order = [...board.modules].sort((a, b) => Number(!CATALOG[a.type].holes) - Number(!CATALOG[b.type].holes));
+  $<SVGGElement>("modules").innerHTML = order.map((m) => moduleMarkup(m, !!breadboardOf(board, m))).join("");
+  for (const id of held) world.querySelector(`[data-press="${id}"]`)?.classList.add("down", "held");
+}
+
+function drawBoard() {
+  drawModules();
+  drawWires();
+  live();
 }
 
 function draw() {
@@ -194,10 +209,7 @@ function draw() {
     const id = selected.module;
     if (!board.modules.some((m) => m.id === id)) selected = undefined;
   }
-  // breadboards lie underneath what is plugged into them
-  const order = [...board.modules].sort((a, b) => Number(!CATALOG[a.type].holes) - Number(!CATALOG[b.type].holes));
-  $<SVGGElement>("modules").innerHTML = order.map((m) => moduleMarkup(m, !!breadboardOf(board, m))).join("");
-  for (const id of held) world.querySelector(`[data-press="${id}"]`)?.classList.add("down", "held");
+  drawModules();
   drawWires();
   historyButtons();
   $("empty").hidden = board.modules.length > 0;
@@ -262,7 +274,7 @@ function live() {
   // in slow motion a tone sounds lower
   audio.play(board.modules.flatMap((m) => {
     const sound = state?.modules[m.id]?.sound;
-    return sound ? [{ id: m.id, hz: sound.hz * speed(), level: muted || paused || document.hidden ? 0 : sound.level }] : [];
+    return sound ? [{ id: m.id, voice: sound.voice, hz: sound.hz * speed(), level: muted || paused || document.hidden ? 0 : sound.level }] : [];
   }));
   const time = state?.time ?? 0;
   const rate = state?.rate ?? 1;
@@ -319,6 +331,40 @@ function setRange(id: string, range: number) {
 
 // ---- inspector ----
 
+/** The colour wheel next to the usual colours. */
+function colorWheel(what: "wire" | "color" | "paint", value: number | string): string {
+  const own = isHex(value);
+  return `<label class="swatch pick${own ? " chosen" : ""}" style="--own:${own ? value : "transparent"}" title="Any colour"><input type="color" data-pick="${what}" value="${own ? value : "#808080"}" aria-label="Any colour"></label>`;
+}
+
+/**
+ * While the colour is being chosen only the board is drawn anew, the panel stays: rebuilding it
+ * would close the colour window of the system.
+ */
+function bindPicker() {
+  const input = inspector.querySelector<HTMLInputElement>("[data-pick]");
+  if (!input) return;
+  const what = input.dataset.pick!;
+  const apply = () => {
+    if (!selected) return false;
+    const color = input.value.toLowerCase();
+    if ("wire" in selected) board = colorWire(board, selected.wire, color);
+    else board = setSetting(board, selected.module, what, color);
+    input.parentElement!.classList.add("chosen");
+    input.parentElement!.style.setProperty("--own", color);
+    for (const swatch of inspector.querySelectorAll("button.swatch")) swatch.setAttribute("aria-pressed", "false");
+    drawBoard();
+    return true;
+  };
+  input.addEventListener("input", apply);
+  input.addEventListener("change", () => {
+    if (!apply()) return;
+    changed();
+    // the colour of an LED decides its voltage
+    if (what === "color" && selected && "module" in selected) send({ type: "set", id: selected.module, key: what, value: input.value.toLowerCase() });
+  });
+}
+
 function inspect() {
   inspector.hidden = !selected;
   if (!selected) return;
@@ -326,10 +372,11 @@ function inspect() {
     const wire = board.wires[selected.wire];
     const swatches = WIRE_COLORS.map((color, i) =>
       `<button class="swatch ${color}" data-color="${i}" aria-label="${color}" aria-pressed="${wire.color === i}"></button>`).join("");
-    inspector.innerHTML = `<h2>Wire</h2><p>${wire.from} → ${wire.to}</p><p class="muted">Drag one of its ends to another pin, or its middle to bend it.</p><div class="row">${swatches}</div>
+    inspector.innerHTML = `<h2>Wire</h2><p>${wire.from} → ${wire.to}</p><p class="muted">Drag one of its ends to another pin, or its middle to bend it.</p><div class="row">${swatches}${colorWheel("wire", wire.color)}</div>
       <label class="row">Thickness <input type="range" id="width" min="${WIRE_WIDTHS[0]}" max="${WIRE_WIDTHS[1]}" value="${wire.width ?? WIRE_WIDTH}"></label>
       <div class="row"><button data-shape="straight">Straight</button><button data-shape="hang">Hanging</button><button data-shape="all" title="Give all wires this shape and thickness">All like this</button></div>
       <div class="row"><button data-do="remove">Delete</button></div>`;
+    bindPicker();
     // redraws only the wires while the slider moves, Undo gets one step when it is let go
     const index = selected.wire;
     $("width").addEventListener("input", (e) => {
@@ -354,9 +401,9 @@ function inspect() {
       <p class="muted">Rated for ${module.settings.watts} W, the middle pin is the wiper</p>`;
   }
   const colors = () => LED_COLORS.map((c) =>
-    `<button class="swatch ${c}" data-light="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === module.settings.color}"></button>`).join("");
+    `<button class="swatch ${c}" data-light="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === module.settings.color}"></button>`).join("") + colorWheel("color", module.settings.color as string);
   if (module.type === "led") {
-    const color = module.settings.color as LedColor;
+    const color = ledColor(module.settings.color);
     settings = `<div class="row">${colors()}</div><p class="muted">About ${FORWARD_VOLTS[color].toFixed(1)} V at 20 mA, at most 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
   }
   if (module.type === "ldr") {
@@ -398,7 +445,7 @@ function inspect() {
     settings = `<label class="row">Load <input type="range" id="brake" min="0" max="100" value="${module.settings.load}"> %</label>
       <p class="muted">A 6 V motor. The more it has to move, the more current it takes; blocked it gets hot.</p>`;
   }
-  if (module.type === "button") settings = `<p class="muted">Closed as long as you hold the red cap on the board.</p>`;
+  if (module.type === "button") settings = `<p class="muted">Closed as long as you hold the cap on the board.</p>`;
   if (module.type === "generator") {
     const range = rangeOf(Number(module.settings.hz));
     settings = `<label class="row"><input type="checkbox" id="on"${module.settings.on ? " checked" : ""}> On</label>
@@ -425,12 +472,15 @@ function inspect() {
   if (info) {
     settings = `<p class="muted">${info.help}</p>`;
     if (module.type === "display") {
-      settings += `<div class="row">${colors()}</div><p class="muted">About ${FORWARD_VOLTS[module.settings.color as LedColor].toFixed(1)} V per segment at 20 mA</p>`;
+      settings += `<div class="row">${colors()}</div><p class="muted">About ${FORWARD_VOLTS[ledColor(module.settings.color)].toFixed(1)} V per segment at 20 mA</p>`;
     }
     if (module.type === "gate") settings += `<label class="row">Function ${select("kind", Object.keys(GATE_KINDS), (v) => `74HC${v} ${GATE_KINDS[String(v)].name}`)}</label>`;
   }
   const holes = !!CATALOG[module.type].holes;
   if (holes) settings = `<p class="muted">The five holes of a column are connected, above and below the trough separately. The rails + and − are connected along their whole length.</p>`;
+  if ("paint" in CATALOG[module.type].settings) {
+    settings += `<div class="row">${PAINTS.map((c) => `<button class="swatch ${c}" data-paint="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === module.settings.paint}"></button>`).join("")}${colorWheel("paint", module.settings.paint as string)}</div>`;
+  }
   if ("size" in CATALOG[module.type].settings) {
     settings += `<label class="row">Size <select id="size">${SIZES.map((v) => `<option value="${v}"${v === module.settings.size ? " selected" : ""}>${v * 100} %</option>`).join("")}</select></label>`;
   }
@@ -467,6 +517,7 @@ function inspect() {
     if (name) name.textContent = `${board.modules.find((m) => m.id === id)!.label ?? id}${value ? ` · ${value} % load` : ""}`;
     send({ type: "set", id, key: "load", value });
   });
+  bindPicker();
   $("brake")?.addEventListener("change", changed);
   for (const choice of inspector.querySelectorAll<HTMLSelectElement>("[data-setting]")) {
     const key = choice.dataset.setting!;
@@ -562,6 +613,10 @@ inspector.addEventListener("click", (event) => {
   else if (button.dataset.do === "remove") remove();
   else if (button.dataset.light && "module" in selected) {
     set(selected.module, "color", button.dataset.light);
+  }
+  else if (button.dataset.paint && "module" in selected) {
+    // only the drawing changes, the circuit stays the same
+    commit(setSetting(board, selected.module, "paint", button.dataset.paint), false);
   }
   else if (button.dataset.do === "rotate" && "module" in selected) commit(rotateModule(board, selected.module));
   else if (button.dataset.do === "replace" && "module" in selected) send({ type: "replace", id: selected.module });
@@ -763,7 +818,8 @@ svg.addEventListener("pointermove", (event) => {
     // the size whose corner is closest to the pointer, measured from where the module was
     const { module, before } = drag;
     const to = inWorld(p);
-    const { width, height } = CATALOG[module.type];
+    // as large as at 100 %, turned as it is
+    const { width, height } = sizeOf({ ...module, settings: { ...module.settings, size: 1 } });
     const wanted = Math.max((to.x / UNIT - module.x) / width, (to.y / UNIT - module.y) / height);
     const size = SIZES.reduce((a, b) => (Math.abs(b - wanted) < Math.abs(a - wanted) ? b : a));
     const next = resizeModule(before, module.id, size);

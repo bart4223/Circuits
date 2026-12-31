@@ -1,4 +1,5 @@
 import { pinPosition, scaleOf, sizeOf, type BoardModule } from "../core/board.ts";
+import { isHex } from "../core/led.ts";
 import { CATALOG, CELLS, COLUMNS, ROWS, TIMEBASES, WAVES, isPolar, rangeLimits, rangeOf, type Cell } from "../core/catalog.ts";
 import { GATE_KINDS } from "../core/chips.ts";
 import { BULBS, type Bulb } from "../core/devices.ts";
@@ -149,7 +150,7 @@ function artwork(module: BoardModule): string {
       <circle class="shaft-plate" cx="68" cy="40" r="28"/><g class="rotor" data-center="68 40"><path d="M68 18 V62 M46 40 H90"/><circle cx="68" cy="23" r="5"/></g><circle class="shaft" cx="68" cy="40" r="6"/>`;
   }
   if (module.type === "led") {
-    return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${module.settings.color})"/>
+    return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="halo" cx="20" cy="20" r="46" fill="url(#halo-${isHex(module.settings.color) ? module.id : module.settings.color})"/>
       <circle class="lens" cx="20" cy="20" r="13"/><path class="flat" d="M31 13 V27"/>`;
   }
   if (module.type === "diode") {
@@ -333,12 +334,19 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     : module.type === "lamp" ? ` · ${BULBS[module.settings.bulb as Bulb].volts} V`
     : module.type === "motor" && module.settings.load ? ` · ${module.settings.load} % load`
     : module.type === "buzzer" && module.settings.sound === "passive" ? " · passive" : "";
-  const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : transistor ? "translate(46 6)" : `translate(${w - 14} -17)`;
+  const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : transistor ? "translate(46 6)" : `translate(${w0 - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
-  const light = module.type === "led" || module.type === "display" ? ` ${module.settings.color}` : "";
-  return `<g class="module${light}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
-    ${grab}
+  // a colour of its own goes along as a variable, a light then also needs its own glow
+  const lights = module.type === "led" || module.type === "display";
+  const chosen = String(lights ? module.settings.color : module.settings.paint);
+  const own = isHex(chosen) ? chosen : undefined;
+  const light = lights ? ` ${own ? "own" : chosen}`
+    : "paint" in type.settings ? ` ${module.type === "button" ? "cap" : "paint"}-${own ? "own" : chosen}` : "";
+  const tint = !own ? "" : lights ? ` style="--lens:${own};--rim:color-mix(in srgb, ${own} 55%, #000)"` : ` style="--paint:${own}"`;
+  const glow = own && lights ? `<radialGradient id="halo-${module.id}"><stop offset="0" stop-color="${own}" stop-opacity=".9"/><stop offset="1" stop-color="${own}" stop-opacity="0"/></radialGradient>` : "";
+  return `<g class="module${light}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}"${tint} transform="translate(${module.x * UNIT} ${module.y * UNIT})">
+    ${glow}${grab}
     <g transform="scale(${k})">
     <g transform="${turn}">${artwork(module)}</g>
     ${face}

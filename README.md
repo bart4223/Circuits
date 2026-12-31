@@ -33,7 +33,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | LED colour | Select the LED: red, yellow, green, blue, white, each with its own voltage |
 | Supply on or off | The round button on the supply |
 | Move the view | Drag the empty board, or scroll |
-| Size of an instrument | Drag the corner of the selected one, or choose **Size** in the panel |
+| Size of an instrument or the motor | Drag the corner of the selected one, or choose **Size** in the panel |
 | Zoom | Pinch, mouse wheel, **−** **+**, **Fit** |
 | Undo, redo | `Cmd/Ctrl+Z`, with `Shift` for redo |
 | Diode, transistors | The ring marks the cathode of a diode; a transistor shows C, B and E below its legs |
@@ -42,16 +42,17 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Push button | Hold it to close; Shift-click keeps it down until the next click, so that several can be pressed together |
 | Chips | **+ 555**, **+ Gates**, **+ Inverters**, **+ Op-amp**, **+ 4017**, **+ 4026**, **+ 7-Segment**: plug them across the trough. Select one for its pins with their voltages; pointing at a pin name explains it |
 | Samples | **Samples…**, the footer says what to try |
-| Switch, button | Click the switch, hold the red cap of the button |
+| Switch, button | Click the switch, hold the cap of the button; the panel offers colours for the housing of the switch and the cap of the button |
+| Any colour | Next to the fixed colours of LEDs, 7-segment display, buzzer, motor, switch, button and wires a colour wheel takes any colour; an LED of its own colour has the voltage of the usual LED closest in hue |
 | Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, click CH1 or CH2 to switch a channel off and on, set volts per division in the panel |
 | Generator | Choose the wave and Hz, kHz or MHz on its face, turn frequency and amplitude. Fast signals slow the time down |
 | Time | **Pause**, **Step**, **Real time** or slow motion |
 | Save, load | **Save** or `Cmd/Ctrl+S`, **Load** (JSON files) |
 | Edit as text | **Editor**: change the JSON, then **Apply** |
 | Keep the board for the next start | **Restore** (on by default) |
-| Lamp, buzzer, motor | **+ Lamp**, **+ Buzzer** (active with its own tone, or passive for a generator or 555), **+ Motor** with a **Load** slider |
+| Lamp, buzzer, motor | **+ Lamp**, **+ Buzzer** (active with its own tone, or passive for a generator or 555), **+ Motor** with a **Load** slider, a choice of case colours and sockets that can trade places |
 | Current | Dots wander along the wires from plus to minus, faster with more current; the box **Current** hides them |
-| Sound | Buzzers are heard after the first click; the box **Sound** switches them off |
+| Sound | Buzzers and motors are heard after the first click (a motor higher and louder the faster it turns); the box **Sound** switches them off |
 | Type commands | **Console** or Ctrl+K / ⌘K, see below |
 
 Too much current burns a part out. Before that a blinking **!** and a line in the footer warn you. **Replace** in its inspector brings a new one, so does **Undo**.

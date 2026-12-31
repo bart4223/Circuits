@@ -135,6 +135,11 @@ Question: do plugging and wiring work together?
 - [x] Lamp (cold and hot filament), active and passive buzzer with sound, motor with back EMF and load
 - [x] Current flow shown on the wires
 - [x] Samples: Light bulb, Motor, Doorbell, Tones
+- [x] The motor can be resized and is heard, depending on its speed
+- [x] Case colour of the motor, sockets can be swapped
+- [x] Colour of the switch and of the button
+- [x] Any colour everywhere a colour can be chosen
+- [x] Colour of the buzzer
 - [ ] Test in the Mac app
 
 ## Phase 12 – Wiki  (open)
