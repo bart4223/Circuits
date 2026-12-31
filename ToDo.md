@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–11 done
+# Circuits – ToDo (Bart4223) · Phases 0–11 done, Phase 12 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -142,10 +142,11 @@ Question: do plugging and wiring work together?
 - [x] Colour of the buzzer
 - [x] Test in the Mac app
 
-## Phase 12 – Misc  (open)
-- [ ] Speaker (8 Ω): sounds as loud and as shaped as its signal, burns out with too much power
-- [ ] Audio amplifier LM386 (gain 20, 200 with a capacitor)
-- [ ] Sample: generator, volume potentiometer, LM386, speaker and scope
+## Phase 12 – Misc  (in test)
+- [x] Speaker (8 Ω): sounds as loud and as shaped as its signal, burns out with too much power
+- [x] Audio amplifier LM386 (gain 20, 200 with a capacitor)
+- [x] Sample: generator, volume potentiometer, LM386, speaker and scope
+- [ ] Test in the Mac app
 
 ## Phase 13 – Wiki  (open)
 - [ ] One short GIF per phase, GitHub wiki

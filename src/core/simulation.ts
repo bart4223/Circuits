@@ -224,7 +224,7 @@ export class Simulation {
     for (const part of this.compiled.modules) {
       const source = this.compiled.netlist.elements[part.first];
       const type = CATALOG[part.type];
-      type.live?.(source, this.memory(part.id), part.settings);
+      type.live?.(source, this.memory(part.id), part.settings, this.compiled.netlist.elements.slice(part.first, part.first + part.count));
       if (type.drive && source.kind === "source") source.volts = type.drive(part.settings, this.time);
     }
   }

@@ -6,7 +6,7 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phases 0–11 done. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–11 done, Phase 12 in test. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
@@ -52,7 +52,8 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Keep the board for the next start | **Restore** (on by default) |
 | Lamp, buzzer, motor | **+ Lamp**, **+ Buzzer** (active with its own tone, or passive for a generator or 555), **+ Motor** with a **Load** slider, a choice of case colours and sockets that can trade places |
 | Current | Dots wander along the wires from plus to minus, faster with more current; the box **Current** hides them |
-| Sound | Buzzers and motors are heard after the first click (a motor higher and louder the faster it turns); the box **Sound** switches them off |
+| Speaker, LM386 | **+ Speaker** (8 Ω, sounds with the shape of its signal) and **+ LM386** (audio amplifier, gain 20, 200 with a capacitor between pins 1 and 8) |
+| Sound | Buzzers, speakers and motors are heard after the first click (a motor higher and louder the faster it turns); the box **Sound** switches them off |
 | Type commands | **Console** or Ctrl+K / ⌘K, see below |
 
 Too much current burns a part out. Before that a blinking **!** and a line in the footer warn you. **Replace** in its inspector brings a new one, so does **Undo**.
@@ -138,6 +139,7 @@ help, completion and suggestions.
 | Semiconductors | Diode, Transistor (NPN, PNP), Potentiometer, LDR | 7 |
 | ICs | Logic gates, 555, Op-amp, Counter, 7-segment display | 8 |
 | Output | Lamp, Buzzer, Motor | 11 |
+| Audio | Speaker, LM386 amplifier | 12 |
 
 ## Goals
 - Tinker and understand: build, measure, change, see what happens

@@ -64,7 +64,7 @@ interface Command {
 /** Other names a type can be added with. */
 const TYPE_NAMES: Record<string, string> = {
   "555": "timer", "4017": "ring", "4026": "counter", "7segment": "display", psu: "supply", multimeter: "meter",
-  potentiometer: "pot", oscilloscope: "scope", cap: "capacitor", transistor: "npn", bulb: "lamp",
+  potentiometer: "pot", oscilloscope: "scope", cap: "capacitor", transistor: "npn", bulb: "lamp", lm386: "amp", loudspeaker: "speaker",
 };
 /** The setting that "add" takes as its last argument. */
 const MAIN_SETTING: Record<string, string> = {

@@ -25,7 +25,8 @@ export interface Reading {
 export interface Outward {
   /** How hot the filament of a lamp is, 1 is its normal light. */
   glow?: number;
-  sound?: { voice?: "motor"; hz: number; level: number };
+  /** `wave` has the shape of a speaker's signal: the cosine and then the sine parts of its harmonics. */
+  sound?: { voice?: "motor" | "wave"; hz: number; level: number; wave?: number[] };
   /** Of a motor: 1 is about its speed at 6 V, negative backwards; the angle of its shaft in degrees. */
   speed?: number;
   angle?: number;
@@ -60,8 +61,8 @@ export interface ModuleType {
   react?(volts: number[], memory: Memory, settings: Settings, count: boolean): number[];
   /** The voltage of its first element, a source, at a moment. */
   drive?(settings: Settings, seconds: number): number;
-  /** Sets its first element from what the module remembers, before the circuit is solved. */
-  live?(element: Element, memory: Memory, settings: Settings): void;
+  /** Sets its elements, above all the first, from what the module remembers, before the circuit is solved. */
+  live?(element: Element, memory: Memory, settings: Settings, all: Element[]): void;
   /** Takes what has happened in a time step into the memory. */
   advance?(reading: Reading, settings: Settings, memory: Memory, seconds: number): void;
   /** What there is to see or hear, asked once for every picture. */

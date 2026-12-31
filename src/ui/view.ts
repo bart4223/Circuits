@@ -8,7 +8,7 @@ import { colorRings } from "../core/colorcode.ts";
 /** Pixels per grid unit at zoom 1. */
 export const UNIT = 20;
 
-export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", timer: "555 timer", gate: "Logic gates", inverter: "Inverters", opamp: "Op-amp", ring: "Decade counter 4017", counter: "Counter 4026", display: "7-segment display", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard", lamp: "Lamp", buzzer: "Buzzer", motor: "Motor" };
+export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", timer: "555 timer", gate: "Logic gates", inverter: "Inverters", opamp: "Op-amp", ring: "Decade counter 4017", counter: "Counter 4026", display: "7-segment display", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard", lamp: "Lamp", buzzer: "Buzzer", motor: "Motor", speaker: "Speaker", amp: "Amplifier LM386" };
 
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
@@ -43,6 +43,7 @@ const SYMBOLS: Record<string, string> = {
   ldr: "M0 12 H6 M26 12 H32 M6 7 H26 V17 H6 Z M8 0 L14 6 M10 6 H14 V2 M17 0 L23 6 M19 6 H23 V2",
   lamp: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M10 4 L22 16 M22 4 L10 16",
   buzzer: "M0 15 H32 M7 15 a9 10 0 0 1 18 0",
+  speaker: "M2 7 H9 L18 0 V20 L9 13 H2 Z M23 5 q5 5 0 10",
   motor: "M0 10 H7 M25 10 H32 M7 10 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M12 14 V6 L16 11 L20 6 V14",
   ground: "M16 0 V8 M6 8 H26 M10 13 H22 M14 18 H18",
 };
@@ -144,6 +145,11 @@ function artwork(module: BoardModule): string {
   if (module.type === "buzzer") {
     return `<line class="leg" x1="0" y1="20" x2="40" y2="20"/><circle class="buzzer" cx="20" cy="20" r="17"/><circle class="hole-of-buzzer" cx="20" cy="20" r="4"/>
       <path class="waves" d="M10 -2 q10 -8 20 0 M6 -8 q14 -12 28 0"/>`;
+  }
+  if (module.type === "speaker") {
+    return `<path class="leg" d="M0 40 H24 M0 80 H24"/><rect class="case" x="16" y="4" width="100" height="112" rx="12"/>
+      <circle class="surround" cx="66" cy="60" r="42"/><circle class="cone" cx="66" cy="60" r="33"/><circle class="dome" cx="66" cy="60" r="13"/>
+      <path class="waves" d="M122 40 q12 20 0 40 M130 30 q18 30 0 60"/>`;
   }
   if (module.type === "motor") {
     return `<path class="leg" d="M0 20 H24 M0 60 H24"/><rect class="case" x="14" y="2" width="104" height="76" rx="30"/>

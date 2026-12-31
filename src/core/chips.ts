@@ -187,6 +187,56 @@ export const OPAMP = chip("opamp", "OP", "Operational amplifier: it amplifies th
   loads: ({ volts, currents }) => [...supplyLoads(volts[6] - volts[3], 32), { what: "current", ratio: Math.abs(currents[0]) / 0.06 }],
 });
 
+const AMP_PINS = pinout(`
+  g1 GAIN Gain, a capacitor to pin 8 makes it 200
+  inm IN- Inverting input, usually to 0 V
+  inp IN+ Input, the signal
+  gnd GND 0 V
+  out OUT Output, rests at half the supply: speaker behind a capacitor
+  vs VS Supply, 4 to 12 V
+  byp BYP Bypass, usually left open
+  g8 GAIN Gain, see pin 1`);
+
+/**
+ * The gain of the LM386 is set between pins 1 and 8. A current after the input flows there through what
+ * the chip has inside, and what is connected outside lies parallel: with 1.35 kΩ inside the gain is 20,
+ * a capacitor shorts it for the signal and the gain is 200.
+ */
+export const AMP = chip("amp", "LM386", "Audio amplifier: it drives a speaker. The gain is 20, with 10 µF between pins 1 and 8 it is 200.", AMP_PINS, {
+  // g1 inm inp gnd out vs byp g8
+  elements: ([g1, inm, inp, gnd, out, vs, byp, g8]) => [
+    { kind: "source", plus: out, minus: gnd, volts: 0, ohms: 1 },
+    // what the output gives comes from the supply
+    { kind: "current", from: vs, to: gnd, amps: 0 },
+    { kind: "current", from: g1, to: g8, amps: 0 },
+    // 1.35 kΩ inside, parallel to the 150 Ω that stand for the current source following the pins
+    { kind: "resistor", a: g1, b: g8, ohms: 135 },
+    { kind: "resistor", a: vs, b: gnd, ohms: 2200 },
+    { kind: "resistor", a: inp, b: gnd, ohms: 50000 },
+    { kind: "resistor", a: inm, b: gnd, ohms: 50000 },
+    { kind: "resistor", a: g1, b: gnd, ohms: 1e6 },
+    { kind: "resistor", a: g8, b: gnd, ohms: 1e6 },
+    { kind: "resistor", a: byp, b: gnd, ohms: 1e6 },
+  ],
+  live(_, memory, _settings, [output, draw, gain]) {
+    if (output.kind === "source") output.volts = memory.out ?? 0;
+    if (draw.kind === "current") draw.amps = memory.draw ?? 0;
+    if (gain.kind === "current") gain.amps = (memory.in ?? 0) / 150;
+  },
+  advance({ volts, currents }, _, memory) {
+    const supply = volts[5] - volts[3];
+    if (supply < 4) {
+      memory.out = memory.in = memory.draw = 0;
+      return;
+    }
+    const amplified = 200 * ((memory.in ?? 0) - (volts[7] - volts[0]));
+    memory.out = Math.min(supply - 1, Math.max(0.5, supply / 2 + amplified));
+    memory.in = volts[2] - volts[1];
+    memory.draw = Math.max(0, currents[0]);
+  },
+  loads: ({ volts, currents }) => [...supplyLoads(volts[5] - volts[3], 15), { what: "current", ratio: Math.abs(currents[0]) / 1 }],
+});
+
 /** Counts the rising edges of the clock while inhibit is low. */
 function count(memory: Memory, clock: number, inhibit: number, reset: number, counting: boolean): number {
   const tick = clock && !inhibit ? 1 : 0;
@@ -278,4 +328,4 @@ export const DISPLAY = chip("display", "7 segments", "Eight LEDs with a common c
   ],
 });
 
-export const CHIPS = [TIMER, GATE, INVERTER, OPAMP, RING, COUNTER, DISPLAY];
+export const CHIPS = [TIMER, GATE, INVERTER, OPAMP, AMP, RING, COUNTER, DISPLAY];

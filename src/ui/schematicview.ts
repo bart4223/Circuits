@@ -27,6 +27,7 @@ function path(module: BoardModule): string {
     case "battery": return "M0 -16 V-4 M-11 -4 H11 M-5 3 H5 M0 3 V16 M7 -11 h6 m-3 -3 v6";
     case "generator": return `${CIRCLE} M-7 0 q3.5 -8 7 0 t7 0`;
     case "meter":
+    case "speaker": return "M0 -16 V-5 H-4 M0 16 V5 H-4 M-4 -5 V5 H3 V-5 Z M3 -5 L11 -12 V12 L3 5";
     case "motor": return CIRCLE;
     case "lamp": return `${CIRCLE} M-8 -8 L8 8 M8 -8 L-8 8`;
     case "buzzer": return "M0 -16 V-5 H2 M0 16 V5 H2 M2 -10 V10 M2 -10 a11 10 0 0 1 0 20";

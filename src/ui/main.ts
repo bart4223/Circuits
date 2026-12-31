@@ -230,7 +230,7 @@ function live() {
     element.classList.toggle("hot", (s?.heat ?? 0) > 0.02);
     element.classList.toggle("overloaded", !!s?.overload);
     if (module.type === "lamp") element.style.setProperty("--glow", String(Math.min(1, (s?.glow ?? 0) ** 1.5)));
-    if (module.type === "buzzer") element.classList.toggle("sounding", !paused && (s?.sound?.level ?? 0) > 0.02);
+    if (module.type === "buzzer" || module.type === "speaker") element.classList.toggle("sounding", !paused && (s?.sound?.level ?? 0) > 0.02);
     if (module.type === "motor") {
       const rotor = element.querySelector<SVGGElement>(".rotor")!;
       rotor.setAttribute("transform", `rotate(${s?.angle ?? 0} ${rotor.dataset.center})`);
@@ -274,7 +274,7 @@ function live() {
   // in slow motion a tone sounds lower
   audio.play(board.modules.flatMap((m) => {
     const sound = state?.modules[m.id]?.sound;
-    return sound ? [{ id: m.id, voice: sound.voice, hz: sound.hz * speed(), level: muted || paused || document.hidden ? 0 : sound.level }] : [];
+    return sound ? [{ id: m.id, voice: sound.voice, wave: sound.wave, hz: sound.hz * speed(), level: muted || paused || document.hidden ? 0 : sound.level }] : [];
   }));
   const time = state?.time ?? 0;
   const rate = state?.rate ?? 1;
@@ -441,6 +441,7 @@ function inspect() {
     settings = `<label class="row">Type ${select("sound", SOUNDS, String)}</label>
       <p class="muted">${module.settings.sound === "active" ? "Sounds on its own from about 2 V, plus to plus." : "Sounds with the frequency of its signal, from a generator or a 555."}</p>`;
   }
+  if (module.type === "speaker") settings = `<p class="muted">8 Ω, 1 W. It sounds as its signal does. A direct voltage only heats it, put a capacitor in front.</p>`;
   if (module.type === "motor") {
     settings = `<label class="row">Load <input type="range" id="brake" min="0" max="100" value="${module.settings.load}"> %</label>
       <p class="muted">A 6 V motor. The more it has to move, the more current it takes; blocked it gets hot.</p>`;
@@ -582,7 +583,7 @@ function readings() {
   else {
     rows.push(["Voltage", `${(s.volts[0] - s.volts[1]).toFixed(3)} V`], ["Current", `${(s.current * 1000).toFixed(2)} mA`]);
     if (module.type === "motor") rows.push(["Speed", `${Math.round((s.speed ?? 0) * 100)} %`]);
-    if (module.type === "buzzer") rows.push(["Tone", s.sound && s.sound.level > 0.02 ? formatHz(Math.round(s.sound.hz)) : "silent"]);
+    if (module.type === "buzzer" || module.type === "speaker") rows.push(["Tone", s.sound && s.sound.level > 0.02 ? formatHz(Math.round(s.sound.hz)) : "silent"]);
     if (CATALOG[module.type].loads) rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
   }
   const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");

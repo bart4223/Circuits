@@ -147,4 +147,72 @@ export const MOTOR_TYPE: ModuleType = {
   },
 };
 
-export const DEVICES = [LAMP, BUZZER_TYPE, MOTOR_TYPE];
+/** A speaker stands 1 W of a sine, which has twice that at its peaks. */
+export const SPEAKER = { ohms: 8, peakWatts: 2, harmonics: 12, silent: 10 };
+
+/**
+ * A speaker follows its signal. It measures the period and takes the shape of one period apart into
+ * harmonics, so that a sine, a square and a clipped wave sound different.
+ */
+export const SPEAKER_TYPE: ModuleType = {
+  type: "speaker",
+  width: 6,
+  height: 6,
+  pins: [{ name: "plus", x: 0, y: 2 }, { name: "minus", x: 0, y: 4 }],
+  settings: { paint: "black", swapped: false, size: 1 },
+  elements: ([a, b]) => [{ kind: "resistor", a, b, ohms: SPEAKER.ohms }],
+  advance({ volts }, _, memory, seconds) {
+    const volt = volts[0] - volts[1];
+    // only what changes moves the cone, so the mean is taken away
+    memory.mean = (memory.mean ?? volt) + (volt - (memory.mean ?? volt)) * Math.min(1, seconds / 0.1);
+    const swing = volt - memory.mean;
+    memory.peak = Math.max(Math.abs(swing), (memory.peak ?? 0) * (1 - Math.min(1, seconds / 0.1)));
+    const edge = Math.max(0.01, 0.2 * memory.peak);
+    memory.since = (memory.since ?? 0) + seconds;
+    memory.square = (memory.square ?? 0) + swing * swing * seconds;
+    memory.time = (memory.time ?? 0) + seconds;
+    if (memory.period) {
+      const phase = (2 * Math.PI * memory.since) / memory.period;
+      for (let k = 1; k <= SPEAKER.harmonics && k * seconds < 0.45 * memory.period; k++) {
+        memory[`x${k}`] = (memory[`x${k}`] ?? 0) + swing * Math.cos(k * phase) * seconds;
+        memory[`y${k}`] = (memory[`y${k}`] ?? 0) + swing * Math.sin(k * phase) * seconds;
+      }
+    }
+    if (swing > edge && !memory.high) {
+      // where between the two steps the signal went up, else the tone would tremble
+      const last = memory.last ?? 0;
+      const late = swing > last ? seconds * Math.min(1, (swing - edge) / (swing - last)) : 0;
+      const length = memory.since - late;
+      if (memory.edges) {
+        for (let k = 1; k <= SPEAKER.harmonics; k++) {
+          memory[`a${k}`] = (2 * (memory[`x${k}`] ?? 0)) / length;
+          memory[`b${k}`] = (2 * (memory[`y${k}`] ?? 0)) / length;
+          memory[`x${k}`] = memory[`y${k}`] = 0;
+        }
+        const close = memory.period && Math.abs(length - memory.period) < 0.1 * memory.period;
+        memory.period = close ? 0.7 * memory.period + 0.3 * length : length;
+      }
+      memory.edges = 1;
+      memory.since = late;
+      memory.high = 1;
+    } else if (swing < -edge) memory.high = 0;
+    memory.last = swing;
+    if (memory.since > 1 / SPEAKER.silent) memory.period = memory.edges = 0;
+  },
+  report(memory) {
+    if (memory.time) memory.rms = Math.sqrt(memory.square / memory.time);
+    memory.square = memory.time = 0;
+    const hz = memory.period ? 1 / memory.period : 0;
+    const parts = ["a", "b"].flatMap((p) => Array.from({ length: SPEAKER.harmonics }, (_, i) => memory[`${p}${i + 1}`] ?? 0));
+    const most = Math.max(...parts.map(Math.abs)) || 1;
+    return {
+      sound: {
+        voice: "wave", hz, level: hz && memory.peak > 0.01 ? Math.min(1, Math.sqrt((memory.rms ?? 0) / 2)) : 0,
+        wave: parts.map((v) => Math.round((v / most) * 20) / 20),
+      },
+    };
+  },
+  loads: ({ volts }) => [{ what: "power", ratio: (volts[0] - volts[1]) ** 2 / SPEAKER.ohms / SPEAKER.peakWatts }],
+};
+
+export const DEVICES = [LAMP, BUZZER_TYPE, MOTOR_TYPE, SPEAKER_TYPE];

@@ -165,6 +165,8 @@
   .module.cap-yellow .press circle { fill:#f2c200; stroke:#8a6a00; } .module.cap-green .press circle { fill:#22a447; stroke:#0d5a22; }
   .module.cap-blue .press circle { fill:#2f7bff; stroke:#0b3a8a; } .module.cap-black .press circle { fill:#26282d; stroke:#000; }
   .module.paint-own .case, .module.paint-own .base { fill:var(--paint); } .module.cap-own .press circle { fill:var(--paint); stroke:#222; }
+  .surround { fill:#2c2e34; stroke:#8a8d96; stroke-width:3; } .cone { fill:#43464f; stroke:#1c1d22; stroke-width:1.5; } .dome { fill:#6b6f7a; stroke:#1c1d22; }
+  .module.broken .cone, .module.broken .dome { fill:#4a3a2a; }
   .shaft-plate { fill:#c9ccd4; stroke:#777; stroke-width:1.5; } .rotor path { stroke:#555; stroke-width:5; stroke-linecap:round; } .rotor circle { fill:#d9342b; } .shaft { fill:#777; stroke:#333; }
   .caution { display:none; pointer-events:none; } .module.overloaded .caution { display:inline; animation:blink 1s steps(2, start) infinite; }
   .caution path { fill:#ffb02e; stroke:#7a4a00; stroke-width:1.5; stroke-linejoin:round; } #board .caution text { fill:#000; font-size:11px; font-weight:800; }
@@ -238,10 +240,10 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ldr">+ LDR</button><button data-add="diode">+ Diode</button><button data-add="npn">+ NPN</button><button data-add="pnp">+ PNP</button><button data-add="capacitor">+ Capacitor</button><button data-add="switch">+ Switch</button><button data-add="button">+ Button</button><button data-add="lamp">+ Lamp</button><button data-add="buzzer">+ Buzzer</button><button data-add="motor">+ Motor</button><button data-add="generator">+ Generator</button><button data-add="scope">+ Scope</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
+    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ldr">+ LDR</button><button data-add="diode">+ Diode</button><button data-add="npn">+ NPN</button><button data-add="pnp">+ PNP</button><button data-add="capacitor">+ Capacitor</button><button data-add="switch">+ Switch</button><button data-add="button">+ Button</button><button data-add="lamp">+ Lamp</button><button data-add="buzzer">+ Buzzer</button><button data-add="speaker">+ Speaker</button><button data-add="motor">+ Motor</button><button data-add="generator">+ Generator</button><button data-add="scope">+ Scope</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group">
-    <button data-add="timer">+ 555</button><button data-add="gate">+ Gates</button><button data-add="inverter">+ Inverters</button><button data-add="opamp">+ Op-amp</button><button data-add="ring">+ 4017</button><button data-add="counter">+ 4026</button><button data-add="display">+ 7-Segment</button>
+    <button data-add="timer">+ 555</button><button data-add="gate">+ Gates</button><button data-add="inverter">+ Inverters</button><button data-add="opamp">+ Op-amp</button><button data-add="amp">+ LM386</button><button data-add="ring">+ 4017</button><button data-add="counter">+ 4026</button><button data-add="display">+ 7-Segment</button>
   </span>
   <span class="group"><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button></span>
   <span class="group">
@@ -301,7 +303,7 @@
       <dt>ldr</dt><dd>pins <code>a</code>, <code>b</code> · <code>light</code> 0 (dark, 1 MΩ) to 100 (bright, 200 Ω), <code>watts</code></dd>
       <dt>diode</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>reverseVolts</code> 1 to 100</dd>
       <dt>npn, pnp</dt><dd>pins <code>c</code>, <code>b</code>, <code>e</code> · current gain 200, at most 200 mA and 0.5 W</dd>
-      <dt>chips</dt><dd><code>timer</code> (555), <code>gate</code> (<code>kind</code> 00, 08, 32, 86), <code>inverter</code>, <code>opamp</code>, <code>ring</code> (4017), <code>counter</code> (4026), <code>display</code> (<code>color</code>) · the inspector lists the pins, named as <code>"u1.out"</code></dd>
+      <dt>chips</dt><dd><code>timer</code> (555), <code>gate</code> (<code>kind</code> 00, 08, 32, 86), <code>inverter</code>, <code>opamp</code>, <code>amp</code> (LM386), <code>ring</code> (4017), <code>counter</code> (4026), <code>display</code> (<code>color</code>) · the inspector lists the pins, named as <code>"u1.out"</code></dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>limit</code> 0.001 to 3 A, <code>ohms</code> inside 0.01 to 1000, <code>on</code>, <code>swapped</code>, <code>left</code> (sockets on the left)</dd>
       <dt>battery</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>cell</code> 1.5V, 4.5V, 9V, <code>swapped</code></dd>
       <dt>meter</dt><dd>pins <code>v</code>, <code>com</code> · <code>mode</code> volts, amps, ohms, <code>swapped</code></dd>

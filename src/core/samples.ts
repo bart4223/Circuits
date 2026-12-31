@@ -491,6 +491,26 @@ export const SAMPLES: Sample[] = [
     ),
   },
   {
+    id: "speaker", name: "Loudspeaker",
+    hint: "Turn the volume potentiometer, the Freq. knob and the wave of the generator. A 10 µF capacitor from pin 1 to pin 8 amplifies ten times more, so the sine gets cut off. Click first, browsers stay silent until then.",
+    board: board(
+      [
+        named({ ...supply, settings: { ...supply.settings } }, "Power"), breadboard, chip("u1", "amp", 12),
+        part("gen1", "generator", 2, 14, { wave: "sine", hz: 440, amplitude: 0.2, offset: 0 }),
+        named(plug("p1", "pot", "h", 5), "Volume"), named(plug("c1", "capacitor", "c", 15, { farads: 2.2e-4 }), "Coupling"),
+        part("sp1", "speaker", breadboard.x + 23, breadboard.y - 8),
+        part("osc1", "scope", breadboard.x + 33, breadboard.y - 1, { timebase: 0.001, vdiv1: 0.5, vdiv2: 2 }),
+      ],
+      [
+        ...RAILS, ...BOTTOM_RAILS, ["bb1.tp14", "bb1.a14", "red"], ["bb1.j15", "bb1.bn15", "blue"], ["bb1.j13", "bb1.bn13", "blue"],
+        ["gen1.out", "bb1.j9", "yellow"], ["gen1.gnd", "bb1.bn1", "black"],
+        ["bb1.j5", "bb1.bn5", "blue"], ["bb1.j7", "bb1.j14", "orange"],
+        ["bb1.a17", "sp1.plus", "violet"], ["sp1.minus", "bb1.tn30", "black"],
+        ["osc1.ch1", "bb1.g14", "yellow", [0, 3]], ["osc1.ch2", "bb1.b17", "green", [0, -3]], ["osc1.gnd", "bb1.tn28", "black"],
+      ],
+    ),
+  },
+  {
     id: "burn", name: "Too much",
     hint: "47 Ω is far too little: switch the supply on and watch the LED, then pick a better value and press Replace.",
     board: light(47, false),
