@@ -78,6 +78,8 @@ Question: do plugging and wiring work together?
 
 - [x] Power supply: voltage, current limit (CC), on/off, with knobs
 - [x] Buttons for common voltages
+- [x] Swap the sockets of supply, battery and multimeter
+- [x] Sockets of the supply on the left or right side
 - [x] Battery: 1.5 V, 4.5 V, 9 V, breaks when shorted
 - [x] Multimeter: volts, amps (with fuse), ohms, wired with two leads
 - [x] Samples "Measuring", "Current limit" and "On battery"

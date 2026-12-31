@@ -52,7 +52,7 @@ export const SUPPLY: ModuleType = {
   width: 6,
   height: 8,
   pins: [{ name: "plus", x: 6, y: 2 }, { name: "minus", x: 6, y: 6 }],
-  settings: { volts: 9, limit: 1, ohms: 0.5, on: true },
+  settings: { volts: 9, limit: 1, ohms: 0.5, on: true, swapped: false, left: false },
   elements: ([plus, minus], s) =>
     [{ kind: "source", plus, minus, volts: s.on ? Number(s.volts) : 0, ohms: Number(s.ohms), limit: Number(s.limit) }],
 };
@@ -71,7 +71,7 @@ export const BATTERY: ModuleType = {
   width: 4,
   height: 6,
   pins: [{ name: "plus", x: 1, y: 0 }, { name: "minus", x: 3, y: 0 }],
-  settings: { cell: "9V" },
+  settings: { cell: "9V", swapped: false },
   elements: ([plus, minus], s) => {
     const { volts, ohms } = CELLS[s.cell as Cell];
     return [{ kind: "source", plus, minus, volts, ohms }];
@@ -88,7 +88,7 @@ export const MULTIMETER: ModuleType = {
   width: 6,
   height: 8,
   pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],
-  settings: { mode: "volts" },
+  settings: { mode: "volts", swapped: false },
   elements: ([a, b], s) => {
     // to measure a resistance it drives a small current through it
     if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];

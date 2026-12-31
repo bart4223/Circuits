@@ -138,10 +138,12 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
 
   let face = "";
   if (module.type === "supply") {
-    face = `<text x="54" y="22">Supply</text><text class="display" x="54" y="48"></text><text class="display second" x="54" y="68"></text>
-      ${knob("volts", Number(module.settings.volts), 34, 96)}${knob("limit", Number(module.settings.limit), 76, 96)}
-      <text class="print" x="34" y="121">V</text><text class="print" x="76" y="121">A limit</text>
-      <g class="power" data-power="${module.id}" transform="translate(54 141)"><circle r="11"/><path d="M0 -6 V0 M-4 -3.5 A5.5 5.5 0 1 0 4 -3.5"/><title>Supply on or off</title></g>`;
+    // the face keeps clear of the sockets
+    const c = module.settings.left ? 66 : 54;
+    face = `<text x="${c}" y="22">Supply</text><text class="display" x="${c}" y="48"></text><text class="display second" x="${c}" y="68"></text>
+      ${knob("volts", Number(module.settings.volts), c - 20, 96)}${knob("limit", Number(module.settings.limit), c + 22, 96)}
+      <text class="print" x="${c - 20}" y="121">V</text><text class="print" x="${c + 22}" y="121">A limit</text>
+      <g class="power" data-power="${module.id}" transform="translate(${c} 141)"><circle r="11"/><path d="M0 -6 V0 M-4 -3.5 A5.5 5.5 0 1 0 4 -3.5"/><title>Supply on or off</title></g>`;
   }
   if (module.type === "battery") {
     const [voltage, ...kind] = CELLS[module.settings.cell as Cell].name.split(" V ");
@@ -153,7 +155,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     face = `<text x="60" y="22">Multimeter</text><rect class="screen" x="10" y="34" width="100" height="36" rx="4"/><text class="display" x="60" y="58"></text>${buttons}`;
   }
   const value = module.type === "resistor" || module.type === "pot" ? ` · ${formatOhms(Number(module.settings.ohms))}` : "";
-  const symbol = type.upright ? (module.type === "battery" ? `translate(${w / 2 - 12} 100)` : `translate(6 6)`) : `translate(${w - 14} -17)`;
+  const symbol = type.upright ? (module.type === "battery" ? `translate(${w / 2 - 12} 100)` : `translate(${module.settings.left ? w - 30 : 6} 6)`) : `translate(${w - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
   const light = module.type === "led" ? ` ${module.settings.color}` : "";

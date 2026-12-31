@@ -25,6 +25,8 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Shape a wire | Select it and drag its middle; **Straight**, **Hanging** and **All like this** are in the panel |
 | Wire thickness | Select the wire and use the **Thickness** slider |
 | Supply | Turn the **V** and **A limit** knobs type the numbers in the panel or pick 1.5, 3.3, 5, 9, 12 or 24 V |
+| Swap sockets | Select a supply, battery or multimeter and press **⇄ Swap sockets**; the wires follow |
+| Sockets on the left | Select a supply and press **Sockets left**, for a supply right of the board |
 | Multimeter | Wire **COM** and **VΩA**, pick **V**, **A** or **Ω** on the meter; **A** goes in series and has a 400 mA fuse |
 | Resistor value | Select the resistor |
 | Potentiometer | Select it, choose the value, turn its knob with the mouse or use the slider |

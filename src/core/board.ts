@@ -55,11 +55,14 @@ export function sizeOf(module: BoardModule): { width: number; height: number } {
 /** Position of a pin on the board, in grid units. */
 export function pinPosition(module: BoardModule, name: string): { x: number; y: number } {
   const type = CATALOG[module.type];
-  const pin = type.pins.find((p) => p.name === name);
-  if (!pin) throw new Error(`${module.id} has no pin ${name}`);
+  const index = type.pins.findIndex((p) => p.name === name);
+  if (index < 0) throw new Error(`${module.id} has no pin ${name}`);
+  // the two sockets of an instrument can trade places
+  const pin = type.pins[module.settings.swapped ? 1 - index : index];
   const { width: w, height: h } = type;
   const [x, y] = [
-    [pin.x, pin.y],
+    // a supply can have its sockets on the left side
+    [module.settings.left ? w - pin.x : pin.x, pin.y],
     [h - pin.y, pin.x],
     [w - pin.x, h - pin.y],
     [pin.y, w - pin.x],

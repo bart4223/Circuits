@@ -71,13 +71,14 @@ export const SAMPLES: Sample[] = [
     ),
   },
   {
-    id: "divider", name: "Voltage divider", hint: "Select Top and Bottom: 9 V split into 6 V and 3 V.",
+    id: "divider", name: "Voltage divider", hint: "9 V are split between Top and Bottom. The meter shows the share of Bottom, try other values.",
     board: board(
       [
         named(supply, "Power"), breadboard,
         named(plug("r1", "resistor", "c", 5, { ohms: 2200 }), "Top"), named(plug("r2", "resistor", "d", 9, { ohms: 1000 }), "Bottom"),
+        named(part("dmm1", "meter", 24, -8), "Voltage"),
       ],
-      [...RAILS, ...feed(5, 13)],
+      [...RAILS, ...feed(5, 13), ["dmm1.v", "bb1.b9", "yellow", [0, 0]], ["dmm1.com", "bb1.b13", "black", [0, 0]]],
     ),
   },
   {
@@ -112,6 +113,13 @@ export const SAMPLES: Sample[] = [
         ...RAILS, ["bb1.tp5", "dmm2.v", "red", [0, 0]], ["dmm2.com", "bb1.a5", "black", [0, 0]], ["bb1.a11", "bb1.tn11", "blue"],
         ["dmm1.v", "bb1.b5", "yellow", [0, 0]], ["dmm1.com", "bb1.b9", "black", [0, 0]],
       ],
+    ),
+  },
+  {
+    id: "ohms", name: "Ohmmeter", hint: "No power needed: the meter measures from one end of the track to the wiper. Turn the knob.",
+    board: board(
+      [breadboard, named(plug("p1", "pot", "d", 9, { ohms: 10000 }), "Track"), named(part("dmm1", "meter", 24, -8, { mode: "ohms" }), "Ohms")],
+      [["dmm1.v", "bb1.b9", "red", [0, 0]], ["dmm1.com", "bb1.b11", "black", [0, 0]]],
     ),
   },
   {

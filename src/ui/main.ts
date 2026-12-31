@@ -290,6 +290,7 @@ function inspect() {
   if (base) settings += `<p class="muted">Plugged into ${base.id}</p>`;
   inspector.innerHTML = `<h2>${NAMES[module.type]} ${module.id}</h2>
     <label class="row">Name <input id="label" maxlength="${LABEL_LENGTH}" size="16" placeholder="${module.id}"></label>${settings}<dl id="readings"></dl>
+    ${CATALOG[module.type].upright ? `<div class="row"><button data-do="swap" title="Let the two sockets trade places">⇄ Swap sockets</button>${module.type === "supply" ? `<button data-do="side">Sockets ${module.settings.left ? "right" : "left"}</button>` : ""}</div>` : ""}
     <div class="row">${holes || CATALOG[module.type].upright ? "" : '<button data-do="rotate">Rotate</button>'}<button data-do="remove">Delete</button><button data-do="replace" id="replace" hidden>Replace</button></div>`;
   const label = $<HTMLInputElement>("label");
   label.value = module.label ?? "";
@@ -357,6 +358,12 @@ inspector.addEventListener("click", (event) => {
     const { wire } = selected;
     const shape = button.dataset.shape;
     commit(shape === "all" ? styleAll(board, wire) : bendWire(board, wire, shape === "straight" ? [0, 0] : undefined), false);
+  }
+  else if ((button.dataset.do === "swap" || button.dataset.do === "side") && "module" in selected) {
+    const { module: id } = selected;
+    const key = button.dataset.do === "swap" ? "swapped" : "left";
+    // only the drawing changes, the circuit stays the same
+    commit(setSetting(board, id, key, !board.modules.find((m) => m.id === id)!.settings[key]), false);
   }
   else if (button.dataset.do === "remove") remove();
   else if (button.dataset.light && "module" in selected) {
