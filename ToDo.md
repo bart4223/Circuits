@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–7 and 10 done, Phase 8 in test
+# Circuits – ToDo (Bart4223) · Phases 0–8 and 10 done
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -107,13 +107,13 @@ Question: do plugging and wiring work together?
 - [x] The view can be resized freely, the plan inside zoomed and moved
 - [x] Test diode, transistors, light sensor, the new samples and the schematic in the Mac app
 
-## Phase 8 – ICs  (in test)
+## Phase 8 – ICs  (done)
 - [x] Logic gates (74HC00, 08, 32, 86), inverters (74HC04), 555, op-amp
 - [x] Counters (4017, 4026), 7-segment display
 - [x] Pin names and help per module
 - [x] Chips as blocks in the schematic
 - [x] Samples: 555 blinker, running light, counting to 9, logic gate, amplifier
-- [ ] Test the chips, their samples and the schematic in the Mac app
+- [x] Test the chips, their samples and the schematic in the Mac app
 
 ## Phase 9 – Console  (open)
 - [ ] Command table as single source (console, help, completion, suggestion)

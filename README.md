@@ -6,7 +6,7 @@ A tinkering board for electronic circuits, built as a single-page app by Bart422
 Every part is a module on the board, from a single resistor or LED to ICs and whole bench instruments
 such as a power supply or a multimeter. Wires connect their pins, and the circuit runs.
 
-**Status:** Phases 0–7 and 10 done, Phase 8 (ICs) is in test. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–8 and 10 done. See [ToDo.md](ToDo.md).
 
 ## Quick start
 Open `dist/Circuits.html` in a browser. The board starts with a supply and a breadboard with a resistor and an LED. All samples are built on the breadboard.
@@ -39,6 +39,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Diode, transistors | The ring marks the cathode of a diode; a transistor shows C, B and E below its legs |
 | Light sensor | Select it and move **Light**: its resistance goes from 1 MΩ (dark) to 200 Ω (bright) |
 | Schematic | The view at the bottom right draws the circuit diagram by itself: plus above, 0 V below. Click a part to select it, drag its top left corner to resize it, **⤢** fills the whole board; zoom and move the plan like the board, double click shows all of it again; the box **Schematic** hides it |
+| Push button | Hold it to close; Shift-click keeps it down until the next click, so that several can be pressed together |
 | Chips | **+ 555**, **+ Gates**, **+ Inverters**, **+ Op-amp**, **+ 4017**, **+ 4026**, **+ 7-Segment**: plug them across the trough. Select one for its pins with their voltages; pointing at a pin name explains it |
 | Samples | **Samples…**, the footer says what to try |
 | Switch, button | Click the switch, hold the red cap of the button |

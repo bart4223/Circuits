@@ -412,7 +412,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: "logic", name: "Logic gate",
-    hint: "Hold A and B and watch the output. Select the chip to make it AND, OR or XOR.",
+    hint: "Shift-click keeps a button down, so A and B can be pressed together. Select the chip to make it AND, OR or XOR.",
     board: board(
       [
         named(fiveVolts, "Power"), breadboard, chip("u1", "gate", 12),

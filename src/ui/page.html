@@ -68,7 +68,7 @@
   .module.broken .pot { fill:#4a3a2a; }
   .notch { fill:none; stroke:#8b8e97; stroke-width:1.5; }
   #board .kind.pin-name { font-size:5.5px; font-weight:600; fill:#c9ccd4; } #board .kind.chip-title { font-size:9px; }
-  .segment, .seg { fill:none; stroke-width:3.5; stroke-linecap:round; } .segment { stroke:#4a4044; } .seg { stroke:#ff3b28; opacity:0; }
+  .segment, .seg { fill:none; stroke-width:3.5; stroke-linecap:round; } .segment { stroke:#4a4044; } .seg { stroke:var(--lens); opacity:0; }
   .module.broken .seg { display:none; }
   .diode { fill:#2b2b30; stroke:#000; } .band { fill:#c8ccd4; }
   .package { fill:#33363d; stroke:#111; stroke-width:1.5; stroke-linejoin:round; } #board .kind { fill:#fff; font-size:9px; font-weight:700; }
@@ -98,7 +98,7 @@
   .base { fill:#4a4e57; stroke:#23262c; stroke-width:1.5; }
   .toggle, .press { cursor:pointer; }
   .toggle rect { fill:#b9bcc4; stroke:#23262c; } .toggle.closed rect { fill:#178a3a; } .toggle circle { fill:#fff; stroke:#23262c; stroke-width:1.5; }
-  .press circle { fill:#d9342b; stroke:#7c1712; stroke-width:2; } .press.down circle { fill:#8f1a13; }
+  .press circle { fill:#d9342b; stroke:#7c1712; stroke-width:2; } .press.down circle { fill:#8f1a13; } .press.held circle { stroke:var(--accent); stroke-width:4; }
   .can { fill:#2c4f86; stroke:#16294a; stroke-width:1.5; } .stripe { fill:#c9d4e8; } .disc { fill:#d8862f; stroke:#8a5210; stroke-width:1.5; }
   .module.broken .can, .module.broken .disc { fill:#2a1d14; }
   .mode rect { fill:var(--panel); stroke:var(--line); stroke-width:1.5; } .mode.active rect { fill:var(--accent); stroke:var(--accent); } #board .mode rect + text { font-size:10px; }
@@ -163,7 +163,8 @@
   #schematic .dots circle { fill:var(--ink); }
   #schematic text { fill:var(--ink); font-size:10px; }
   #schematic text.value { fill:var(--muted); }
-  #schematic text.pin-name { font-size:7px; text-anchor:middle; }
+  #schematic text.pin-name { font-size:10px; text-anchor:middle; }
+  #schematic text.chip-name { font-size:12px; font-weight:600; text-anchor:middle; } #schematic .chip-name tspan { fill:var(--muted); font-weight:400; }
   #schematic text.mode { font-size:12px; font-weight:700; text-anchor:middle; }
   #schematic .part { cursor:pointer; }
   #schematic .part rect { fill:transparent; stroke:none; }
@@ -255,7 +256,7 @@
       <dt>ldr</dt><dd>pins <code>a</code>, <code>b</code> · <code>light</code> 0 (dark, 1 MΩ) to 100 (bright, 200 Ω), <code>watts</code></dd>
       <dt>diode</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>reverseVolts</code> 1 to 100</dd>
       <dt>npn, pnp</dt><dd>pins <code>c</code>, <code>b</code>, <code>e</code> · current gain 200, at most 200 mA and 0.5 W</dd>
-      <dt>chips</dt><dd><code>timer</code> (555), <code>gate</code> (<code>kind</code> 00, 08, 32, 86), <code>inverter</code>, <code>opamp</code>, <code>ring</code> (4017), <code>counter</code> (4026), <code>display</code> · the inspector lists the pins, named as <code>"u1.out"</code></dd>
+      <dt>chips</dt><dd><code>timer</code> (555), <code>gate</code> (<code>kind</code> 00, 08, 32, 86), <code>inverter</code>, <code>opamp</code>, <code>ring</code> (4017), <code>counter</code> (4026), <code>display</code> (<code>color</code>) · the inspector lists the pins, named as <code>"u1.out"</code></dd>
       <dt>supply</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>volts</code> 0 to 30, <code>limit</code> 0.001 to 3 A, <code>ohms</code> inside 0.01 to 1000, <code>on</code>, <code>swapped</code>, <code>left</code> (sockets on the left)</dd>
       <dt>battery</dt><dd>pins <code>plus</code>, <code>minus</code> · <code>cell</code> 1.5V, 4.5V, 9V, <code>swapped</code></dd>
       <dt>meter</dt><dd>pins <code>v</code>, <code>com</code> · <code>mode</code> volts, amps, ohms, <code>swapped</code></dd>

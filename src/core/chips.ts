@@ -2,7 +2,7 @@
  * Integrated circuits as behaviour models: they read the voltages at their pins and drive their outputs.
  * Digital outputs follow one time step later; the op-amp is part of the system of equations.
  */
-import { LED_MODELS } from "./led.ts";
+import { LED_MODELS, type LedColor } from "./led.ts";
 import type { Load, Memory, ModuleType, Pin, Reading } from "./module.ts";
 
 export interface ChipPin {
@@ -266,13 +266,14 @@ const DISPLAY_PINS = pinout(`
 /** The diodes of the display in the order of its elements. */
 export const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g", "dp"];
 
-export const DISPLAY = chip("display", "7 segments", "Eight red LEDs with a common cathode (K). Like every LED they need their current limited.", DISPLAY_PINS, {
+export const DISPLAY = chip("display", "7 segments", "Eight LEDs with a common cathode (K). Like every LED they need their current limited.", DISPLAY_PINS, {
   strips: [["k1", "k2"]],
-  elements: (nets) => SEGMENTS.map((s) => ({
-    kind: "diode", anode: nets[DISPLAY_PINS.findIndex((p) => p.name === s)], cathode: nets[2], model: LED_MODELS.red,
+  settings: { color: "red" },
+  elements: (nets, settings) => SEGMENTS.map((s) => ({
+    kind: "diode", anode: nets[DISPLAY_PINS.findIndex((p) => p.name === s)], cathode: nets[2], model: LED_MODELS[settings.color as LedColor],
   })),
-  loads: ({ volts, currents }: Reading) => [
-    { what: "current", ratio: Math.max(...currents) / LED_MODELS.red.maxCurrent },
+  loads: ({ volts, currents }: Reading, settings) => [
+    { what: "current", ratio: Math.max(...currents) / LED_MODELS[settings.color as LedColor].maxCurrent },
     { what: "reverse voltage", ratio: Math.max(...SEGMENTS.map((s) => volts[2] - volts[DISPLAY_PINS.findIndex((p) => p.name === s)])) / 5 },
   ],
 });

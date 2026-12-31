@@ -61,11 +61,11 @@ function symbol(at: Symbol, module: BoardModule): string {
 function block({ id, type, x, y, width, pins }: Block, module: BoardModule): string {
   const name = module.label ?? module.id;
   const kind = type === "gate" ? `${CATALOG[type].chip!.title}${module.settings.kind}` : CATALOG[type].chip!.title;
-  const labels = pins.map((pin) => `<text class="pin-name" x="${pin.x}" y="${y + (pin.up ? -4 : 9)}">${pin.name}</text>`).join("");
+  const labels = pins.map((pin) => `<text class="pin-name" x="${pin.x}" y="${y + (pin.up ? 12 - BLOCK_HALF : BLOCK_HALF - 5)}">${pin.name}</text>`).join("");
   return `<g class="part" data-part="${id}">
     <path d="M${x} ${y - BLOCK_HALF} h${width} v${2 * BLOCK_HALF} h${-width} Z"/>
     <rect x="${x}" y="${y - BLOCK_HALF}" width="${width}" height="${2 * BLOCK_HALF}"/>${labels}
-    <text x="${x + width + 4}" y="${y - 1}">${escape(name)}</text><text class="value" x="${x + width + 4}" y="${y + 10}">${escape(kind)}</text></g>`;
+    <text class="chip-name" x="${x + width / 2}" y="${y + 4}">${escape(name)} <tspan>${escape(kind)}</tspan></text></g>`;
 }
 
 export function schematicMarkup(diagram: Diagram, modules: BoardModule[]): string {

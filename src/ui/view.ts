@@ -282,7 +282,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     face = `<g class="toggle${module.settings.closed ? " closed" : ""}" data-toggle="${module.id}"><rect x="20" y="11" width="40" height="18" rx="9"/><circle cx="${x}" cy="20" r="8"/><title>Open or close</title></g>`;
   }
   if (module.type === "button") {
-    face = `<g class="press" data-press="${module.id}"><circle cx="40" cy="20" r="11"/><title>Hold to close</title></g>`;
+    face = `<g class="press" data-press="${module.id}"><circle cx="40" cy="20" r="11"/><title>Hold to close, Shift-click to keep it down</title></g>`;
   }
   if (module.type === "generator") {
     const c = module.settings.left ? 66 : 54;
@@ -317,7 +317,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   const symbol = type.upright ? (module.type === "battery" ? `translate(${w0 / 2 - 12} 100)` : module.type === "scope" ? "translate(8 6)" : `translate(${module.settings.left ? w0 - 30 : 6} 6)`) : transistor ? "translate(46 6)" : `translate(${w - 14} -17)`;
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
-  const light = module.type === "led" ? ` ${module.settings.color}` : "";
+  const light = module.type === "led" || module.type === "display" ? ` ${module.settings.color}` : "";
   return `<g class="module${light}${seated ? " seated" : ""}${module.label ? " labelled" : ""}" data-id="${module.id}" transform="translate(${module.x * UNIT} ${module.y * UNIT})">
     ${grab}
     <g transform="scale(${k})">

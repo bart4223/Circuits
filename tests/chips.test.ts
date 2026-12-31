@@ -82,6 +82,17 @@ test("the counter shows the digits and Zero starts again", () => {
   assert.equal(shown(run(simulation, 0.05).modules.seg1.glows!), DIGITS[0]);
 });
 
+test("the display in another colour takes less current and still counts", () => {
+  const simulation = sample("digit");
+  const current = () => run(simulation, 0.05).modules.seg1.glows![0];
+  const red = current();
+  simulation.set("seg1", "color", "blue");
+  run(simulation, 0.01);
+  current();
+  const blue = current();
+  assert.ok(blue > 0.001 && blue < red, `${blue} and ${red}`);
+});
+
 test("the four kinds of gate", () => {
   const truth: Record<string, string> = { "00": "1110", "08": "0001", "32": "0111", "86": "0110" };
   const simulation = sample("logic");

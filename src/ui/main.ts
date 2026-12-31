@@ -72,7 +72,14 @@ async function send(request: Request) {
   }
 }
 
-const load = (fresh = false) => send({ type: "load", circuit: circuitOf(board), fresh });
+/** Buttons kept down by a Shift-click. Like a press, not a setting of the board. */
+const held = new Set<string>();
+const load = (fresh = false) => {
+  if (fresh) held.clear();
+  send({ type: "load", circuit: circuitOf(board), fresh });
+  // a new simulation knows nothing about the buttons that are kept down
+  for (const id of held) if (board.modules.some((m) => m.id === id)) send({ type: "set", id, key: "pressed", value: true });
+};
 
 // ---- keeping ----
 
@@ -181,6 +188,7 @@ function draw() {
   // breadboards lie underneath what is plugged into them
   const order = [...board.modules].sort((a, b) => Number(!CATALOG[a.type].holes) - Number(!CATALOG[b.type].holes));
   $<SVGGElement>("modules").innerHTML = order.map((m) => moduleMarkup(m, !!breadboardOf(board, m))).join("");
+  for (const id of held) world.querySelector(`[data-press="${id}"]`)?.classList.add("down", "held");
   drawWires();
   historyButtons();
   $("empty").hidden = board.modules.length > 0;
@@ -324,11 +332,11 @@ function inspect() {
       <label class="row">Turn <input type="range" id="position" min="0" max="100" value="${module.settings.position}"></label>
       <p class="muted">Rated for ${module.settings.watts} W, the middle pin is the wiper</p>`;
   }
+  const colors = () => LED_COLORS.map((c) =>
+    `<button class="swatch ${c}" data-light="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === module.settings.color}"></button>`).join("");
   if (module.type === "led") {
     const color = module.settings.color as LedColor;
-    const swatches = LED_COLORS.map((c) =>
-      `<button class="swatch ${c}" data-light="${c}" aria-label="${c}" title="${c}" aria-pressed="${c === color}"></button>`).join("");
-    settings = `<div class="row">${swatches}</div><p class="muted">About ${FORWARD_VOLTS[color].toFixed(1)} V at 20 mA, at most 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
+    settings = `<div class="row">${colors()}</div><p class="muted">About ${FORWARD_VOLTS[color].toFixed(1)} V at 20 mA, at most 30 mA, ${module.settings.reverseVolts} V reverse</p>`;
   }
   if (module.type === "ldr") {
     settings = `<label class="row">Light <input type="range" id="light" min="0" max="100" value="${module.settings.light}"> %</label>
@@ -383,6 +391,9 @@ function inspect() {
   const info = CATALOG[module.type].chip;
   if (info) {
     settings = `<p class="muted">${info.help}</p>`;
+    if (module.type === "display") {
+      settings += `<div class="row">${colors()}</div><p class="muted">About ${FORWARD_VOLTS[module.settings.color as LedColor].toFixed(1)} V per segment at 20 mA</p>`;
+    }
     if (module.type === "gate") settings += `<label class="row">Function ${select("kind", Object.keys(GATE_KINDS), (v) => `74HC${v} ${GATE_KINDS[String(v)].name}`)}</label>`;
   }
   const holes = !!CATALOG[module.type].holes;
@@ -601,9 +612,21 @@ svg.addEventListener("pointerdown", (event) => {
   const press = target.closest<SVGElement>("[data-press]");
   if (press) {
     // not a setting of the board: nothing to undo or to save
-    pressed = press.dataset.press!;
-    press.classList.add("down");
-    send({ type: "set", id: pressed, key: "pressed", value: true });
+    const id = press.dataset.press!;
+    if (held.delete(id)) {
+      press.classList.remove("down", "held");
+      send({ type: "set", id, key: "pressed", value: false });
+      return;
+    }
+    // with Shift the button stays down, so that a second one can be pressed
+    if (event.shiftKey) {
+      held.add(id);
+      press.classList.add("down", "held");
+    } else {
+      pressed = id;
+      press.classList.add("down");
+    }
+    send({ type: "set", id, key: "pressed", value: true });
     return;
   }
   const shape = target.closest<SVGElement>("[data-wave]");

@@ -23,8 +23,8 @@ export interface Block {
   width: number;
   pins: { name: string; x: number; up: boolean }[];
 }
-export const BLOCK_PIN = 28;
-export const BLOCK_HALF = 12;
+export const BLOCK_PIN = 34;
+export const BLOCK_HALF = 30;
 
 /** A name at a net: ground or a channel of a scope. */
 export interface Tag {
@@ -47,6 +47,8 @@ export interface Diagram {
 
 export const COLUMN = 72;
 export const ROW = 64;
+/** How much wider the gap is that the chips stand in. */
+const BLOCK_ROOM = 2 * BLOCK_HALF + 40 - ROW;
 /** Half the height of a symbol, its leads end here. */
 export const HALF = 16;
 /** How far left of its column the base of a transistor and the wiper of a potentiometer come in. */
@@ -144,11 +146,12 @@ export function schematic(circuit: Circuit): Diagram {
         seen.add(key);
         return [{ name: CATALOG[part.type].chip!.pins[i].print, net }];
       });
-      const width = Math.max(2, wired.length) * BLOCK_PIN + 16;
+      // wide enough for the name in the box, even with few pins wired
+      const width = Math.max(3, wired.length) * BLOCK_PIN + 16;
       const pins = wired.map((pin, i) => ({ ...pin, x: right + 8 + BLOCK_PIN * (i + 0.5) }));
       pins.forEach((pin) => need(pin.net, pin.x));
       chips.push({ part, x: right, width, pins });
-      right += width + 36;
+      right += width + 28;
     } else {
       const x = right + 14;
       const { ends, side } = shape(part);
@@ -183,7 +186,11 @@ export function schematic(circuit: Circuit): Diagram {
     rows[row].used.push([from, to]);
     rowOf.set(net, row);
   }
-  const y = (net: number) => 16 + rowOf.get(net)! * ROW;
+  // a chip stands in a gap between two lines, in the middle of the drawing; that gap is made higher
+  const gapRow = Math.max(0, Math.floor((rows.length - 1) / 2));
+  const room = chips.length ? BLOCK_ROOM : 0;
+  const rowY = (row: number) => 16 + row * ROW + (row > gapRow ? room : 0);
+  const y = (net: number) => rowY(rowOf.get(net)!);
 
   const lines: Diagram["lines"] = [];
   const dots: Diagram["dots"] = [];
@@ -194,7 +201,7 @@ export function schematic(circuit: Circuit): Diagram {
     for (const x of new Set(xs)) if (x > from && x < to) dots.push([x, y(net)]);
   }
 
-  let bottom = 16 + Math.max(0, rows.length - 1) * ROW;
+  let bottom = rowY(Math.max(0, rows.length - 1));
   const symbols = columns.map(({ part, x, ends, side }): Symbol => {
     const [first, second] = ends.map(y);
     // a PNP has its emitter on top
@@ -214,8 +221,7 @@ export function schematic(circuit: Circuit): Diagram {
     return { id: part.id, type: part.type, x, y: middle, flipped };
   });
 
-  // a chip stands in a gap between two lines, in the middle of the drawing
-  const middleGap = 16 + Math.max(0, Math.floor((rows.length - 1) / 2)) * ROW + ROW / 2;
+  const middleGap = rowY(gapRow) + (ROW + room) / 2;
   const blocks = chips.map(({ part, x, width, pins }): Block => ({
     id: part.id,
     type: part.type,
