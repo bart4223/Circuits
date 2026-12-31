@@ -26,9 +26,15 @@ const fiveVolts = part("psu1", "supply", 2, 3, { volts: 5 });
 const RAILS: [string, string, string][] = [["psu1.plus", "bb1.tp1", "red"], ["psu1.minus", "bb1.tn1", "blue"]];
 
 /** Parts plugged in so that the leg in column `column` of a row is their first one. */
-const inRow = { a: 4, b: 5, c: 6, d: 7 };
+const inRow = { a: 4, b: 5, c: 6, d: 7, g: 12, h: 13, i: 14, j: 15 };
 const plug = (id: string, type: "resistor" | "pot" | "led" | "capacitor" | "switch" | "button" | "diode" | "npn" | "pnp" | "ldr", row: keyof typeof inRow, column: number, settings: Settings = {}) =>
   part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
+
+/** A chip across the trough, its pin 1 in row f of column `column`. */
+const chip = (id: string, type: string, column: number, settings: Settings = {}) =>
+  part(id, type, breadboard.x + column, breadboard.y + 8, settings);
+/** The rails below the trough get the same voltage as those above. */
+const BOTTOM_RAILS: [string, string, string, Bend?][] = [["bb1.tp28", "bb1.bp28", "red", [0, 0]], ["bb1.tn29", "bb1.bn29", "blue", [0, 0]]];
 
 /** Feeds column `from` from the plus rail and leads column `to` back to the minus rail. */
 const feed = (from: number, to: number): [string, string, string][] =>
@@ -343,6 +349,98 @@ export const SAMPLES: Sample[] = [
         ...RAILS, ...feed(2, 10), ...feed(14, 22), ["bb1.tp13", "bb1.a13", "red"], ["bb1.tp25", "bb1.a25", "red"],
         ["bb1.a8", "bb1.a26", "orange", [0, -3]], ["bb1.a28", "bb1.a21", "yellow", [0, -1.5]],
         ["bb1.a20", "bb1.a5", "violet", [0, -3.5]], ["bb1.a7", "bb1.a9", "green", [0, -1]],
+      ],
+    ),
+  },
+  {
+    id: "timer", name: "555 blinker",
+    hint: "The capacitor charges through Charge and Timing and discharges through Timing. Try 1 µF, or select the chip for its pins.",
+    board: board(
+      [
+        named(fiveVolts, "Power"), breadboard, chip("u1", "timer", 10),
+        named(plug("r1", "resistor", "c", 2, { ohms: 10000 }), "Charge"), named(plug("r2", "resistor", "c", 14, { ohms: 47000 }), "Timing"),
+        named(plug("c1", "capacitor", "c", 20, { farads: 1e-5 }), "C"),
+        named(plug("d1", "led", "d", 24), "Lamp"), named(plug("r3", "resistor", "c", 26, { ohms: 330 }), "Protect"),
+      ],
+      [
+        ...RAILS, ...BOTTOM_RAILS, ["bb1.tp10", "bb1.a10", "red"], ["bb1.j10", "bb1.bn10", "blue"], ["bb1.j13", "bb1.bp13", "red"],
+        ["bb1.tp2", "bb1.a2", "red"], ["bb1.a6", "bb1.a11", "orange"], ["bb1.b11", "bb1.a14", "orange", [0, -3]],
+        ["bb1.a18", "bb1.a12", "violet", [0, -2]], ["bb1.b12", "bb1.a20", "violet", [0, -2.5]], ["bb1.a22", "bb1.tn22", "blue"],
+        ["bb1.j11", "bb1.b12", "yellow", [-4.5, 0]], ["bb1.j12", "bb1.a24", "green"], ["bb1.a30", "bb1.tn30", "blue"],
+      ],
+    ),
+  },
+  {
+    id: "chaser", name: "Running light",
+    hint: "Every clock moves the light on by one. The wire from Q5 to RST starts again after five.",
+    board: board(
+      [
+        named(fiveVolts, "Power"), breadboard, chip("u1", "ring", 2),
+        part("gen1", "generator", 2, 14, { wave: "square", hz: 4, amplitude: 2.5, offset: 2.5 }),
+        ...[0, 1, 2, 3, 4].map((i) => plug(`d${i + 1}`, "led", "h", 11 + 3 * i, { color: ["red", "yellow", "green", "blue", "white"][i] })),
+      ],
+      [
+        ...RAILS, ...BOTTOM_RAILS, ["bb1.tp2", "bb1.a2", "red"], ["bb1.j9", "bb1.bn9", "blue"], ["bb1.a5", "bb1.tn5", "blue"],
+        ["gen1.out", "bb1.a4", "yellow"], ["gen1.gnd", "bb1.bn1", "black"],
+        ["bb1.j2", "bb1.a3", "violet", [-2.5, 0]],
+        ["bb1.j4", "bb1.i11", "orange", [0, 2]], ["bb1.j3", "bb1.i14", "orange", [0, 2.5]], ["bb1.j5", "bb1.i17", "orange", [0, 3]],
+        ["bb1.j8", "bb1.i20", "orange", [0, 1.5]], ["bb1.a8", "bb1.a23", "orange", [0, -3]], ["bb1.b23", "bb1.i23", "orange", [2.5, 0]],
+        ...[13, 16, 19, 22, 25].map((c): [string, string, string] => [`bb1.j${c}`, `bb1.bn${c}`, "blue"]),
+      ],
+    ),
+  },
+  {
+    id: "digit", name: "Counting to 9",
+    hint: "The counter drives the display. Hold Zero to start again, or set the generator to another frequency.",
+    board: board(
+      [
+        named(fiveVolts, "Power"), breadboard, chip("u1", "counter", 2), chip("seg1", "display", 16),
+        part("gen1", "generator", 2, 14, { wave: "square", hz: 2, amplitude: 2.5, offset: 2.5 }),
+        named(plug("btn1", "button", "d", 22), "Zero"), named(plug("r1", "resistor", "c", 26, { ohms: 10000 }), "Pull-down"),
+      ],
+      [
+        ...RAILS, ...BOTTOM_RAILS, ["bb1.tp2", "bb1.a2", "red"], ["bb1.j9", "bb1.bn9", "blue"], ["bb1.j4", "bb1.bp4", "red"],
+        ["gen1.out", "bb1.j2", "yellow"], ["gen1.gnd", "bb1.bn1", "black"],
+        ["bb1.a8", "bb1.a19", "orange", [0, -2]], ["bb1.a6", "bb1.a20", "orange", [0, -3]], ["bb1.a5", "bb1.j19", "orange"],
+        ["bb1.a9", "bb1.j17", "orange"], ["bb1.a7", "bb1.j16", "orange"], ["bb1.j7", "bb1.a17", "green"], ["bb1.j8", "bb1.a16", "green"],
+        ["bb1.a18", "bb1.tn18", "blue"],
+        ["bb1.tp22", "bb1.a22", "red"], ["bb1.b26", "bb1.a3", "violet", [0, -4]], ["bb1.a30", "bb1.tn30", "blue"],
+      ],
+    ),
+  },
+  {
+    id: "logic", name: "Logic gate",
+    hint: "Hold A and B and watch the output. Select the chip to make it AND, OR or XOR.",
+    board: board(
+      [
+        named(fiveVolts, "Power"), breadboard, chip("u1", "gate", 12),
+        named(plug("btn1", "button", "c", 2), "A"), named(plug("r1", "resistor", "d", 6, { ohms: 10000 }), "Pull A"),
+        named(plug("btn2", "button", "c", 20), "B"), named(plug("r2", "resistor", "d", 24, { ohms: 10000 }), "Pull B"),
+        named(plug("r3", "resistor", "h", 19, { ohms: 330 }), "Protect"), named(plug("d1", "led", "i", 23), "Out"),
+      ],
+      [
+        ...RAILS, ...BOTTOM_RAILS, ["bb1.tp12", "bb1.a12", "red"], ["bb1.j18", "bb1.bn18", "blue"],
+        ["bb1.tp2", "bb1.a2", "red"], ["bb1.a10", "bb1.tn10", "blue"], ["bb1.a6", "bb1.j12", "yellow"],
+        ["bb1.tp20", "bb1.a20", "red"], ["bb1.a28", "bb1.tn28", "blue"], ["bb1.a24", "bb1.j13", "green"],
+        ["bb1.j14", "bb1.j19", "orange"], ["bb1.j25", "bb1.bn25", "blue"],
+      ],
+    ),
+  },
+  {
+    id: "amplifier", name: "Amplifier",
+    hint: "The output is 1 + Feedback / Ground = 3.2 times the input. Change Feedback, or turn up the amplitude until the top is cut off.",
+    board: board(
+      [
+        named({ ...supply, settings: { ...supply.settings } }, "Power"), breadboard, chip("u1", "opamp", 12),
+        part("gen1", "generator", 2, 14, { wave: "sine", hz: 4, amplitude: 0.8, offset: 1 }),
+        named(plug("r1", "resistor", "h", 5, { ohms: 10000 }), "Ground"), named(plug("r2", "resistor", "h", 19, { ohms: 22000 }), "Feedback"),
+        part("osc1", "scope", breadboard.x + 33, breadboard.y - 1, { timebase: 0.1, vdiv1: 2, vdiv2: 2 }),
+      ],
+      [
+        ...RAILS, ...BOTTOM_RAILS, ["bb1.tp13", "bb1.a13", "red"], ["bb1.j15", "bb1.bn15", "blue"],
+        ["bb1.j5", "bb1.bn5", "blue"], ["bb1.j9", "bb1.j13", "violet"], ["bb1.i13", "bb1.j23", "violet", [0, 3]], ["bb1.a14", "bb1.j19", "green"],
+        ["gen1.out", "bb1.j14", "yellow"], ["gen1.gnd", "bb1.bn1", "black"],
+        ["osc1.ch1", "bb1.g14", "yellow", [0, 3]], ["osc1.ch2", "bb1.b14", "green", [0, -3]], ["osc1.gnd", "bb1.tn30", "black"],
       ],
     ),
   },

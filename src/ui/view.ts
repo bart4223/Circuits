@@ -1,11 +1,12 @@
 import { pinPosition, scaleOf, sizeOf, type BoardModule } from "../core/board.ts";
 import { CATALOG, CELLS, COLUMNS, ROWS, TIMEBASES, WAVES, isPolar, rangeLimits, rangeOf, type Cell } from "../core/catalog.ts";
+import { GATE_KINDS } from "../core/chips.ts";
 import { colorRings } from "../core/colorcode.ts";
 
 /** Pixels per grid unit at zoom 1. */
 export const UNIT = 20;
 
-export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard" };
+export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", timer: "555 timer", gate: "Logic gates", inverter: "Inverters", opamp: "Op-amp", ring: "Decade counter 4017", counter: "Counter 4026", display: "7-segment display", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard" };
 
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
@@ -85,8 +86,36 @@ const ZERO = 148;
 export const tracePoints = (values: number[], vdiv: number) =>
   values.map((v, i) => `${20 + i},${Math.min(188, Math.max(28, ZERO - (v / vdiv) * 20)).toFixed(1)}`).join(" ");
 
+/** What is written on the package of a chip. */
+function chipTitle(module: BoardModule): string {
+  const { title } = CATALOG[module.type].chip!;
+  if (module.type !== "gate") return title;
+  const kind = String(module.settings.kind);
+  return `${title}${kind} ${GATE_KINDS[kind].name}`;
+}
+
+/** The seven segments and the point as lines, in the order of SEGMENTS. */
+const SEGMENT_LINES = ["M33 17 H47", "M48 18 V29", "M48 31 V42", "M33 43 H47", "M32 31 V42", "M32 18 V29", "M33 30 H47", "M55 43 h.1"];
+
+/** A package with two rows of legs, seen from above. */
+function packageArtwork(module: BoardModule): string {
+  const type = CATALOG[module.type];
+  const w = type.width * UNIT;
+  const legs = type.pins.map((p) => `M${p.x * UNIT} ${p.y ? 60 : 0} V${p.y ? 50 : 10}`).join(" ");
+  if (module.type === "display") {
+    return `<path class="leg" d="${legs}"/><rect class="package" x="-9" y="8" width="${w + 18}" height="44" rx="3"/>
+      ${SEGMENT_LINES.map((d) => `<path class="segment" d="${d}"/><path class="seg" d="${d}"/>`).join("")}`;
+  }
+  const names = type.pins.map((pin, i) =>
+    `<text class="kind pin-name" x="${pin.x * UNIT}" y="${pin.y ? 46 : 20}">${type.chip!.pins[i].print}</text>`).join("");
+  return `<path class="leg" d="${legs}"/><rect class="package" x="-9" y="8" width="${w + 18}" height="44" rx="3"/>
+    <path class="notch" d="M-9 26 a4 4 0 0 1 0 8"/>
+    ${names}<text class="kind chip-title" x="${w / 2}" y="34">${chipTitle(module)}</text>`;
+}
+
 /** The drawing of a module without rotation, with its top left corner at 0, 0. */
 function artwork(module: BoardModule): string {
+  if (CATALOG[module.type].chip) return packageArtwork(module);
   if (module.type === "resistor") {
     const rings = colorRings(Number(module.settings.ohms))
       .map((color, i) => `<rect class="ring ${color}" x="${[24, 33, 42, 54][i]}" y="9" width="5" height="22"/>`)
@@ -161,6 +190,12 @@ function body(module: BoardModule): string {
     return { x: (at.x - module.x) * UNIT, y: (at.y - module.y) * UNIT };
   });
   const [a, b] = points;
+  // a chip is grabbed between its two rows of pins
+  if (CATALOG[module.type].chip) {
+    const { width, height } = sizeOf(module);
+    const along = module.rotation % 2;
+    return `<rect class="hit" x="${along ? 9 : -9}" y="${along ? -9 : 9}" width="${width * UNIT + (along ? -18 : 18)}" height="${height * UNIT + (along ? 18 : -18)}" rx="4"/>`;
+  }
   if (!b) return `<rect class="hit" x="${a.x - 14}" y="${a.y + 7}" width="28" height="30" rx="6"/>`;
   const flat = a.y === b.y;
   const x = flat ? Math.min(a.x, b.x) + 8 : a.x - 11;
@@ -200,7 +235,8 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     const names: Record<string, string> = { plus: "+", minus: "−", anode: "+", cathode: "−", v: "VΩA", com: "COM", out: "OUT", ch1: "CH1", ch2: "CH2" };
     if (type.upright) names.gnd = "GND";
     // a small capacitor may be turned either way
-    const sign = module.type === "capacitor" && !isPolar(module.settings) ? undefined : names[pin.name];
+    // a chip has its names printed on it
+    const sign = type.chip || (module.type === "capacitor" && !isPolar(module.settings)) ? undefined : names[pin.name];
     // inside the case of an instrument, beside the leg of a part
     const inward = !!type.upright;
     const sideways = Math.abs(x - w0 / 2) > Math.abs(y - h0 / 2);
@@ -276,7 +312,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     <g transform="scale(${k})">
     <g transform="${turn}">${artwork(module)}</g>
     ${face}
-    <path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>
+    ${type.chip ? "" : `<path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>`}
     ${signs}
     </g>
     <path class="burn" d="M${w / 2 - 12} ${h / 2 - 12} l24 24 m0 -24 l-24 24"/>

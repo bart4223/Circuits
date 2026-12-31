@@ -1,11 +1,12 @@
 // Circuit files as JSON: writing, and checking with readable messages.
 import { LABEL_LENGTH, WIRE_COLORS, WIRE_WIDTHS, freeSpot, isFree, pinPosition, type Board, type BoardModule, type Rotation } from "./board.ts";
 import { CATALOG, CELLS, METER_MODES, WAVES } from "./catalog.ts";
+import { GATE_KINDS } from "./chips.ts";
 import { LED_COLORS } from "./led.ts";
 import type { Settings } from "./module.ts";
 
 /** Allowed values of the settings that are words. */
-const CHOICES: Record<string, string[]> = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES };
+const CHOICES: Record<string, string[]> = { color: LED_COLORS, cell: Object.keys(CELLS), mode: METER_MODES, wave: WAVES, kind: Object.keys(GATE_KINDS) };
 /** Allowed values of the settings that are numbers. */
 export const LIMITS: Record<string, [number, number]> = {
   ohms: [1, 1e7],

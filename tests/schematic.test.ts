@@ -8,8 +8,9 @@ const of = (id: string) => schematic(circuitOf(SAMPLES.find((s) => s.id === id)!
 
 test("every sample has a schematic with all its parts inside it", () => {
   for (const sample of SAMPLES) {
-    const { symbols, tags, width, height } = schematic(circuitOf(sample.board));
-    const shown = new Set([...symbols, ...tags].map((s) => s.id));
+    const { symbols, blocks, tags, width, height } = schematic(circuitOf(sample.board));
+    const shown = new Set([...symbols, ...blocks, ...tags].map((s) => s.id));
+    for (const b of blocks) assert.ok(b.x >= 0 && b.x + b.width < width && b.y > 0 && b.y < height, `${sample.id}: ${b.id} is outside`);
     for (const module of sample.board.modules) assert.ok(module.type === "breadboard" || shown.has(module.id), `${sample.id}: ${module.id}`);
     for (const s of symbols) assert.ok(s.x > 0 && s.x < width && s.y > 0 && s.y < height, `${sample.id}: ${s.id} is outside`);
     assert.equal(new Set(symbols.map((s) => s.x)).size, symbols.length, `${sample.id}: two parts in one column`);

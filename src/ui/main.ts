@@ -6,6 +6,7 @@ import { check, stringify } from "../core/boardfile.ts";
 import { CATALOG, CELLS, METER, MAX_HZ, RANGES, SIZES, TIMEBASES, VDIVS, WAVES, rangeLimits, rangeOf, meterValue, potSections, TRANSISTOR_LIMITS } from "../core/catalog.ts";
 import { TRANSISTOR, transistorCurrents } from "../core/solver.ts";
 import { e12 } from "../core/colorcode.ts";
+import { GATE_KINDS, SEGMENTS } from "../core/chips.ts";
 import { History } from "../core/history.ts";
 import { FORWARD_VOLTS, LED_COLORS, RED_LED, type LedColor } from "../core/led.ts";
 import { schematic } from "../core/schematic.ts";
@@ -36,7 +37,7 @@ function drawSchematic() {
     drawn = board;
     const layout = schematic(circuitOf(board));
     fillSchematic(layout.width, layout.height, schematicMarkup(layout, board.modules));
-    diagram.classList.toggle("nothing", !layout.symbols.length);
+    diagram.classList.toggle("nothing", !layout.symbols.length && !layout.blocks.length);
   }
   const chosen = selected && "module" in selected ? selected.module : undefined;
   for (const part of diagram.querySelectorAll<SVGGElement>("[data-part]")) {
@@ -202,6 +203,11 @@ function live() {
       // brightness grows quickly at small currents, as the eye sees it
       const glow = Math.min(1, Math.sqrt(Math.max(0, s?.average ?? s?.current ?? 0) / RED_LED.maxCurrent));
       element.style.setProperty("--glow", String(glow));
+    }
+    if (module.type === "display") {
+      element.querySelectorAll<SVGPathElement>(".seg").forEach((segment, i) => {
+        segment.style.opacity = String(Math.min(1, Math.sqrt(Math.max(0, s?.glows?.[i] ?? 0) / 0.008)));
+      });
     }
     if (module.type === "supply") {
       const [display, second] = element.querySelectorAll(".display");
@@ -374,6 +380,11 @@ function inspect() {
   if (module.type === "meter") {
     settings = `<p class="muted">Wire COM and VΩA to what you want to measure. <b>V</b> across a part, <b>A</b> in series (fuse ${METER.fuseAmps * 1000} mA), <b>Ω</b> on a part without power.</p>`;
   }
+  const info = CATALOG[module.type].chip;
+  if (info) {
+    settings = `<p class="muted">${info.help}</p>`;
+    if (module.type === "gate") settings += `<label class="row">Function ${select("kind", Object.keys(GATE_KINDS), (v) => `74HC${v} ${GATE_KINDS[String(v)].name}`)}</label>`;
+  }
   const holes = !!CATALOG[module.type].holes;
   if (holes) settings = `<p class="muted">The five holes of a column are connected, above and below the trough separately. The rails + and − are connected along their whole length.</p>`;
   if ("size" in CATALOG[module.type].settings) {
@@ -407,7 +418,7 @@ function inspect() {
   $("light")?.addEventListener("change", changed);
   for (const choice of inspector.querySelectorAll<HTMLSelectElement>("[data-setting]")) {
     const key = choice.dataset.setting!;
-    choice.addEventListener("change", () => set(id, key, key === "wave" ? choice.value : Number(choice.value)));
+    choice.addEventListener("change", () => set(id, key, key === "wave" || key === "kind" ? choice.value : Number(choice.value)));
   }
   // only the drawing changes, the circuit stays the same
   $("size")?.addEventListener("change", (e) => commit(resizeModule(board, id, Number((e.target as HTMLSelectElement).value)), false));
@@ -442,7 +453,14 @@ function readings() {
   const list = $("readings");
   if (!module || !s || !list || CATALOG[module.type].holes) return;
   const rows: [string, string][] = [];
+  const info = CATALOG[module.type].chip;
   if (module.type === "ground") rows.push(["Voltage", "0 V"]);
+  else if (info) {
+    if (module.type === "display") rows.push(...SEGMENTS.map((name, i): [string, string] => [`Segment ${name}`, `${((s.glows?.[i] ?? 0) * 1000).toFixed(1)} mA`]));
+    // by the numbers on the package, the voltages against 0 V; the help is shown on pointing at a name
+    else rows.push(...info.pins.map((pin, i): [string, string] => [`<span title="${pin.help}">${i + 1} ${pin.print}</span>`, `${s.volts[i].toFixed(2)} V`]));
+    rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+  }
   else if (module.type === "scope") rows.push(["CH1", `${(s.volts[0] - s.volts[2]).toFixed(3)} V`], ["CH2", `${(s.volts[1] - s.volts[2]).toFixed(3)} V`]);
   else if (module.type === "meter") rows.push(["Reading", metered(module)], ["Fuse", s.broken ? "blown" : "ok"]);
   else if (module.type === "npn" || module.type === "pnp") {

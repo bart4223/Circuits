@@ -40,7 +40,7 @@ export interface Board {
 
 export const EMPTY: Board = { modules: [], wires: [] };
 export const WIRE_COLORS = ["red", "blue", "yellow", "green", "orange", "violet", "black", "white"];
-const PREFIX: Record<string, string> = { ldr: "ldr", diode: "di", npn: "q", pnp: "q", capacitor: "c", switch: "s", button: "btn", generator: "gen", scope: "osc", resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm" };
+const PREFIX: Record<string, string> = { timer: "u", gate: "u", inverter: "u", opamp: "u", ring: "u", counter: "u", display: "seg", ldr: "ldr", diode: "di", npn: "q", pnp: "q", capacitor: "c", switch: "s", button: "btn", generator: "gen", scope: "osc", resistor: "r", pot: "p", led: "d", supply: "psu", ground: "gnd", breadboard: "bb", battery: "bat", meter: "dmm" };
 
 export const circuitOf = (board: Board): Circuit => ({
   modules: board.modules,

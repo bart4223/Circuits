@@ -2,6 +2,7 @@ import { CATALOG } from "./catalog.ts";
 import { readingOf, type Load } from "./module.ts";
 import { compile, type Circuit, type Compiled, type Placed } from "./netlist.ts";
 import { Solver, type Element } from "./solver.ts";
+import type { Memory } from "./module.ts";
 
 /** Current from a supply above this counts as a short circuit. */
 const SHORT_AMPS = 1;
@@ -20,6 +21,8 @@ export interface ModuleState {
   limited?: boolean;
   /** Current of an LED, averaged since the last state: a fast blinking one looks dimmer. */
   average?: number;
+  /** The averaged currents of the segments of a display. */
+  glows?: number[];
   /** What a scope shows: the points of both channels, from the left edge of its screen. */
   trace?: [number[], number[]];
 }
@@ -70,6 +73,8 @@ export class Simulation {
   private readonly broken = new Map<string, Load["what"]>();
   private readonly records = new Map<string, Recording>();
   private readonly sums = new Map<string, { amps: number; steps: number }>();
+  private readonly memories = new Map<string, Memory>();
+  private readonly glows = new Map<string, number[]>();
   time = 0;
 
   /** After a change of the wiring, `previous` hands over heat and damage of the parts that are still there. */
@@ -83,6 +88,8 @@ export class Simulation {
         const broken = previous.broken.get(part.id);
         const record = previous.records.get(part.id);
         if (record) this.records.set(part.id, record);
+        const memory = previous.memories.get(part.id);
+        if (memory) this.memories.set(part.id, memory);
         const old = previous.compiled.modules.find((m) => m.id === part.id)!;
         this.keepCharge(previous.compiled.netlist.elements[old.first], part);
         if (heat !== undefined) this.heat.set(part.id, heat);
@@ -93,7 +100,37 @@ export class Simulation {
     }
     this.solver = new Solver(this.compiled.netlist);
     this.drive();
+    this.settle(false);
+  }
+
+  /** Sets the outputs of the chips for the present voltages, true if one of them changed. */
+  private react(count: boolean, onlyFirst = false): boolean {
+    let changed = false;
+    for (const part of this.compiled.modules) {
+      const type = CATALOG[part.type];
+      if (!type.react || this.broken.has(part.id)) continue;
+      let memory = this.memories.get(part.id);
+      if (!memory) this.memories.set(part.id, (memory = {}));
+      const levels = type.react(part.nets.map((net) => this.solver.solution.volts[net]), memory, part.settings, count);
+      let n = 0;
+      for (let i = part.first; i < part.first + part.count; i++) {
+        const element = this.compiled.netlist.elements[i];
+        if (element.kind !== "drive") continue;
+        const level = levels[n++];
+        if (element.level === level) continue;
+        element.level = level;
+        changed = true;
+        // one at a time, so that two gates that hold each other come to rest
+        if (onlyFirst) return true;
+      }
+    }
+    return changed;
+  }
+
+  /** Solves after a change until the chips are at rest; an oscillator goes on with the time steps. */
+  private settle(count = true): void {
     this.solver.solve();
+    for (let i = 0; i < 100 && this.react(count, true); i++) this.solver.solve();
   }
 
   /** A capacitor takes its charge with it when its element is made anew. */
@@ -127,11 +164,13 @@ export class Simulation {
       const old = this.compiled.netlist.elements[part.first + i];
       this.compiled.netlist.elements[part.first + i] = element;
       if (i === 0) this.keepCharge(old, part);
+      // an output stays as it is until the chip says otherwise
+      if (old.kind === "drive" && element.kind === "drive") element.level = old.level;
     });
     // another time base makes the recorded points meaningless
     if (key === "timebase") this.records.delete(id);
     this.drive();
-    this.solver.solve();
+    this.settle();
   }
 
   /** Puts a new part where a broken one was. */
@@ -139,8 +178,9 @@ export class Simulation {
     const part = this.part(id);
     this.broken.delete(id);
     this.heat.delete(id);
+    this.memories.delete(id);
     for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;
-    this.solver.solve();
+    this.settle();
   }
 
   /** One time step. An overload of twice the rating breaks a part after one second, more is quicker. */
@@ -170,11 +210,19 @@ export class Simulation {
         const sum = this.sums.get(part.id) ?? { amps: 0, steps: 0 };
         this.sums.set(part.id, { amps: sum.amps + solution.currents[part.first], steps: sum.steps + 1 });
       }
+      if (part.type === "display") {
+        // the last entry counts the steps
+        const sums = this.glows.get(part.id) ?? new Array<number>(part.count + 1).fill(0);
+        for (let i = 0; i < part.count; i++) sums[i] += solution.currents[part.first + i];
+        sums[part.count]++;
+        this.glows.set(part.id, sums);
+      }
     }
     for (const element of this.compiled.netlist.elements) {
       if (element.kind === "capacitor") element.volts = element.broken ? 0 : solution.volts[element.a] - solution.volts[element.b];
     }
     if (changed) this.solver.solve();
+    this.react(true);
   }
 
   private record(volts: Float64Array): void {
@@ -213,9 +261,12 @@ export class Simulation {
       const sum = this.sums.get(part.id);
       const record = this.records.get(part.id);
       this.sums.delete(part.id);
+      const glow = this.glows.get(part.id);
+      this.glows.delete(part.id);
       modules[part.id] = {
         ...(sum ? { average: sum.amps / sum.steps } : {}),
         ...(record ? { trace: screen(record) } : {}),
+        ...(part.type === "display" ? { glows: glow ? glow.slice(0, -1).map((a) => a / glow[part.count]) : reading.currents } : {}),
         volts: reading.volts,
         current,
         heat: this.heat.get(part.id) ?? 0,

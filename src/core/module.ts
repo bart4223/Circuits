@@ -21,6 +21,9 @@ export interface Reading {
   currents: number[];
 }
 
+/** What a chip remembers between two time steps. */
+export type Memory = Record<string, number>;
+
 export interface ModuleType {
   type: string;
   /** Size on the board in grid units. */
@@ -38,6 +41,13 @@ export interface ModuleType {
   holes?: boolean;
   /** The electrical primitives. `nets` has the net of every pin, in the order of `pins`. */
   elements(nets: number[], settings: Settings): Element[];
+  /** An integrated circuit, with what is printed on it and the help for its pins. */
+  chip?: { title: string; help: string; pins: { name: string; print: string; help: string }[] };
+  /**
+   * The levels of its drive elements (1 high, 0 low, -1 open) for the voltages at its pins.
+   * `count` is false while nothing has happened yet that a counter should count.
+   */
+  react?(volts: number[], memory: Memory, settings: Settings, count: boolean): number[];
   /** The voltage of its first element, a source, at a moment. */
   drive?(settings: Settings, seconds: number): number;
   /** How close the module is to its limits. Without this function nothing can break it. */

@@ -1,5 +1,6 @@
 import { DIODE as SILICON, LED_MODELS, type LedColor } from "./led.ts";
 import type { ModuleType, Settings } from "./module.ts";
+import { CHIPS } from "./chips.ts";
 import { transistorCurrents } from "./solver.ts";
 
 export const RESISTOR: ModuleType = {
@@ -273,5 +274,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [...CHIPS, RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

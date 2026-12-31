@@ -17,6 +17,9 @@ export type Element = { broken?: boolean } & (
   | { kind: "capacitor"; a: number; b: number; farads: number; volts: number }
   /** A bipolar transistor, `sign` 1 for NPN and -1 for PNP. */
   | { kind: "transistor"; c: number; b: number; e: number; sign: 1 | -1 }
+  /** An output of a chip: connected to `high` at level 1, to `low` at 0, open at -1. */
+  | { kind: "drive"; pin: number; high: number; low: number; ohms: number; level: number }
+  | { kind: "opamp"; plus: number; minus: number; out: number; vneg: number; vpos: number; ohms: number }
 );
 
 export interface Netlist {
@@ -46,11 +49,16 @@ const CLOSED_OHMS = 0.01;
 /** A source at its limit is not an ideal current source, so that two of them in a row stay solvable. */
 const LIMITED_SIEMENS = 1e-6;
 
-const terminals = (e: Exclude<Element, { kind: "transistor" }>): [number, number] =>
+const terminals = (e: Exclude<Element, { kind: "transistor" | "drive" | "opamp" }>): [number, number] =>
   e.kind === "source" ? [e.plus, e.minus]
   : e.kind === "current" ? [e.from, e.to]
   : e.kind === "diode" ? [e.anode, e.cathode]
   : [e.a, e.b];
+
+/** Gain of an op-amp and how close its output comes to the negative and the positive supply. */
+export const OPAMP = { gain: 1e5, low: 0.05, high: 1.2, supply: 2 };
+/** Where the output of an op-amp is: following its inputs, at one of its ends, or without supply. */
+const LINEAR = 0, HIGH = 1, LOW = -1, OFF = 2;
 
 /** A small signal transistor: saturation current and current gain forwards and backwards. */
 export const TRANSISTOR = { is: 1e-14, forward: 200, reverse: 2 };
@@ -90,6 +98,9 @@ export class Solver {
   /** The second junction of a transistor, base to collector; `diode` holds base to emitter. */
   private readonly junction: Float64Array;
   private readonly held: [Float64Array, Float64Array];
+  /** Per element: the range an op-amp is in, and whether it has already jumped to the other end. */
+  private readonly range: Int8Array;
+  private readonly jumped: Uint8Array;
   private iterations = 0;
   readonly solution: Solution;
 
@@ -105,6 +116,12 @@ export class Solver {
         couple(e.c, e.b);
         couple(e.b, e.e);
         couple(e.c, e.e);
+      } else if (e.kind === "drive") {
+        couple(e.pin, e.high);
+        couple(e.pin, e.low);
+      } else if (e.kind === "opamp") {
+        const nets = [e.out, e.plus, e.minus, e.vneg, e.vpos];
+        nets.forEach((p, i) => nets.slice(i + 1).forEach((q) => couple(p, q)));
       } else couple(...terminals(e));
     }
     this.plan = plan(size, pairs);
@@ -114,6 +131,8 @@ export class Solver {
     this.x = new Float64Array(size);
     this.diode = new Float64Array(netlist.elements.length);
     this.junction = new Float64Array(netlist.elements.length);
+    this.range = new Int8Array(netlist.elements.length);
+    this.jumped = new Uint8Array(netlist.elements.length);
     this.held = [new Float64Array(netlist.elements.length), new Float64Array(netlist.elements.length)];
     this.solution = {
       converged: false,
@@ -174,6 +193,18 @@ export class Solver {
         const e = elements[i];
         if (e.kind === "transistor" && !e.broken) this.transistor(e, diode[i], junction[i], a, x);
       }
+      for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
+        if (e.kind !== "opamp" || e.broken || this.range[i] === OFF) continue;
+        const g = 1 / e.ohms;
+        const { low, high } = this.ends(e);
+        this.conductance(a, e.out, e.vneg, g);
+        this.inject(x, e.vneg, e.out, g * (this.range[i] === HIGH ? high : this.range[i] === LOW ? low : (low + high) / 2));
+        if (this.range[i] === LINEAR) {
+          this.transfer(a, e.out, e.plus, e.minus, -g * OPAMP.gain);
+          this.transfer(a, e.vneg, e.plus, e.minus, g * OPAMP.gain);
+        }
+      }
       if (hold) {
         for (let i = 0; i < elements.length; i++) {
           const e = elements[i];
@@ -210,6 +241,13 @@ export class Solver {
       }
       for (let i = 0; i < elements.length; i++) {
         const e = elements[i];
+        if (e.kind !== "opamp" || e.broken) continue;
+        const next = this.nextRange(e, i);
+        if (next !== this.range[i]) converged = false;
+        this.range[i] = next;
+      }
+      for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
         if (e.kind !== "transistor" || e.broken) continue;
         for (const [memory, other] of [[diode, e.e], [junction, e.c]] as const) {
           const wanted = e.sign * (volts[e.b] - volts[other]);
@@ -221,6 +259,30 @@ export class Solver {
     }
     this.iterations = iterations;
     return converged;
+  }
+
+  /** The lowest and highest output of an op-amp, above its negative supply. */
+  private ends(e: Extract<Element, { kind: "opamp" }>): { low: number; high: number } {
+    const supply = this.solution.volts[e.vpos] - this.solution.volts[e.vneg];
+    return { low: OPAMP.low, high: Math.max(OPAMP.low, supply - OPAMP.high) };
+  }
+
+  /**
+   * An output at one end first tries the other one, which is right for feedback that makes it switch;
+   * only if that does not fit either it follows its inputs, as with negative feedback.
+   */
+  private nextRange(e: Extract<Element, { kind: "opamp" }>, i: number): number {
+    const { volts } = this.solution;
+    if (volts[e.vpos] - volts[e.vneg] < OPAMP.supply) return OFF;
+    const { low, high } = this.ends(e);
+    const wanted = (low + high) / 2 + OPAMP.gain * (volts[e.plus] - volts[e.minus]);
+    const range = this.range[i];
+    if (range === OFF) return LINEAR;
+    if (range === LINEAR) return wanted > high + TOLERANCE ? HIGH : wanted < low - TOLERANCE ? LOW : LINEAR;
+    if (range === HIGH ? wanted >= high : wanted <= low) return range;
+    if (this.jumped[i]) return LINEAR;
+    this.jumped[i] = 1;
+    return -range;
   }
 
   /**
@@ -301,7 +363,9 @@ export class Solver {
     for (const e of elements) {
       if (e.broken) continue;
       if (e.kind === "resistor") this.conductance(base, e.a, e.b, 1 / e.ohms);
-      else if (e.kind === "switch") {
+      else if (e.kind === "drive") {
+        if (e.level >= 0) this.conductance(base, e.pin, e.level ? e.high : e.low, 1 / e.ohms);
+      } else if (e.kind === "switch") {
         if (e.closed) this.conductance(base, e.a, e.b, 1 / CLOSED_OHMS);
       } else if (e.kind === "source") {
         // one with a limit changes its behaviour while iterating
@@ -317,6 +381,7 @@ export class Solver {
     }
 
     let iterations = 0;
+    this.jumped.fill(0);
     let converged = this.iterate(0);
     iterations += this.iterations;
     if (!converged && elements.some((e) => e.kind === "transistor")) {
@@ -337,6 +402,13 @@ export class Solver {
           : (e.volts - v) / e.ohms;
       }
       else if (e.kind === "current") currents[i] = e.amps;
+      else if (e.kind === "drive") currents[i] = e.level < 0 ? 0 : (volts[e.level ? e.high : e.low] - volts[e.pin]) / e.ohms;
+      else if (e.kind === "opamp") {
+        const { low, high } = this.ends(e);
+        const range = this.range[i];
+        const source = range === HIGH ? high : range === LOW ? low : (low + high) / 2 + OPAMP.gain * (volts[e.plus] - volts[e.minus]);
+        currents[i] = range === OFF ? 0 : (volts[e.vneg] + source - volts[e.out]) / e.ohms;
+      }
       else if (e.kind === "transistor") currents[i] = transistorCurrents(e.sign, volts[e.c], volts[e.b], volts[e.e]).collector;
       else if (e.kind === "capacitor") currents[i] = (e.farads / seconds) * (volts[e.a] - volts[e.b] - e.volts);
       else currents[i] = e.model.is * (Math.exp((volts[e.anode] - volts[e.cathode]) / (e.model.n * VT)) - 1);

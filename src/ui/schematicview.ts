@@ -1,6 +1,6 @@
 import type { BoardModule } from "../core/board.ts";
-import { CELLS, isPolar, type Cell } from "../core/catalog.ts";
-import { HALF, type Diagram, type Symbol } from "../core/schematic.ts";
+import { CATALOG, CELLS, isPolar, type Cell } from "../core/catalog.ts";
+import { BLOCK_HALF, HALF, type Block, type Diagram, type Symbol } from "../core/schematic.ts";
 import { formatFarads, formatOhms } from "./view.ts";
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -58,6 +58,16 @@ function symbol(at: Symbol, module: BoardModule): string {
     <title>${escape(name)}</title></g>`;
 }
 
+function block({ id, type, x, y, width, pins }: Block, module: BoardModule): string {
+  const name = module.label ?? module.id;
+  const kind = type === "gate" ? `${CATALOG[type].chip!.title}${module.settings.kind}` : CATALOG[type].chip!.title;
+  const labels = pins.map((pin) => `<text class="pin-name" x="${pin.x}" y="${y + (pin.up ? -4 : 9)}">${pin.name}</text>`).join("");
+  return `<g class="part" data-part="${id}">
+    <path d="M${x} ${y - BLOCK_HALF} h${width} v${2 * BLOCK_HALF} h${-width} Z"/>
+    <rect x="${x}" y="${y - BLOCK_HALF}" width="${width}" height="${2 * BLOCK_HALF}"/>${labels}
+    <text x="${x + width + 4}" y="${y - 1}">${escape(name)}</text><text class="value" x="${x + width + 4}" y="${y + 10}">${escape(kind)}</text></g>`;
+}
+
 export function schematicMarkup(diagram: Diagram, modules: BoardModule[]): string {
   const of = new Map(modules.map((m) => [m.id, m]));
   const lines = diagram.lines.map(([a, b, c, d]) => `M${a} ${b} L${c} ${d}`).join(" ");
@@ -69,5 +79,5 @@ export function schematicMarkup(diagram: Diagram, modules: BoardModule[]): strin
       : `<circle class="probe" r="4"/><text x="0" y="-7" text-anchor="middle">${pin}</text>`;
     return `<g class="part" data-part="${id}" transform="translate(${x} ${y})">${body}</g>`;
   }).join("");
-  return `<path class="net" d="${lines}"/><g class="dots">${dots}</g>${diagram.symbols.map((s) => symbol(s, of.get(s.id)!)).join("")}${tags}`;
+  return `<path class="net" d="${lines}"/><g class="dots">${dots}</g>${diagram.symbols.map((s) => symbol(s, of.get(s.id)!)).join("")}${diagram.blocks.map((b) => block(b, of.get(b.id)!)).join("")}${tags}`;
 }

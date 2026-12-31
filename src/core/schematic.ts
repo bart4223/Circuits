@@ -1,3 +1,4 @@
+import { CATALOG } from "./catalog.ts";
 import { compile, type Circuit, type Placed } from "./netlist.ts";
 
 /**
@@ -13,6 +14,18 @@ export interface Symbol {
   flipped: boolean;
 }
 
+/** A chip is a box, its wired pins leave it upwards or downwards. */
+export interface Block {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  pins: { name: string; x: number; up: boolean }[];
+}
+export const BLOCK_PIN = 28;
+export const BLOCK_HALF = 12;
+
 /** A name at a net: ground or a channel of a scope. */
 export interface Tag {
   id: string;
@@ -25,6 +38,7 @@ export interface Diagram {
   width: number;
   height: number;
   symbols: Symbol[];
+  blocks: Block[];
   tags: Tag[];
   /** Each line as x1, y1, x2, y2. */
   lines: [number, number, number, number][];
@@ -51,6 +65,12 @@ export function schematic(circuit: Circuit): Diagram {
   const { modules } = compile(circuit);
   const parts = modules.filter((m) => m.type !== "breadboard" && !TAGGED[m.type]);
   const tagged = modules.filter((m) => TAGGED[m.type]);
+  const isChip = (part: Placed) => !!CATALOG[part.type].chip;
+  // only pins that lead somewhere are drawn
+  const uses = new Map<number, number>();
+  for (const module of [...parts, ...tagged]) {
+    for (const net of new Set(module.nets)) uses.set(net, (uses.get(net) ?? 0) + 1);
+  }
   const shape = (part: Placed) => {
     // a potentiometer lists its wiper in the middle
     if (part.type === "pot") return { ends: [part.nets[0], part.nets[2]], side: part.nets[1] };
@@ -66,7 +86,8 @@ export function schematic(circuit: Circuit): Diagram {
     const queue = [...found.keys()];
     for (const net of queue) {
       for (const part of parts) {
-        if (SOURCES.includes(part.type)) continue;
+        // a chip does not say anything about how high its pins are
+        if (SOURCES.includes(part.type) || isChip(part)) continue;
         const own = part.nets;
         if (!own.includes(net)) continue;
         for (const other of own) {
@@ -109,14 +130,34 @@ export function schematic(circuit: Circuit): Diagram {
   // where each net is needed, from left to right
   const reach = new Map<number, number[]>();
   const need = (net: number, x: number) => reach.set(net, [...(reach.get(net) ?? []), x]);
-  const columns = order.map((part, i) => {
-    const x = i * COLUMN + SIDE + 14;
-    const { ends, side } = shape(part);
-    ends.forEach((net) => need(net, x));
-    if (side !== undefined) need(side, x - SIDE);
-    return { part, x, ends, side };
-  });
-  let right = columns.length * COLUMN + SIDE;
+  let right = SIDE;
+  const columns: { part: Placed; x: number; ends: number[]; side?: number }[] = [];
+  const chips: { part: Placed; x: number; width: number; pins: { name: string; x: number; net: number }[] }[] = [];
+  for (const part of order) {
+    if (isChip(part)) {
+      const seen = new Set<string>();
+      const wired = CATALOG[part.type].pins.flatMap(({ name }, i) => {
+        const net = part.nets[i];
+        // the two cathodes of a display are one
+        const key = part.type === "display" && name.startsWith("k") ? "k" : name;
+        if (seen.has(key) || ((uses.get(net) ?? 0) < 2 && part.nets.filter((n) => n === net).length < 2)) return [];
+        seen.add(key);
+        return [{ name: CATALOG[part.type].chip!.pins[i].print, net }];
+      });
+      const width = Math.max(2, wired.length) * BLOCK_PIN + 16;
+      const pins = wired.map((pin, i) => ({ ...pin, x: right + 8 + BLOCK_PIN * (i + 0.5) }));
+      pins.forEach((pin) => need(pin.net, pin.x));
+      chips.push({ part, x: right, width, pins });
+      right += width + 36;
+    } else {
+      const x = right + 14;
+      const { ends, side } = shape(part);
+      ends.forEach((net) => need(net, x));
+      if (side !== undefined) need(side, x - SIDE);
+      columns.push({ part, x, ends, side });
+      right += COLUMN;
+    }
+  }
   const tags: (Tag & { net: number })[] = [];
   for (const module of tagged) {
     TAGGED[module.type].forEach((pin, i) => {
@@ -173,10 +214,27 @@ export function schematic(circuit: Circuit): Diagram {
     return { id: part.id, type: part.type, x, y: middle, flipped };
   });
 
+  // a chip stands in a gap between two lines, in the middle of the drawing
+  const middleGap = 16 + Math.max(0, Math.floor((rows.length - 1) / 2)) * ROW + ROW / 2;
+  const blocks = chips.map(({ part, x, width, pins }): Block => ({
+    id: part.id,
+    type: part.type,
+    x,
+    y: middleGap,
+    width,
+    pins: pins.map((pin) => {
+      const up = y(pin.net) < middleGap;
+      lines.push([pin.x, middleGap + (up ? -BLOCK_HALF : BLOCK_HALF), pin.x, y(pin.net)]);
+      return { name: pin.name, x: pin.x, up };
+    }),
+  }));
+  if (blocks.length) bottom = Math.max(bottom, middleGap + BLOCK_HALF + 16);
+
   return {
     width: Math.max(right, ...tags.map((t) => t.x + 28), 0) + 24,
     height: bottom + 20,
     symbols,
+    blocks,
     tags: tags.map(({ net, ...tag }) => ({ ...tag, y: y(net) })),
     lines,
     dots,
