@@ -1,0 +1,41 @@
+{
+  "circuits": 1,
+  "name": "Tone generator",
+  "modules": [
+    { "id": "psu1", "type": "supply", "label": "Power", "at": [2, 3], "settings": { "paint": "#420000" } },
+    { "id": "bb1", "type": "breadboard", "at": [12, 1] },
+    { "id": "u1", "type": "timer", "at": [24, 9] },
+    { "id": "r1", "type": "resistor", "label": "R1", "at": [14, 6], "settings": { "ohms": 1000 } },
+    { "id": "r2", "type": "resistor", "label": "R2", "at": [18, 7], "settings": { "ohms": 1000 } },
+    { "id": "p1", "type": "pot", "label": "Pitch", "at": [29, 7], "settings": { "ohms": 100000, "position": 61 } },
+    { "id": "c1", "type": "capacitor", "label": "C", "at": [35, 6], "settings": { "farads": 1e-7 } },
+    { "id": "s1", "type": "button", "label": "Key", "at": [29, 12] },
+    { "id": "c2", "type": "capacitor", "label": "Coupling", "at": [33, 15], "settings": { "farads": 0.00001 } },
+    { "id": "r3", "type": "resistor", "label": "Volume", "at": [35, 12], "settings": { "ohms": 100 } },
+    { "id": "sp1", "type": "speaker", "at": [29, -9], "turn": 270, "settings": { "paint": "#9e9100", "size": 1.25 } },
+    { "id": "osc1", "type": "scope", "at": [45, -9], "settings": { "timebase": 0.001, "vdiv1": 5, "vdiv2": 5, "paint": "#001f66", "left": true, "size": 1.5 } }
+  ],
+  "wires": [
+    ["psu1.plus", "bb1.tp1", "red"],
+    ["psu1.minus", "bb1.tn1", "blue"],
+    ["bb1.tp28", "bb1.bp28", "red", [0, 0]],
+    ["bb1.tn29", "bb1.bn29", "blue", [0, 0]],
+    ["bb1.tp12", "bb1.a12", "red"],
+    ["bb1.j12", "bb1.bn12", "blue"],
+    ["bb1.j15", "bb1.bp15", "red"],
+    ["bb1.tp2", "bb1.a2", "red"],
+    ["bb1.a6", "bb1.a13", "orange"],
+    ["bb1.a10", "bb1.a17", "orange", [0, -3]],
+    ["bb1.a19", "bb1.a14", "violet", [0, -2]],
+    ["bb1.b21", "bb1.b19", "violet", [0, -1]],
+    ["bb1.j13", "bb1.b14", "yellow", [-4.5, 0]],
+    ["bb1.b14", "bb1.a23", "violet", [0, -2.5]],
+    ["bb1.a25", "bb1.tn25", "blue"],
+    ["bb1.j14", "bb1.j17", "green"],
+    ["bb1.j27", "sp1.plus", "violet"],
+    ["sp1.minus", "bb1.tn26", "black"],
+    ["osc1.ch1", "bb1.e14", "yellow", [0, 3]],
+    ["osc1.ch2", "bb1.g14", "green", [0, 2]],
+    ["osc1.gnd", "bb1.tn30", "black"]
+  ]
+}
