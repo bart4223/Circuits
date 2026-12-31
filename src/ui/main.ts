@@ -18,7 +18,7 @@ import type { State } from "../core/simulation.ts";
 import { startEngine } from "./engine.ts";
 import { saveText } from "./files.ts";
 import { drawIcon } from "./icon.ts";
-import { NAMES, UNIT, formatFarads, formatHz, formatOhms, formatSeconds, tracePoints, knobAngle, moduleMarkup, wireMiddle, wirePath, KNOBS, type Knob } from "./view.ts";
+import { NAMES, UNIT, formatFarads, formatHz, formatOhms, formatSeconds, tracePoints, scopeLegend, knobAngle, moduleMarkup, wireMiddle, wirePath, KNOBS, type Knob } from "./view.ts";
 
 const TICK = 50;
 /** The voltages that are used most often. */
@@ -228,10 +228,10 @@ function live() {
       element.classList.toggle("on", !!on);
     }
     if (module.type === "scope") {
-      const { timebase, vdiv1, vdiv2 } = module.settings;
-      element.querySelector(".legend")!.textContent = `${formatSeconds(Number(timebase))}/div · CH1 ${vdiv1} V · CH2 ${vdiv2} V`;
+      element.querySelector(".legend")!.innerHTML = scopeLegend(module.settings);
       element.querySelectorAll(".trace").forEach((line, i) => {
-        line.setAttribute("points", tracePoints(s?.trace?.[i] ?? [], Number(module.settings[`vdiv${i + 1}`])));
+        const shown = module.settings[`on${i + 1}`] ? s?.trace?.[i] ?? [] : [];
+        line.setAttribute("points", tracePoints(shown, Number(module.settings[`vdiv${i + 1}`])));
       });
     }
   }
@@ -587,6 +587,12 @@ svg.addEventListener("pointerdown", (event) => {
   drop();
   const power = target.closest<SVGElement>("[data-power]")?.dataset.power;
   if (power) return set(power, "on", !board.modules.find((m) => m.id === power)!.settings.on);
+  const channel = target.closest<SVGElement>("[data-channel]")?.dataset.channel;
+  if (channel) {
+    const [scope, key] = channel.split(" ");
+    selected = { module: scope };
+    return set(scope, key, !board.modules.find((m) => m.id === scope)!.settings[key]);
+  }
   const toggle = target.closest<SVGElement>("[data-toggle]")?.dataset.toggle;
   if (toggle) {
     selected = { module: toggle };

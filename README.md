@@ -42,7 +42,7 @@ Open `dist/Circuits.html` in a browser. The board starts with a supply and a bre
 | Chips | **+ 555**, **+ Gates**, **+ Inverters**, **+ Op-amp**, **+ 4017**, **+ 4026**, **+ 7-Segment**: plug them across the trough. Select one for its pins with their voltages; pointing at a pin name explains it |
 | Samples | **Samples…**, the footer says what to try |
 | Switch, button | Click the switch, hold the red cap of the button |
-| Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, set volts per division in the panel |
+| Oscilloscope | Wire CH1, CH2 and GND, turn the time knob, click CH1 or CH2 to switch a channel off and on, set volts per division in the panel |
 | Generator | Choose the wave and Hz, kHz or MHz on its face, turn frequency and amplitude. Fast signals slow the time down |
 | Time | **Pause**, **Step**, **Real time** or slow motion |
 | Save, load | **Save** or `Cmd/Ctrl+S`, **Load** (JSON files) |

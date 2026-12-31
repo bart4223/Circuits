@@ -191,7 +191,8 @@ export const SCOPE: ModuleType = {
   width: 12,
   height: 12,
   pins: [{ name: "ch1", x: 2, y: 12 }, { name: "ch2", x: 6, y: 12 }, { name: "gnd", x: 10, y: 12 }],
-  settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2, size: 1 },
+  // on1, on2: whether a channel is shown; its input stays connected either way
+  settings: { timebase: 0.02, vdiv1: 2, vdiv2: 2, on1: true, on2: true, size: 1 },
   elements: ([a, b, gnd]) => [
     { kind: "resistor", a, b: gnd, ohms: METER.inputOhms },
     { kind: "resistor", a: b, b: gnd, ohms: METER.inputOhms },

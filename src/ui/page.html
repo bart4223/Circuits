@@ -107,6 +107,12 @@
   .tube { fill:#10231c; stroke:#000; } #board .legend { fill:#9fc7b2; font-size:10px; }
   .graticule { fill:none; stroke:#2f5244; stroke-width:1; } .zero { stroke:#7fa894; stroke-width:1; }
   .trace { fill:none; stroke-width:2; stroke-linejoin:round; pointer-events:none; } .trace.one { stroke:#ffd21f; } .trace.two { stroke:#45d5ff; }
+  .legend .one { fill:#ffd21f; } .legend .two { fill:#45d5ff; }
+  .channel-switch { cursor:pointer; } .channel-switch rect { stroke-width:1.5; }
+  .channel-switch.one rect, .pin.channel.one:not(.off):not(:hover):not(.from) { fill:#ffd21f; }
+  .channel-switch.two rect, .pin.channel.two:not(.off):not(:hover):not(.from) { fill:#45d5ff; }
+  #board .channel-switch .sign { fill:#1c1c1e; }
+  .channel-switch.off rect { fill:transparent; stroke:var(--ink); opacity:.45; } #board .channel-switch.off .sign { fill:var(--ink); opacity:.45; }
   .symbol { fill:none; stroke:var(--muted); stroke-width:2; stroke-linejoin:round; pointer-events:none; }
   .no-symbols .symbol { display:none; }
   .burn { stroke:#111; stroke-width:5; stroke-linecap:round; display:none; pointer-events:none; }
@@ -244,7 +250,7 @@
       <dt>switch</dt><dd>pins <code>a</code>, <code>b</code> · <code>closed</code></dd>
       <dt>button</dt><dd>pins <code>a</code>, <code>b</code>, closed while held</dd>
       <dt>generator</dt><dd>pins <code>out</code>, <code>gnd</code> · <code>wave</code> square, sine, triangle, <code>hz</code> 0.1 to 10000000, <code>amplitude</code>, <code>offset</code>, <code>on</code>, <code>swapped</code>, <code>left</code></dd>
-      <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 1e-7 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division</dd>
+      <dt>scope</dt><dd>pins <code>ch1</code>, <code>ch2</code>, <code>gnd</code> · <code>timebase</code> 1e-7 to 1 s per division, <code>vdiv1</code>, <code>vdiv2</code> volts per division, <code>on1</code>, <code>on2</code> show a channel</dd>
       <dt>led</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>color</code> red, yellow, green, blue, white · <code>reverseVolts</code> 1 to 100</dd>
       <dt>ldr</dt><dd>pins <code>a</code>, <code>b</code> · <code>light</code> 0 (dark, 1 MΩ) to 100 (bright, 200 Ω), <code>watts</code></dd>
       <dt>diode</dt><dd>pins <code>anode</code>, <code>cathode</code> · <code>reverseVolts</code> 1 to 100</dd>

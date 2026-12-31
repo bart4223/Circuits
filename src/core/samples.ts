@@ -354,19 +354,21 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: "timer", name: "555 blinker",
-    hint: "The capacitor charges through Charge and Timing and discharges through Timing. Try 1 µF, or select the chip for its pins.",
+    hint: "Turn Speed: the capacitor charges through Charge and Speed and discharges through Speed. The scope shows its voltage (CH1) and the output (CH2).",
     board: board(
       [
         named(fiveVolts, "Power"), breadboard, chip("u1", "timer", 10),
-        named(plug("r1", "resistor", "c", 2, { ohms: 10000 }), "Charge"), named(plug("r2", "resistor", "c", 14, { ohms: 47000 }), "Timing"),
+        named(plug("r1", "resistor", "c", 2, { ohms: 10000 }), "Charge"), named(plug("p1", "pot", "d", 14, { ohms: 100000 }), "Speed"),
         named(plug("c1", "capacitor", "c", 20, { farads: 1e-5 }), "C"),
         named(plug("d1", "led", "d", 24), "Lamp"), named(plug("r3", "resistor", "c", 26, { ohms: 330 }), "Protect"),
+        part("osc1", "scope", breadboard.x + 33, breadboard.y - 1, { timebase: 0.2, vdiv1: 2, vdiv2: 2 }),
       ],
       [
         ...RAILS, ...BOTTOM_RAILS, ["bb1.tp10", "bb1.a10", "red"], ["bb1.j10", "bb1.bn10", "blue"], ["bb1.j13", "bb1.bp13", "red"],
         ["bb1.tp2", "bb1.a2", "red"], ["bb1.a6", "bb1.a11", "orange"], ["bb1.b11", "bb1.a14", "orange", [0, -3]],
-        ["bb1.a18", "bb1.a12", "violet", [0, -2]], ["bb1.b12", "bb1.a20", "violet", [0, -2.5]], ["bb1.a22", "bb1.tn22", "blue"],
+        ["bb1.a16", "bb1.a12", "violet", [0, -2]], ["bb1.b18", "bb1.b16", "violet", [0, -1]], ["bb1.b12", "bb1.a20", "violet", [0, -2.5]], ["bb1.a22", "bb1.tn22", "blue"],
         ["bb1.j11", "bb1.b12", "yellow", [-4.5, 0]], ["bb1.j12", "bb1.a24", "green"], ["bb1.a30", "bb1.tn30", "blue"],
+        ["osc1.ch1", "bb1.e20", "yellow", [0, 3]], ["osc1.ch2", "bb1.e24", "green", [0, 2]], ["osc1.gnd", "bb1.tn27", "black"],
       ],
     ),
   },

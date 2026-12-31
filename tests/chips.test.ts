@@ -37,7 +37,20 @@ test("the 555 blinks in the time its resistors and capacitor give", () => {
     lit = now;
   }
   assert.ok(edges.length >= 3, `${edges}`);
-  near(edges[2] - edges[1], Math.LN2 * (10000 + 2 * 47000) * 1e-5, 0.03);
+  near(edges[2] - edges[1], Math.LN2 * (10000 + 2 * 50000) * 1e-5, 0.03);
+  // the knob changes how often the output switches
+  const switches = (position: number) => {
+    simulation.set("p1", "position", position);
+    let count = 0, high = false;
+    for (let i = 0; i < 300; i++) {
+      const now = run(simulation, 0.01).modules.u1.volts[2] > 2.5;
+      if (now !== high) count++;
+      high = now;
+    }
+    return count;
+  };
+  const [one, other] = [switches(10), switches(90)];
+  assert.ok(Math.max(one, other) > 3 * Math.min(one, other), `${one} and ${other}`);
   assert.deepEqual(Object.values(simulation.state().modules).filter((m) => m.broken), []);
 });
 

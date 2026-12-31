@@ -82,6 +82,12 @@ function knob(key: Knob, value: number, x: number, y: number): string {
 /** Where 0 V lies on the screen of a scope: two divisions below the middle, most signals are positive. */
 const ZERO = 148;
 
+/** The channels of the scope, each with the colour of its trace on the socket and its names. */
+const CHANNELS: Record<string, string> = { ch1: "one", ch2: "two" };
+
+export const scopeLegend = ({ timebase, vdiv1, vdiv2, on1, on2 }: BoardModule["settings"]) =>
+  `${formatSeconds(Number(timebase))}/div · <tspan class="one">CH1 ${on1 ? `${vdiv1} V` : "off"}</tspan> · <tspan class="two">CH2 ${on2 ? `${vdiv2} V` : "off"}</tspan>`;
+
 /** The trace of one channel as points of a line, cut off at the edges of the screen. */
 export const tracePoints = (values: number[], vdiv: number) =>
   values.map((v, i) => `${20 + i},${Math.min(188, Math.max(28, ZERO - (v / vdiv) * 20)).toFixed(1)}`).join(" ");
@@ -242,8 +248,13 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     const sideways = Math.abs(x - w0 / 2) > Math.abs(y - h0 / 2);
     const sx = inward ? (module.type === "scope" ? x : x + Math.sign(w0 / 2 - x) * (module.type === "generator" ? 16 : 14)) : sideways ? x : x + 13;
     const sy = inward ? (module.type === "generator" ? y + (pin.name === "gnd" ? 15 : -12) : y + Math.sign(h0 / 2 - y) * (module.type === "battery" ? 22 : 14)) : sideways ? y - 10 : y;
-    if (sign) signs += `<text class="sign" x="${sx}" y="${sy + 4}">${sign}</text>`;
-    return `<circle class="pin" data-pin="${module.id}.${pin.name}" cx="${px}" cy="${py}" r="6"><title>${module.id}.${pin.name}</title></circle>`;
+    const channel = CHANNELS[pin.name];
+    const key = pin.name === "ch1" ? "on1" : "on2";
+    const state = channel ? `${channel}${module.settings[key] ? "" : " off"}` : "";
+    // the name of a channel is also its switch
+    if (channel) signs += `<g class="channel-switch ${state}" data-channel="${module.id} ${key}"><rect x="${sx - 17}" y="${sy - 7}" width="34" height="15" rx="4"/><text class="sign" x="${sx}" y="${sy + 4}">${sign}</text><title>Channel ${sign!.slice(2)} on or off</title></g>`;
+    else if (sign) signs += `<text class="sign" x="${sx}" y="${sy + 4}">${sign}</text>`;
+    return `<circle class="pin${channel ? ` channel ${state}` : ""}" data-pin="${module.id}.${pin.name}" cx="${px}" cy="${py}" r="6"><title>${module.id}.${pin.name}</title></circle>`;
   }).join("");
 
   let face = "";
@@ -287,13 +298,13 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
       <g class="power" data-power="${module.id}" transform="translate(${c} 166)"><circle r="10"/><path d="M0 -5 V0 M-3.5 -3 A5 5 0 1 0 3.5 -3"/><title>Generator on or off</title></g>`;
   }
   if (module.type === "scope") {
-    const { timebase, vdiv1, vdiv2 } = module.settings;
+    const { timebase } = module.settings;
     const lines = Array.from({ length: 9 }, (_, i) => `M${40 + i * 20} 28 v160`).join("") + Array.from({ length: 7 }, (_, i) => `M20 ${48 + i * 20} h200`).join("");
     face = `<text x="120" y="19">Oscilloscope</text><rect class="tube" x="20" y="28" width="200" height="160" rx="3"/>
       <path class="graticule" d="${lines}"/><path class="zero" d="M20 ${ZERO} h200"/>
       <polyline class="trace one"/><polyline class="trace two"/>
       ${knob("timebase", Number(timebase), 120, 205)}<text class="print" x="156" y="209">Time/div</text>
-      <text class="legend" x="120" y="41">${formatSeconds(Number(timebase))}/div · CH1 ${vdiv1} V · CH2 ${vdiv2} V</text>`;
+      <text class="legend" x="120" y="41">${scopeLegend(module.settings)}</text>`;
   }
   if (module.type === "meter") {
     const buttons = [["volts", "V"], ["amps", "A"], ["ohms", "Ω"]].map(([mode, sign], i) =>
