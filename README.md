@@ -7,7 +7,7 @@ Every part is a module on the board, from a single resistor or LED to ICs and wh
 such as a power supply or an oscilloscope. Wires connect their pins, and the circuit runs.
 Parts behave like real ones: overload one and it burns out.
 
-**Status:** Phases 0–12 done, phase 13 (wiki) in test. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–13 done. See [ToDo.md](ToDo.md).
 The [wiki](https://github.com/bart4223/Circuits/wiki) shows every phase as a short film.
 
 ## Quick start
@@ -91,12 +91,12 @@ Too much current burns a part out. Before that a blinking **!** and a line in th
 **Replace** in its inspector brings a new one, so does **Undo**.
 
 ### Look and sound
-- **Colours:** LEDs, 7-segment display, supply, battery, breadboard, generator, potentiometer, scope and its
+- **Colours:** LEDs, 7-segment display, supply, battery, multimeter, breadboard, generator, potentiometer, scope and its
   two channels, buzzer, speaker, motor, switch, button and wires have fixed colours and a colour wheel.
   An LED of its own colour has the voltage of the usual LED closest in hue
 - **Schematic:** the view at the bottom right draws the circuit diagram by itself, plus above, 0 V below.
   Click a part to select it, drag its top left corner to resize it, **⤢** fills the whole board, double click
-  shows all of it again
+  shows all of it again. Parts have the colour they have on the board, the scope probes that of their channel
 - **Boxes:** **Symbols**, **Schematic**, **Modern look**, **Dark**, **Current** and **Sound**
 
 ### Console

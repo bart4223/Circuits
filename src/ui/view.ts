@@ -380,7 +380,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
   const own = isHex(chosen) ? chosen : undefined;
   const light = lights ? ` ${own ? "own" : chosen}`
     : "paint" in type.settings ? ` ${module.type === "button" ? "cap" : "paint"}-${own ? "own" : chosen}` : "";
-  const shade = ["scope", "supply", "battery", "generator"].includes(module.type) ? printShade(chosen) : "";
+  const shade = ["scope", "supply", "battery", "generator", "meter"].includes(module.type) ? printShade(chosen) : "";
   const vars = !own ? [] : lights ? [`--lens:${own}`, `--rim:color-mix(in srgb, ${own} 55%, #000)`] : [`--paint:${own}`];
   // the colour of a channel goes to its trace, socket, switch and legend, with a sign that can be read on it
   if (module.type === "scope") for (const n of [1, 2]) {

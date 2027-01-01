@@ -91,7 +91,7 @@ export const MULTIMETER: ModuleType = {
   width: 6,
   height: 8,
   pins: [{ name: "v", x: 5, y: 8 }, { name: "com", x: 1, y: 8 }],
-  settings: { mode: "volts", swapped: false, size: 1 },
+  settings: { mode: "volts", paint: "grey", swapped: false, size: 1 },
   elements: ([a, b], s) => {
     // to measure a resistance it drives a small current through it
     if (s.mode === "ohms") return [{ kind: "source", plus: a, minus: b, volts: METER.testVolts, ohms: METER.testOhms }];

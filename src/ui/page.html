@@ -189,6 +189,8 @@
   .module.bright .symbol, .module.bright .channel-switch.off rect { stroke:#1c1c1e; }
   #board .module.shade.limited > g > text.display.second { fill:#ffd21f; }
   .module.shade .symbol, .module.shade .channel-switch.off rect { stroke:#fff; }
+  /* the screen of a multimeter stays light, so its reading stays dark on every case */
+  #board .module.shade > g:not(.caution) > .screen + text.display, #board .module.bright > g:not(.caution) > .screen + text.display { fill:#1c2416; }
   .shaft-plate { fill:#c9ccd4; stroke:#777; stroke-width:1.5; } .rotor path { stroke:#555; stroke-width:5; stroke-linecap:round; } .rotor circle { fill:#d9342b; } .shaft { fill:#777; stroke:#333; }
   .caution { display:none; pointer-events:none; } .module.overloaded .caution { display:inline; animation:blink 1s steps(2, start) infinite; }
   .caution path { fill:#ffb02e; stroke:#7a4a00; stroke-width:1.5; stroke-linejoin:round; } #board .caution text { fill:#000; font-size:11px; font-weight:800; }
@@ -231,6 +233,8 @@
   #schematic .part { cursor:pointer; }
   #schematic .part rect { fill:transparent; stroke:none; }
   #schematic .probe { fill:var(--panel); stroke:var(--ink); stroke-width:1.6; }
+  /* the colour of the part on the board, a little towards the ink so that black and white stay visible */
+  #schematic .part.coloured path, #schematic .part.coloured .probe { stroke:color-mix(in srgb, var(--part) 70%, var(--ink)); stroke-width:2.2; }
   #schematic .part.selected rect { fill:var(--accent); fill-opacity:.15; }
   #schematic .part.selected path, #schematic .part.selected .probe { stroke:var(--accent); }
   #schematic .part.broken path { stroke:var(--warn); stroke-dasharray:3 3; }

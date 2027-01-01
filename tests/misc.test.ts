@@ -124,3 +124,7 @@ test("the scale knobs of the scope step through the volts per division, larger c
   assert.equal(KNOBS.vdiv1.fromTurn(1), 0.5);
   assert.equal(KNOBS.vdiv2.fromTurn(KNOBS.vdiv2.toTurn(2)), 2);
 });
+
+test("the multimeter can be coloured too", () => {
+  assert.equal(CATALOG.meter.settings.paint, "grey");
+});
