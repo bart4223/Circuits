@@ -7,7 +7,8 @@ Every part is a module on the board, from a single resistor or LED to ICs and wh
 such as a power supply or an oscilloscope. Wires connect their pins, and the circuit runs.
 Parts behave like real ones: overload one and it burns out.
 
-**Status:** Phases 0–12 done. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–12 done, phase 13 (wiki) in test. See [ToDo.md](ToDo.md).
+The [wiki](https://github.com/bart4223/Circuits/wiki) shows every phase as a short film.
 
 ## Quick start
 1. Open `dist/Circuits.html` in a browser. It is a single file and needs no server.
@@ -195,7 +196,8 @@ src/worker    Web Worker: advances the simulation in time
 src/ui        board, modules, wires, instruments, console
 dist/Circuits.html   single file built with esbuild
 samples/      circuit files to load
-images/       the app icon
+images/       the app icon and the pictures of the wiki
+tools/        make_gifs.py, records the wiki pictures from the app (npm run gifs)
 tests/        core tests
 ```
 TypeScript throughout. The UI sends changes (add module, wire, set value) to the worker, the worker sends

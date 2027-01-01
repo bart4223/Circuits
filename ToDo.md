@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–12 done
+# Circuits – ToDo (Bart4223) · Phases 0–12 done, phase 13 in test
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -155,9 +155,9 @@ Question: do plugging and wiring work together?
 - [x] Knobs for the volts per division of CH1 and CH2 on the scope
 - [x] Test in the Mac app
 
-## Phase 13 – Wiki  (open)
-- [ ] One short GIF per phase, GitHub wiki
-- [ ] `tools/make_gifs.py` kept in the project
+## Phase 13 – Wiki  (in test)
+- [x] One short GIF per phase, GitHub wiki
+- [x] `tools/make_gifs.py` kept in the project
 
 ## Ideas for later
 - Own modules built from a circuit (a module made of modules)
