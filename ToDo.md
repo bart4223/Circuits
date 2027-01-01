@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–13 done
+# Circuits – ToDo (Bart4223) · Phases 0–13 done, 14–17 planned
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -159,7 +159,37 @@ Question: do plugging and wiring work together?
 - [x] One short GIF per phase, GitHub wiki
 - [x] `tools/make_gifs.py` kept in the project
 
+## Phase 14 – DIP switch  (open)
+- [ ] DIP switch with 4 or 8 positions, plugs across the trough of the breadboard, each switch clicked on its own
+- [ ] Colour of the case, label, schematic symbol with one contact per position
+- [ ] Console: set a single position
+- [ ] Sample: four switches light four LEDs, with pull-down resistors
+- Done when: the sample works and a position survives save and load.
+
+## Phase 15 – Analog switch 74HC4066  (open)
+- [ ] Four switches in a DIP14, each closed by its control input, signals pass in both directions
+- [ ] On resistance that depends on the supply, almost open when off
+- [ ] Supply 2 to 10 V, burns with too much voltage or current through a switch
+- [ ] Pin help, colour, block in the schematic
+- [ ] Sample: the DIP switch chooses which resistors set the pitch of a 555
+- Done when: a sine passes a closed switch unchanged on the scope and is gone when it is open.
+
+## Phase 16 – Shift register 74HC595 and LED bar  (open)
+- [ ] DIP16 with SER, SRCLK, RCLK, SRCLR and OE; QH' to chain a second one
+- [ ] Shift register and output register are separate: the outputs change only with RCLK
+- [ ] Supply 2 to 6 V, limits per output (35 mA) and for the whole chip (70 mA)
+- [ ] Inspector shows the bits in both registers
+- [ ] LED bar with 8 or 10 segments, one anode and one cathode per segment, plugs in across the trough
+- [ ] Colour of the LED bar, each segment burns out on its own like a single LED, block in the schematic
+- [ ] Sample: fill the LED bar by hand with buttons for data, clock and latch
+- [ ] Sample: running pattern from the generator, two chips in a chain
+- Done when: a byte shifted in by hand appears on the LED bar with the latch, and passes on to the second chip.
+
+## Phase 17 – Wiki update  (open)
+- [ ] One short GIF each for phases 14 to 16, wiki text extended
+- [ ] `tools/make_gifs.py` extended, pictures numbered without a gap
+- Done when: the wiki shows the three new phases.
+
 ## Ideas for later
 - Own modules built from a circuit (a module made of modules)
-- Schematic view of the whole circuit
 - Microcontroller module
