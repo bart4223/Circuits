@@ -91,7 +91,7 @@ Too much current burns a part out. Before that a blinking **!** and a line in th
 **Replace** in its inspector brings a new one, so does **Undo**.
 
 ### Look and sound
-- **Colours:** LEDs, 7-segment display, supply, battery, multimeter, breadboard, generator, potentiometer, scope and its
+- **Colours:** LEDs, 7-segment display, ICs, supply, battery, multimeter, breadboard, generator, potentiometer, scope and its
   two channels, buzzer, speaker, motor, switch, button and wires have fixed colours and a colour wheel.
   An LED of its own colour has the voltage of the usual LED closest in hue
 - **Schematic:** the view at the bottom right draws the circuit diagram by itself, plus above, 0 V below.

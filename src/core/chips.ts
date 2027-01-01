@@ -79,7 +79,11 @@ export interface Chip extends ModuleType {
 }
 
 const chip = (type: string, title: string, help: string, pins: ChipPin[], rest: Omit<ModuleType, "type" | "width" | "height" | "pins" | "pluggable" | "settings"> & { settings?: ModuleType["settings"] }): Chip =>
-  ({ type, ...dip(pins), pluggable: true, settings: {}, ...rest, chip: { title, help, pins } });
+  ({
+    type, ...dip(pins), pluggable: true, ...rest, chip: { title, help, pins },
+    // the package can be painted, grey is the usual one; the display chooses the colour of its light instead
+    settings: { ...(type !== "display" && { paint: "grey" }), ...rest.settings },
+  });
 
 const TIMER_PINS = pinout(`
   gnd GND 0 V

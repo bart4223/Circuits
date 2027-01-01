@@ -87,8 +87,13 @@
   .module.broken .seg { display:none; }
   .diode { fill:#2b2b30; stroke:#000; } .band { fill:#c8ccd4; }
   .package { fill:#33363d; stroke:#111; stroke-width:1.5; stroke-linejoin:round; } #board .kind { fill:#fff; font-size:9px; font-weight:700; }
+  /* painted chips: a grey one is the usual package, a light one gets dark print */
+  .module.paint-red .package { fill:#a8342a; } .module.paint-orange .package { fill:#e58a1f; } .module.paint-yellow .package { fill:#e8bd3c; }
+  .module.paint-green .package { fill:#256b3a; } .module.paint-blue .package { fill:#24569f; } .module.paint-black .package { fill:#101114; }
+  .module.paint-own .package { fill:var(--paint); }
+  #board .module.shade .kind.pin-name { fill:#fff; } #board .module.bright .kind { fill:#1c1c1e; } .module.bright .notch { stroke:#1c1c1e; }
   .sensor { fill:#e9d9a8; stroke:#8a6d3b; stroke-width:1.5; } .meander { fill:none; stroke:#c0392b; stroke-width:2; }
-  .module.broken .diode, .module.broken .package, .module.broken .sensor { fill:#4a3a2a; }
+  .module.broken .diode, .module.broken.module .package, .module.broken .sensor { fill:#4a3a2a; }
   .leg { stroke:#999; stroke-width:4; stroke-linecap:round; }
   .case { fill:var(--case); stroke:var(--line); stroke-width:2; }
   .earth { fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round; }
@@ -235,6 +240,8 @@
   #schematic .probe { fill:var(--panel); stroke:var(--ink); stroke-width:1.6; }
   /* the colour of the part on the board, a little towards the ink so that black and white stay visible */
   #schematic .part.coloured path, #schematic .part.coloured .probe { stroke:color-mix(in srgb, var(--part) 70%, var(--ink)); stroke-width:2.2; }
+  /* the block of a chip is also filled, thin enough for its names to stay readable */
+  #schematic .part.coloured:has(.chip-name) > path { fill:color-mix(in srgb, var(--part) 30%, transparent); }
   #schematic .part.selected rect { fill:var(--accent); fill-opacity:.15; }
   #schematic .part.selected path, #schematic .part.selected .probe { stroke:var(--accent); }
   #schematic .part.broken path { stroke:var(--warn); stroke-dasharray:3 3; }

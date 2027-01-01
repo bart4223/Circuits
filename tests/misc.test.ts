@@ -128,3 +128,9 @@ test("the scale knobs of the scope step through the volts per division, larger c
 test("the multimeter can be coloured too", () => {
   assert.equal(CATALOG.meter.settings.paint, "grey");
 });
+
+test("ICs can be painted, the display keeps its own colour of light", () => {
+  for (const type of ["timer", "gate", "inverter", "opamp", "amp", "ring", "counter"]) assert.equal(CATALOG[type].settings.paint, "grey", type);
+  assert.equal(CATALOG.gate.settings.kind, "00");
+  assert.equal(CATALOG.display.settings.paint, undefined);
+});
