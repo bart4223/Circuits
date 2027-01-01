@@ -97,6 +97,18 @@ class Scene:
                 return
         raise RuntimeError(f"cannot select {module}")
 
+    def paint(self, module, colour):
+        """A part that is plugged in or small is grabbed by its body, a case beside its controls."""
+        hit = self.page.locator(f'.module[data-id="{module}"] .case')
+        if hit.count():
+            box = hit.bounding_box()
+            self.page.mouse.click(box["x"] + box["width"] - 5, box["y"] + box["height"] / 2)
+        else:
+            self.click(f'.module[data-id="{module}"] .hit')
+        time.sleep(0.2)
+        self.page.click(f'[data-paint="{colour}"]')
+        self.film(0.4)
+
     def unselect(self):
         box = self.page.locator("#board").bounding_box()
         self.page.mouse.click(box["x"] + 8, box["y"] + box["height"] - 8)
@@ -249,6 +261,11 @@ def bench(s):
     s.turn("psu1", "volts", 80, 14)
     s.film(1)
     s.turn("psu1", "volts", -110, 18)
+    s.film(0.8)
+    meters = s.page.eval_on_selector_all(".module:has(.mode)", "all => all.map(m => m.dataset.id)")
+    for meter, colour in zip(meters, ("red", "yellow", "green", "blue")):
+        s.paint(meter, colour)
+    s.unselect()
     s.film(1.2)
 
 
@@ -286,7 +303,14 @@ def chips(s):
     s.film(1.5)
     s.click('.module[data-id="seg1"] .hit')
     s.click('[data-light="green"]')
+    s.film(1.5)
+    s.paint("u1", "blue")
+    s.unselect()
+    s.plan(True)
+    s.press("#enlarge")
     s.film(2.5)
+    s.press("#enlarge")
+    s.plan(False)
 
 
 def console(s):
@@ -347,7 +371,16 @@ def misc(s):
     s.unselect()
     s.turn("osc1", "vdiv1", 70, 8)
     s.turn("osc1", "vdiv2", -70, 8)
-    s.film(2.4)
+    s.film(1)
+    s.paint("u1", "red")
+    s.paint("u2", "orange")
+    s.unselect()
+    s.plan(True)
+    s.press("#enlarge")
+    s.film(3)
+    s.press("#enlarge")
+    s.plan(False)
+    s.film(0.8)
 
 
 # by phase, starting with 1
@@ -373,7 +406,12 @@ def title_picture(browser):
     context, page, errors = open_app(browser, 1280, 800)
     scene = Scene(page)
     scene.plan(True)
-    scene.load(ROOT / "samples" / "Sequencer.json")
+    sequencer = json.loads((ROOT / "samples" / "Sequencer.json").read_text())
+    for module in sequencer["modules"]:
+        colour = {"u1": "red", "u2": "orange", "bb2": "blue", "psu1": "yellow", "gen1": "green", "sp1": "red"}.get(module["id"])
+        if colour:
+            module.setdefault("settings", {})["paint"] = colour
+    scene.load(sequencer)
     page.mouse.move(640, 500)
     page.mouse.wheel(-120, 0)  # into the middle, beside the schematic
     time.sleep(1.5)
