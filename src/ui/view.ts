@@ -8,7 +8,7 @@ import { colorRings } from "../core/colorcode.ts";
 /** Pixels per grid unit at zoom 1. */
 export const UNIT = 20;
 
-export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", dip4: "DIP switch 4", dip8: "DIP switch 8", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", timer: "555 timer", gate: "Logic gates", inverter: "Inverters", opamp: "Op-amp", ring: "Decade counter 4017", counter: "Counter 4026", display: "7-segment display", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard", lamp: "Lamp", buzzer: "Buzzer", motor: "Motor", speaker: "Speaker", amp: "Amplifier LM386", analog: "Analog switch 4066" };
+export const NAMES: Record<string, string> = { resistor: "Resistor", pot: "Potentiometer", capacitor: "Capacitor", switch: "Switch", dip4: "DIP switch 4", dip8: "DIP switch 8", button: "Push button", generator: "Generator", scope: "Oscilloscope", led: "LED", diode: "Diode", npn: "NPN transistor", pnp: "PNP transistor", ldr: "Light sensor (LDR)", timer: "555 timer", gate: "Logic gates", inverter: "Inverters", opamp: "Op-amp", ring: "Decade counter 4017", counter: "Counter 4026", display: "7-segment display", supply: "Supply", battery: "Battery", meter: "Multimeter", ground: "Ground", breadboard: "Breadboard", lamp: "Lamp", buzzer: "Buzzer", motor: "Motor", speaker: "Speaker", amp: "Amplifier LM386", analog: "Analog switch 4066", shift: "Shift register 74HC595", bar8: "LED bar 8", bar10: "LED bar 10" };
 
 export const formatOhms = (value: number) =>
   value >= 1e6 ? `${value / 1e6} MΩ` : value >= 1000 ? `${value / 1000} kΩ` : `${value} Ω`;
@@ -152,10 +152,23 @@ function dipArtwork(module: BoardModule): string {
   return `<path class="leg" d="${legs}"/><rect class="package" x="-9" y="8" width="${w + 18}" height="44" rx="3"/>${levers}`;
 }
 
+/** A DIP package with a bar of light for every segment. */
+function barArtwork(module: BoardModule): string {
+  const type = CATALOG[module.type];
+  const w = type.width * UNIT;
+  const legs = type.pins.map((p) => `M${p.x * UNIT} ${p.y ? 60 : 0} V${p.y ? 50 : 10}`).join(" ");
+  const segments = Array.from({ length: type.segments! }, (_, i) => {
+    const x = i * UNIT - 5;
+    return `<g class="cell"><rect class="dark" x="${x}" y="13" width="10" height="34" rx="2"/><rect class="light" x="${x}" y="13" width="10" height="34" rx="2"/><path class="cross" d="M${x + 1} 24 l8 12 m0 -12 l-8 12"/></g>`;
+  }).join("");
+  return `<path class="leg" d="${legs}"/><rect class="package" x="-9" y="8" width="${w + 18}" height="44" rx="3"/>${segments}`;
+}
+
 /** The drawing of a module without rotation, with its top left corner at 0, 0. */
 function artwork(module: BoardModule): string {
   if (CATALOG[module.type].chip) return packageArtwork(module);
   if (CATALOG[module.type].contacts) return dipArtwork(module);
+  if (CATALOG[module.type].segments) return barArtwork(module);
   if (module.type === "resistor") {
     const rings = colorRings(Number(module.settings.ohms))
       .map((color, i) => `<rect class="ring ${color}" x="${[24, 33, 42, 54][i]}" y="9" width="5" height="22"/>`)
@@ -261,7 +274,7 @@ function body(module: BoardModule): string {
   });
   const [a, b] = points;
   // a package is grabbed between its two rows of pins
-  if (CATALOG[module.type].chip || CATALOG[module.type].contacts) {
+  if (CATALOG[module.type].chip || CATALOG[module.type].contacts || CATALOG[module.type].segments) {
     const { width, height } = sizeOf(module);
     const along = module.rotation % 2;
     return `<rect class="hit" x="${along ? 9 : -9}" y="${along ? -9 : 9}" width="${width * UNIT + (along ? -18 : 18)}" height="${height * UNIT + (along ? 18 : -18)}" rx="4"/>`;
@@ -391,12 +404,12 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
 
   const grab = seated ? body(module) : `<rect class="hit" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="8"/>`;
   // a colour of its own goes along as a variable, a light then also needs its own glow
-  const lights = module.type === "led" || module.type === "display";
+  const lights = module.type === "led" || module.type === "display" || !!type.segments;
   const chosen = String(lights ? module.settings.color : module.settings.paint);
   const own = isHex(chosen) ? chosen : undefined;
   const light = lights ? ` ${own ? "own" : chosen}`
     : "paint" in type.settings ? ` ${module.type === "button" ? "cap" : "paint"}-${own ? "own" : chosen}` : "";
-  const shade = type.chip || type.contacts || ["scope", "supply", "battery", "generator", "meter"].includes(module.type) ? printShade(chosen) : "";
+  const shade = type.chip || type.contacts || type.segments || ["scope", "supply", "battery", "generator", "meter"].includes(module.type) ? printShade(chosen) : "";
   const vars = !own ? [] : lights ? [`--lens:${own}`, `--rim:color-mix(in srgb, ${own} 55%, #000)`] : [`--paint:${own}`];
   // the colour of a channel goes to its trace, socket, switch and legend, with a sign that can be read on it
   if (module.type === "scope") for (const n of [1, 2]) {
@@ -411,7 +424,7 @@ export function moduleMarkup(module: BoardModule, seated = false): string {
     <g transform="scale(${k})">
     <g transform="${turn}">${artwork(module)}</g>
     ${face}
-    ${type.chip || type.contacts ? "" : `<path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>`}
+    ${type.chip || type.contacts || type.segments ? "" : `<path class="symbol" transform="${symbol} scale(.75)" d="${SYMBOLS[module.type]}"/>`}
     ${signs}
     </g>
     <path class="burn" d="M${w / 2 - 12} ${h / 2 - 12} l24 24 m0 -24 l-24 24"/>

@@ -388,4 +388,65 @@ export const ANALOG = chip("analog", "74HC4066", "Four switches for signals: eac
   ],
 });
 
-export const CHIPS = [TIMER, GATE, INVERTER, OPAMP, AMP, RING, COUNTER, DISPLAY, ANALOG];
+const SHIFT_PINS = pinout(`
+  qb QB Output B
+  qc QC Output C
+  qd QD Output D
+  qe QE Output E
+  qf QF Output F
+  qg QG Output G
+  qh QH Output H
+  gnd GND 0 V
+  qh2 QH' The last bit of the shift register, to SER of a next chip
+  srclr SRCLR Low empties the shift register, open means high
+  srclk SRCLK The bits move on when it rises
+  rclk RCLK The outputs take the bits when it rises
+  oe OE High switches the outputs QA to QH off
+  ser SER The bit that comes in next
+  qa QA Output A
+  vcc VCC Supply, 2 to 6 V`);
+
+/** QA to QH, then QH', as positions in the pins. */
+const SHIFT_OUTPUTS = [14, 0, 1, 2, 3, 4, 5, 6, 8];
+/** The eight bits of a register from A to H. */
+const bits = (value: number) => Array.from({ length: 8 }, (_, i) => (value >> i) & 1).join("");
+
+export const SHIFT = chip("shift", "74HC595", "Shift register: SRCLK pushes the bit at SER in at A and all others one further, RCLK copies them to the outputs. At most 35 mA per output and 70 mA for the whole chip.", SHIFT_PINS, {
+  elements: (nets) => {
+    const [gnd, vcc] = [nets[7], nets[15]];
+    return [
+      ...SHIFT_OUTPUTS.map((o) => ({ kind: "drive" as const, pin: nets[o], high: vcc, low: gnd, ohms: 50, level: -1 })),
+      { kind: "resistor" as const, a: vcc, b: gnd, ohms: 100000 },
+      { kind: "resistor" as const, a: vcc, b: nets[9], ohms: 100000 },
+    ];
+  },
+  react(volts, memory, _settings, counting) {
+    const supply = volts[15] - volts[7];
+    if (supply < MIN_SUPPLY) {
+      for (const key of Object.keys(memory)) delete memory[key];
+      return SHIFT_OUTPUTS.map(() => -1);
+    }
+    const [ser, srclk, rclk, srclr, oe] = [13, 10, 11, 9, 12].map((i) => read(memory, `in${i}`, volts[i] - volts[7], supply));
+    let shift = memory.shift ?? 0;
+    // the outputs first: with both clocks tied together they are one step behind, as on the real chip
+    if (rclk && memory.rclk === 0 && counting) memory.latch = shift;
+    if (!srclr) shift = 0;
+    else if (srclk && memory.srclk === 0 && counting) shift = ((shift << 1) | ser) & 255;
+    memory.shift = shift;
+    memory.srclk = srclk;
+    memory.rclk = rclk;
+    const latch = memory.latch ?? 0;
+    return [...Array.from({ length: 8 }, (_, i) => (oe ? -1 : (latch >> i) & 1)), shift >> 7];
+  },
+  report: (memory) => ({ rows: [["Shift A→H", bits(memory.shift ?? 0)], ["Output A→H", bits(memory.latch ?? 0)]] }),
+  loads: ({ volts, currents }) => {
+    const outputs = currents.slice(0, 9).map(Math.abs);
+    return [
+      ...supplyLoads(volts[15] - volts[7], 7),
+      { what: "current", ratio: Math.max(...outputs) / 0.035 },
+      { what: "current", ratio: outputs.reduce((a, b) => a + b, 0) / 0.07 },
+    ];
+  },
+});
+
+export const CHIPS = [TIMER, GATE, INVERTER, OPAMP, AMP, RING, COUNTER, DISPLAY, ANALOG, SHIFT];

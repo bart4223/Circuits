@@ -1,8 +1,8 @@
 import { CATALOG } from "./catalog.ts";
 import { Flow } from "./flow.ts";
-import { readingOf, type Load, type Outward } from "./module.ts";
+import { readingOf, type Load, type Outward, type Reading } from "./module.ts";
 import { compile, type Circuit, type Compiled, type Placed } from "./netlist.ts";
-import { Solver, transistorCurrents, type Element } from "./solver.ts";
+import { Solver, transistorCurrents, type Element, type Solution } from "./solver.ts";
 import type { Memory } from "./module.ts";
 
 /** Current from a supply above this counts as a short circuit. */
@@ -24,7 +24,9 @@ export interface ModuleState extends Outward {
   limited?: boolean;
   /** Current of an LED, averaged since the last state: a fast blinking one looks dimmer. */
   average?: number;
-  /** The averaged currents of the segments of a display. */
+  /** Which segments of an LED bar are burnt out. */
+  burnt?: boolean[];
+  /** The averaged currents of the segments of a display or an LED bar. */
   glows?: number[];
   /** What a scope shows: the points of both channels, from the left edge of its screen. */
   trace?: [number[], number[]];
@@ -70,6 +72,27 @@ function screen({ timebase, a, b }: Recording): [number[], number[]] {
   return [a.slice(start, start + POINTS), b.slice(start, start + POINTS)];
 }
 
+/** What heats up and burns out on its own: a module, or one segment of it. */
+interface Unit {
+  key: string;
+  /** Its elements among those of the circuit. */
+  first: number;
+  count: number;
+  read(solution: Solution): Reading;
+}
+
+function unitsOf(part: Placed): Unit[] {
+  const { segments } = CATALOG[part.type];
+  if (!segments) return [{ key: part.id, first: part.first, count: part.count, read: (s) => readingOf(part.nets, part.first, part.count, s) }];
+  return Array.from({ length: segments }, (_, i) => ({
+    key: `${part.id}#${i}`, first: part.first + i, count: 1,
+    read: (s: Solution) => readingOf([part.nets[i], part.nets[segments + i]], part.first + i, 1, s),
+  }));
+}
+
+/** "bar1#2" is read as "bar1 segment 3". */
+const unitName = (key: string) => key.replace(/#(\d+)$/, (_, i) => ` segment ${Number(i) + 1}`);
+
 /** A running circuit: advances in time, heats up overloaded parts and breaks them. */
 export class Simulation {
   private readonly compiled: Compiled;
@@ -97,20 +120,22 @@ export class Simulation {
       this.time = previous.time;
       for (const part of this.compiled.modules) {
         if (!previous.compiled.modules.some((m) => m.id === part.id && m.type === part.type)) continue;
-        const heat = previous.heat.get(part.id);
-        const broken = previous.broken.get(part.id);
         const record = previous.records.get(part.id);
         if (record) this.records.set(part.id, record);
         const memory = previous.memories.get(part.id);
         if (memory) this.memories.set(part.id, memory);
         const old = previous.compiled.modules.find((m) => m.id === part.id)!;
         this.keepCharge(previous.compiled.netlist.elements[old.first], part);
-        if (heat !== undefined) this.heat.set(part.id, heat);
-        const stress = previous.stress.get(part.id);
-        if (stress) this.stress.set(part.id, stress);
-        if (broken === undefined) continue;
-        this.broken.set(part.id, broken);
-        for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;
+        for (const unit of unitsOf(part)) {
+          const heat = previous.heat.get(unit.key);
+          if (heat !== undefined) this.heat.set(unit.key, heat);
+          const stress = previous.stress.get(unit.key);
+          if (stress) this.stress.set(unit.key, stress);
+          const broken = previous.broken.get(unit.key);
+          if (broken === undefined) continue;
+          this.broken.set(unit.key, broken);
+          this.breakElements(unit, true);
+        }
       }
     }
     let pins = 0;
@@ -137,6 +162,8 @@ export class Simulation {
 
   /** Sets the outputs of the chips for the present voltages, true if one of them changed. */
   private react(count: boolean, onlyFirst = false): boolean {
+    // with `onlyFirst` one output changes, but every chip has looked at its inputs before that
+
     let changed = false;
     for (const part of this.compiled.modules) {
       const type = CATALOG[part.type];
@@ -149,11 +176,10 @@ export class Simulation {
         const element = this.compiled.netlist.elements[i];
         if (element.kind !== "drive") continue;
         const level = levels[n++];
-        if (element.level === level) continue;
+        // one at a time, so that two gates that hold each other come to rest
+        if (element.level === level || (onlyFirst && changed)) continue;
         element.level = level;
         changed = true;
-        // one at a time, so that two gates that hold each other come to rest
-        if (onlyFirst) return true;
       }
     }
     return changed;
@@ -229,6 +255,10 @@ export class Simulation {
     }
   }
 
+  private breakElements({ first, count }: Unit, broken: boolean): void {
+    for (let i = first; i < first + count; i++) this.compiled.netlist.elements[i].broken = broken;
+  }
+
   private part(id: string): Placed {
     const part = this.compiled.modules.find((m) => m.id === id);
     if (!part) throw new Error(`unknown module ${id}`);
@@ -241,7 +271,7 @@ export class Simulation {
     part.settings[key] = value;
     const elements = CATALOG[part.type].elements(part.nets, part.settings);
     elements.forEach((element, i) => {
-      element.broken = this.broken.has(id);
+      element.broken = this.broken.has(CATALOG[part.type].segments ? `${id}#${i}` : id);
       const old = this.compiled.netlist.elements[part.first + i];
       this.compiled.netlist.elements[part.first + i] = element;
       if (i === 0) this.keepCharge(old, part);
@@ -257,11 +287,13 @@ export class Simulation {
   /** Puts a new part where a broken one was. */
   replace(id: string): void {
     const part = this.part(id);
-    this.broken.delete(id);
-    this.heat.delete(id);
     this.memories.delete(id);
-    this.stress.delete(id);
-    for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = false;
+    for (const unit of unitsOf(part)) {
+      this.broken.delete(unit.key);
+      this.heat.delete(unit.key);
+      this.stress.delete(unit.key);
+      this.breakElements(unit, false);
+    }
     this.drive();
     this.settle();
   }
@@ -277,20 +309,22 @@ export class Simulation {
       const type = CATALOG[part.type];
       // an instant without a solution says nothing about what a part has to stand
       if (!solution.converged || this.broken.has(part.id)) continue;
-      const reading = readingOf(part.nets, part.first, part.count, solution);
-      type.advance?.(reading, part.settings, this.memory(part.id), seconds);
+      type.advance?.(readingOf(part.nets, part.first, part.count, solution), part.settings, this.memory(part.id), seconds);
       if (!type.loads) continue;
-      const loads = type.loads(reading, part.settings);
-      const worst = loads.reduce((a, b) => (b.ratio > a.ratio ? b : a));
-      const before = this.heat.get(part.id) ?? 0;
-      const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);
-      this.heat.set(part.id, Math.min(1, heat));
-      if (worst.ratio > 1) this.stress.set(part.id, worst);
-      else if (heat === 0) this.stress.delete(part.id);
-      if (heat >= 1) {
-        this.broken.set(part.id, worst.what);
-        for (let i = 0; i < part.count; i++) this.compiled.netlist.elements[part.first + i].broken = true;
-        changed = true;
+      for (const unit of unitsOf(part)) {
+        if (this.broken.has(unit.key)) continue;
+        const loads = type.loads(unit.read(solution), part.settings);
+        const worst = loads.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+        const before = this.heat.get(unit.key) ?? 0;
+        const heat = worst.ratio > 1 ? before + (worst.ratio - 1) * seconds : Math.max(0, before - seconds / COOLING);
+        this.heat.set(unit.key, Math.min(1, heat));
+        if (worst.ratio > 1) this.stress.set(unit.key, worst);
+        else if (heat === 0) this.stress.delete(unit.key);
+        if (heat >= 1) {
+          this.broken.set(unit.key, worst.what);
+          this.breakElements(unit, true);
+          changed = true;
+        }
       }
     }
     for (const part of this.compiled.modules) {
@@ -298,7 +332,7 @@ export class Simulation {
         const sum = this.sums.get(part.id) ?? { amps: 0, steps: 0 };
         this.sums.set(part.id, { amps: sum.amps + solution.currents[part.first], steps: sum.steps + 1 });
       }
-      if (part.type === "display") {
+      if (part.type === "display" || CATALOG[part.type].segments) {
         // the last entry counts the steps
         const sums = this.glows.get(part.id) ?? new Array<number>(part.count + 1).fill(0);
         for (let i = 0; i < part.count; i++) sums[i] += solution.currents[part.first + i];
@@ -356,20 +390,28 @@ export class Simulation {
       const broken = this.broken.has(part.id);
       const outward = type.report?.(this.memory(part.id), part.settings);
       if (outward && broken) Object.assign(outward, { glow: 0, sound: undefined, speed: 0 });
-      const heat = this.heat.get(part.id) ?? 0;
-      // a part that is hardly warm yet is not worth a warning, it may only have been switched on
-      const overload = !broken && heat > 0.02 ? this.stress.get(part.id) : undefined;
-      if (overload) warnings.push(`${part.id} is overloaded (${overload.what}, ${Math.round(overload.ratio * 100)} %) and gets hot`);
+      const units = unitsOf(part);
+      const heat = Math.max(...units.map((u) => this.heat.get(u.key) ?? 0));
+      let overload: Load | undefined;
+      for (const { key } of units) {
+        // a part that is hardly warm yet is not worth a warning, it may only have been switched on
+        if (this.broken.has(key) || (this.heat.get(key) ?? 0) <= 0.02) continue;
+        const load = this.stress.get(key);
+        if (!load) continue;
+        overload = load;
+        warnings.push(`${unitName(key)} is overloaded (${load.what}, ${Math.round(load.ratio * 100)} %) and gets hot`);
+      }
       modules[part.id] = {
         ...outward,
         ...(overload ? { overload } : {}),
         ...(sum ? { average: sum.amps / sum.steps } : {}),
         ...(record ? { trace: screen(record) } : {}),
-        ...(part.type === "display" ? { glows: glow ? glow.slice(0, -1).map((a) => a / glow[part.count]) : reading.currents } : {}),
+        ...(part.type === "display" || type.segments ? { glows: glow ? glow.slice(0, -1).map((a) => a / glow[part.count]) : reading.currents } : {}),
         volts: reading.volts,
         current,
         heat,
         broken: this.broken.get(part.id),
+        ...(type.segments ? { burnt: units.map((u) => this.broken.has(u.key)) } : {}),
         limited: !!solution.limited[part.first] && netlist.elements[part.first]?.kind === "source",
       };
       const source = netlist.elements[part.first];
@@ -382,7 +424,7 @@ export class Simulation {
       else if (limited) warnings.push(`${part.id} limits the current`);
       else if (Math.abs(current) < OPEN_AMPS) warnings.push(`Open circuit: no current from ${part.id}`);
     }
-    for (const [id, what] of this.broken) warnings.push(`${id} burnt out (${what})`);
+    for (const [id, what] of this.broken) warnings.push(`${unitName(id)} burnt out (${what})`);
     return { time: this.time, converged: solution.converged, modules, warnings, wires: this.wireCurrents() };
   }
 }

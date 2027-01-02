@@ -177,6 +177,27 @@ const dipSwitch = (contacts: number): ModuleType => {
 };
 export const DIP_SWITCHES = [dipSwitch(4), dipSwitch(8)];
 
+/** LEDs side by side in one package: "a1" and "k1" are anode and cathode of the first one. */
+const ledBar = (segments: number): ModuleType => {
+  const row = Array.from({ length: segments }, (_, i) => i);
+  return {
+    type: `bar${segments}`,
+    pluggable: true,
+    segments,
+    width: segments - 1,
+    height: 3,
+    pins: [...row.map((i) => ({ name: `a${i + 1}`, x: i, y: 3 })), ...row.map((i) => ({ name: `k${i + 1}`, x: i, y: 0 }))],
+    settings: { color: "red" },
+    elements: (nets, s) => row.map((i) => ({ kind: "diode" as const, anode: nets[i], cathode: nets[segments + i], model: LED_MODELS[ledColor(s.color)] })),
+    // of one segment: its anode, its cathode and its current
+    loads: ({ volts, currents }, s) => [
+      { what: "current", ratio: currents[0] / LED_MODELS[ledColor(s.color)].maxCurrent },
+      { what: "reverse voltage", ratio: (volts[1] - volts[0]) / 5 },
+    ],
+  };
+};
+export const LED_BARS = [ledBar(8), ledBar(10)];
+
 export const WAVES = ["square", "sine", "triangle"];
 
 /** The voltage of a function generator: offset plus or minus its amplitude. */
@@ -310,5 +331,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [...CHIPS, ...DEVICES, RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, ...DIP_SWITCHES, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [...CHIPS, ...DEVICES, RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, ...DIP_SWITCHES, BUTTON, LED, ...LED_BARS, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

@@ -240,6 +240,12 @@ function live() {
       const glow = Math.min(1, Math.sqrt(Math.max(0, s?.average ?? s?.current ?? 0) / RED_LED.maxCurrent));
       element.style.setProperty("--glow", String(glow));
     }
+    if (CATALOG[module.type].segments) {
+      element.querySelectorAll<SVGGElement>(".cell").forEach((cell, i) => {
+        cell.style.setProperty("--glow", String(Math.min(1, Math.sqrt(Math.max(0, s?.glows?.[i] ?? 0) / 0.008))));
+        cell.classList.toggle("burnt", !!s?.burnt?.[i]);
+      });
+    }
     if (module.type === "display") {
       element.querySelectorAll<SVGPathElement>(".seg").forEach((segment, i) => {
         segment.style.opacity = String(Math.min(1, Math.sqrt(Math.max(0, s?.glows?.[i] ?? 0) / 0.008)));
@@ -435,6 +441,10 @@ function inspect() {
       <p class="muted">Rated for ${module.settings.rating} V. From 1 µF it has a plus and a minus side.</p>`;
   }
   if (module.type === "switch") settings = `<label class="row"><input type="checkbox" id="closed"${module.settings.closed ? " checked" : ""}> Closed</label>`;
+  const segments = CATALOG[module.type].segments;
+  if (segments) {
+    settings = `<div class="row">${colors()}</div><p class="muted">${segments} LEDs, each with its own anode and cathode. Like every LED they need their current limited, at most 30 mA each.</p>`;
+  }
   const contacts = CATALOG[module.type].contacts;
   if (contacts) {
     settings = `<div class="row">On ${Array.from({ length: contacts }, (_, i) => `<label><input type="checkbox" data-contact="s${i + 1}"${module.settings[`s${i + 1}`] ? " checked" : ""}>${i + 1}</label>`).join(" ")}</div>
@@ -579,7 +589,12 @@ function readings() {
     if (module.type === "display") rows.push(...SEGMENTS.map((name, i): [string, string] => [`Segment ${name}`, `${((s.glows?.[i] ?? 0) * 1000).toFixed(1)} mA`]));
     // by the numbers on the package, the voltages against 0 V; the help is shown on pointing at a name
     else rows.push(...info.pins.map((pin, i): [string, string] => [`<span title="${pin.help}">${i + 1} ${pin.print}</span>`, `${s.volts[i].toFixed(2)} V`]));
-    rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+    rows.push(...(s.rows ?? []), ["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+  }
+  else if (CATALOG[module.type].segments) {
+    const count = CATALOG[module.type].segments!;
+    for (let i = 0; i < count; i++) rows.push([`Segment ${i + 1}`, s.burnt?.[i] ? "burnt out" : `${((s.glows?.[i] ?? 0) * 1000).toFixed(1)} mA`]);
+    rows.push(["Heat", `${Math.round(s.heat * 100)} %`]);
   }
   else if (CATALOG[module.type].contacts) {
     const count = CATALOG[module.type].contacts!;
@@ -609,7 +624,7 @@ function readings() {
   }
   const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   if (list.innerHTML !== html) list.innerHTML = html;
-  $("replace").hidden = !s.broken;
+  $("replace").hidden = !s.broken && !s.burnt?.some(Boolean);
 }
 
 inspector.addEventListener("click", (event) => {

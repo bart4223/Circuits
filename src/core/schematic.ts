@@ -81,7 +81,7 @@ export function schematic(circuit: Circuit): Diagram {
   };
   const parts = modules.filter((m) => m.type !== "breadboard" && !TAGGED[m.type]).flatMap(single);
   const tagged = modules.filter((m) => TAGGED[m.type]);
-  const isChip = (part: Placed) => !!CATALOG[part.type].chip;
+  const isChip = (part: Placed) => !!(CATALOG[part.type].chip || CATALOG[part.type].segments);
   // only pins that lead somewhere are drawn
   const uses = new Map<number, number>();
   for (const module of [...parts, ...tagged]) {
@@ -158,7 +158,7 @@ export function schematic(circuit: Circuit): Diagram {
         const key = part.type === "display" && name.startsWith("k") ? "k" : name;
         if (seen.has(key) || ((uses.get(net) ?? 0) < 2 && part.nets.filter((n) => n === net).length < 2)) return [];
         seen.add(key);
-        return [{ name: CATALOG[part.type].chip!.pins[i].print, net }];
+        return [{ name: CATALOG[part.type].chip?.pins[i].print ?? CATALOG[part.type].pins[i].name, net }];
       });
       // wide enough for the name in the box, even with few pins wired
       const width = Math.max(3, wired.length) * BLOCK_PIN + 16;

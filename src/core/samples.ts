@@ -114,6 +114,76 @@ function pitchBoard(): Board {
   );
 }
 
+/** A second breadboard below the first one. */
+const lower = part("bb2", "breadboard", breadboard.x, breadboard.y + 21);
+
+/** A 74HC595 with an LED bar and its resistors on a breadboard, powered from the rails. */
+/** `clear` wires SRCLR to plus, without it the input is left to a Reset button. */
+function shiftStage(bb: BoardModule, n: number, color: string, clear: boolean): { modules: BoardModule[]; wires: [string, string, string, Bend?][] } {
+  const columns = Array.from({ length: 8 }, (_, i) => 12 + i);
+  const at = (hole: string) => `${bb.id}.${hole}`;
+  return {
+    modules: [
+      bb,
+      part(`u${n}`, "shift", bb.x + 2, bb.y + 8),
+      part(`bar${n}`, "bar8", bb.x + 12, bb.y + 8, { color }),
+      // standing between the minus rail and row c, one for every cathode
+      ...columns.map((c, i) => part(`r${n}${i + 1}`, "resistor", bb.x + c - 1, bb.y + 2, { ohms: 470 }, 1)),
+    ],
+    wires: [
+      // QA leaves the chip at the top, QB to QH at the bottom
+      [at("a3"), at("g12"), "green"],
+      ...columns.slice(1).map((c, i): [string, string, string] => [at(`j${i + 2}`), at(`j${c}`), "green"]),
+      [at("a2"), at("tp2"), "red"], ...(clear ? [[at("a8"), at("tp8"), "red"] as [string, string, string]] : []), [at("a5"), at("tn5"), "blue"], [at("j9"), at("bn9"), "blue"],
+      [at("tp10"), at("bp10"), "red", [0, 0]], [at("tn11"), at("bn11"), "blue", [0, 0]],
+    ],
+  };
+}
+
+/** Two stages in a chain, the second one gets power, clocks and its data from the first. */
+function shiftChain(modules: BoardModule[], wires: [string, string, string, Bend?][], clear = true): Board {
+  const first = shiftStage(breadboard, 1, "red", clear);
+  const second = shiftStage(lower, 2, "green", clear);
+  return board(
+    [named(fiveVolts, "Power"), ...first.modules, ...second.modules, ...modules],
+    [
+      ...RAILS, ...first.wires, ...second.wires,
+      ["bb1.bp30", "bb2.tp30", "red"], ["bb1.bn29", "bb2.tn29", "blue"],
+      ["bb1.a9", "bb2.a4", "yellow"], ["bb1.b7", "bb2.b7", "violet"], ["bb1.b6", "bb2.b6", "orange"],
+      ...wires,
+    ],
+  );
+}
+
+function shiftByHand(): Board {
+  // Data and Clock stand above the trough, Latch below it
+  const button = (id: string, label: string, row: "c" | "h", column: number) => named(plug(id, "button", row, column), label);
+  const pulls = [4, 7, 6].map((column, i) => part(`p${i + 1}`, "resistor", breadboard.x + column - 1, breadboard.y + 2, { ohms: 10000 }, 1));
+  // SRCLR is held high by a resistor, Reset pulls it to 0 V
+  const pullUp = part("p4", "resistor", breadboard.x + 7, breadboard.y + 1, { ohms: 10000 }, 1);
+  return shiftChain(
+    [button("btn1", "Data", "c", 21), button("btn2", "Clock", "c", 26), button("btn3", "Latch", "h", 21), button("btn4", "Reset", "h", 26), ...pulls, pullUp],
+    [
+      ["bb1.tp21", "bb1.a21", "red"], ["bb1.tp26", "bb1.a26", "red"], ["bb1.bp21", "bb1.j21", "red"],
+      ["bb1.a25", "bb1.d4", "yellow", [0, 0]], ["bb1.a30", "bb1.d7", "violet", [0, 0]], ["bb1.j25", "bb1.d6", "orange", [0, 0]],
+      ["bb1.j26", "bb1.d8", "white", [0, 0]], ["bb1.j30", "bb1.bn30", "blue"], ["bb1.c8", "bb2.b8", "white"],
+    ],
+    false,
+  );
+}
+
+function shiftRunning(): Board {
+  return shiftChain(
+    [part("gen1", "generator", 2, 14, { wave: "square", hz: 4, amplitude: 2.5, offset: 2.5 }), part("u3", "inverter", breadboard.x + 22, breadboard.y + 8)],
+    [
+      // both clocks at once: the LEDs are one step behind the shift registers
+      ["gen1.out", "bb1.d7", "violet"], ["gen1.out", "bb1.d6", "orange"], ["gen1.gnd", "bb1.bn1", "black"],
+      ["bb2.j8", "bb1.j22", "white"], ["bb1.j23", "bb1.a4", "yellow"],
+      ["bb1.a22", "bb1.tp22", "red"], ["bb1.j28", "bb1.bn28", "blue"],
+    ],
+  );
+}
+
 const light = (ohms: number, on = true): Board =>
   board(
     [
@@ -460,6 +530,16 @@ export const SAMPLES: Sample[] = [
         ...[13, 16, 19, 22, 25].map((c): [string, string, string] => [`bb1.j${c}`, `bb1.bn${c}`, "blue"]),
       ],
     ),
+  },
+  {
+    id: "shift", name: "Shift register by hand",
+    hint: "Press Clock to move a 0 in, or Shift-click Data first to keep it down for a 1. Nothing lights up until Latch shows the bits on the LEDs. After eight clocks the bits go on into the second chip. Reset empties the shift registers, the next Latch switches the LEDs off. Select a chip to see its registers.",
+    board: shiftByHand(),
+  },
+  {
+    id: "shift-run", name: "Running pattern",
+    hint: "The generator clocks two 74HC595 in a chain, an inverter feeds the last bit back the other way round: the LEDs fill up and empty again.",
+    board: shiftRunning(),
   },
   {
     id: "digit", name: "Counting to 9",

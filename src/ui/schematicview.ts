@@ -18,7 +18,7 @@ const PAINTED: Record<string, string> = { red: "#d9534f", orange: "#f0932b", yel
 
 /** The colour a module has on the board, none for grey and for parts without a colour. */
 export function partColor(module: BoardModule): string | undefined {
-  const lights = module.type === "led" || module.type === "display";
+  const lights = module.type === "led" || module.type === "display" || !!CATALOG[module.type].segments;
   const chosen = String(lights ? module.settings.color : module.settings.paint);
   return isHex(chosen) ? chosen : (lights ? LIGHTS : PAINTED)[chosen];
 }
@@ -93,7 +93,7 @@ function symbol(at: Symbol, whole: BoardModule): string {
 
 function block({ id, type, x, y, width, pins }: Block, module: BoardModule): string {
   const name = module.label ?? module.id;
-  const kind = type === "gate" ? `${CATALOG[type].chip!.title}${module.settings.kind}` : CATALOG[type].chip!.title;
+  const kind = type === "gate" ? `${CATALOG[type].chip!.title}${module.settings.kind}` : CATALOG[type].chip?.title ?? "LED bar";
   const labels = pins.map((pin) => `<text class="pin-name" x="${pin.x}" y="${y + (pin.up ? 12 - BLOCK_HALF : BLOCK_HALF - 5)}">${pin.name}</text>`).join("");
   return `${part(id, partColor(module))}
     <path d="M${x} ${y - BLOCK_HALF} h${width} v${2 * BLOCK_HALF} h${-width} Z"/>

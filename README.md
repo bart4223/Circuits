@@ -7,7 +7,7 @@ Every part is a module on the board, from a single resistor or LED to ICs and wh
 such as a power supply or an oscilloscope. Wires connect their pins, and the circuit runs.
 Parts behave like real ones: overload one and it burns out.
 
-**Status:** Phases 0–15 done, 16–17 planned. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–15 done, 16 in test, 17 planned. See [ToDo.md](ToDo.md).
 The [wiki](https://github.com/bart4223/Circuits/wiki) shows every phase as a short film.
 
 ## Quick start
@@ -32,7 +32,7 @@ Browsers stay silent until the first click.
 | Bench | Power supply, Battery, Multimeter, Function generator, Oscilloscope |
 | Basics | Resistor, Potentiometer, Capacitor, Switch, Push button, Ground, Breadboard |
 | Semiconductors | LED, Diode, NPN and PNP transistor, Light sensor (LDR) |
-| ICs | 555, Logic gates, Inverters, Op-amp, LM386, Analog switch 74HC4066, Counters 4017 and 4026, 7-segment display |
+| ICs | 555, Logic gates, Inverters, Op-amp, LM386, Analog switch 74HC4066, Shift register 74HC595, Counters 4017 and 4026, 7-segment display |
 | Output | Lamp, Buzzer, Speaker, Motor |
 
 Add them with the buttons at the top.
@@ -84,6 +84,8 @@ Add them with the buttons at the top.
 | Switch, button | Click the switch; hold the cap of the button, Shift-click keeps it down |
 | DIP switch | 4 or 8 contacts, plugs across the trough; click a lever, or `set dip1.s2 on`. Up to 100 mA per contact |
 | Analog switch 74HC4066 | Supply 2 to 10 V; a high control input closes its switch. Signals stay between GND and VCC, at most 25 mA per switch |
+| Shift register 74HC595 | Supply 2 to 6 V; SRCLK shifts, RCLK shows the bits on the outputs, QH' chains a second one. At most 35 mA per output and 70 mA in all |
+| LED bar | 8 or 10 LEDs in one package, plugs across the trough; each needs its resistor and burns out on its own |
 | Chips | Select one for its pins with their voltages; pointing at a pin name explains it |
 | Lamp, motor | The motor has a **Load** slider |
 | Buzzer | Active with its own tone, or passive for a generator or a 555 |
@@ -93,7 +95,7 @@ Too much current burns a part out. Before that a blinking **!** and a line in th
 **Replace** in its inspector brings a new one, so does **Undo**.
 
 ### Look and sound
-- **Colours:** LEDs, 7-segment display, ICs, supply, battery, multimeter, breadboard, generator, potentiometer, scope and its
+- **Colours:** LEDs, LED bars, 7-segment display, ICs, supply, battery, multimeter, breadboard, generator, potentiometer, scope and its
   two channels, buzzer, speaker, motor, switch, DIP switch, button and wires have fixed colours and a colour wheel.
   An LED of its own colour has the voltage of the usual LED closest in hue
 - **Schematic:** the view at the bottom right draws the circuit diagram by itself, plus above, 0 V below.

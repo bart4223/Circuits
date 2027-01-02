@@ -23,6 +23,8 @@ export interface Reading {
 
 /** What a module shows of itself besides voltages and currents. */
 export interface Outward {
+  /** Further lines for the inspector, like the bits in a register. */
+  rows?: [string, string][];
   /** How hot the filament of a lamp is, 1 is its normal light. */
   glow?: number;
   /** `wave` has the shape of a speaker's signal: the cosine and then the sine parts of its harmonics. */
@@ -56,6 +58,11 @@ export interface ModuleType {
   elements(nets: number[], settings: Settings): Element[];
   /** A row of separate switches in one package, contact i between the pins i and i + contacts. */
   contacts?: number;
+  /**
+   * So many LEDs in one package, LED i between the pins i and i + segments, its element i. Each one
+   * heats up and burns out on its own: `loads` is asked about one of them at a time.
+   */
+  segments?: number;
   /** An integrated circuit, with what is printed on it and the help for its pins. */
   chip?: { title: string; help: string; pins: { name: string; print: string; help: string }[] };
   /**
