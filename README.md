@@ -7,7 +7,7 @@ Every part is a module on the board, from a single resistor or LED to ICs and wh
 such as a power supply or an oscilloscope. Wires connect their pins, and the circuit runs.
 Parts behave like real ones: overload one and it burns out.
 
-**Status:** Phases 0–14 done, 15–17 planned. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–14 done, 15 in test, 16–17 planned. See [ToDo.md](ToDo.md).
 The [wiki](https://github.com/bart4223/Circuits/wiki) shows every phase as a short film.
 
 ## Quick start
@@ -32,7 +32,7 @@ Browsers stay silent until the first click.
 | Bench | Power supply, Battery, Multimeter, Function generator, Oscilloscope |
 | Basics | Resistor, Potentiometer, Capacitor, Switch, Push button, Ground, Breadboard |
 | Semiconductors | LED, Diode, NPN and PNP transistor, Light sensor (LDR) |
-| ICs | 555, Logic gates, Inverters, Op-amp, LM386, Counters 4017 and 4026, 7-segment display |
+| ICs | 555, Logic gates, Inverters, Op-amp, LM386, Analog switch 74HC4066, Counters 4017 and 4026, 7-segment display |
 | Output | Lamp, Buzzer, Speaker, Motor |
 
 Add them with the buttons at the top.
@@ -83,6 +83,7 @@ Add them with the buttons at the top.
 | Light sensor | Move **Light**: from 1 MΩ (dark) to 200 Ω (bright) |
 | Switch, button | Click the switch; hold the cap of the button, Shift-click keeps it down |
 | DIP switch | 4 or 8 contacts, plugs across the trough; click a lever, or `set dip1.s2 on`. Up to 100 mA per contact |
+| Analog switch 74HC4066 | Supply 2 to 10 V; a high control input closes its switch. Signals stay between GND and VCC, at most 25 mA per switch |
 | Chips | Select one for its pins with their voltages; pointing at a pin name explains it |
 | Lamp, motor | The motor has a **Load** slider |
 | Buzzer | Active with its own tone, or passive for a generator or a 555 |

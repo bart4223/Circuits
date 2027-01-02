@@ -2,7 +2,7 @@
  * Integrated circuits as behaviour models: they read the voltages at their pins and drive their outputs.
  * Digital outputs follow one time step later; the op-amp is part of the system of equations.
  */
-import { LED_MODELS, ledColor } from "./led.ts";
+import { DIODE, LED_MODELS, ledColor } from "./led.ts";
 import type { Load, Memory, ModuleType, Pin, Reading } from "./module.ts";
 
 export interface ChipPin {
@@ -332,4 +332,60 @@ export const DISPLAY = chip("display", "7 segments", "Eight LEDs with a common c
   ],
 });
 
-export const CHIPS = [TIMER, GATE, INVERTER, OPAMP, AMP, RING, COUNTER, DISPLAY];
+const ANALOG_PINS = pinout(`
+  y1 1Y Switch 1, one side
+  z1 1Z Switch 1, other side
+  z2 2Z Switch 2, one side
+  y2 2Y Switch 2, other side
+  e2 2E High closes switch 2
+  e3 3E High closes switch 3
+  gnd GND 0 V
+  y3 3Y Switch 3, one side
+  z3 3Z Switch 3, other side
+  z4 4Z Switch 4, one side
+  y4 4Y Switch 4, other side
+  e4 4E High closes switch 4
+  e1 1E High closes switch 1
+  vcc VCC Supply, 2 to 10 V`);
+
+/** The two sides of each switch and its control input, as positions in the pins. */
+const ANALOG_SWITCHES = [[0, 1, 12], [3, 2, 4], [7, 8, 5], [10, 9, 11]];
+/** What is left of a switch that is open. */
+const OPEN_SWITCH = 1e9;
+/** The resistance of a closed switch falls with the supply: about 240 Ω at 2 V, 50 Ω at 4.5 V, 22 Ω at 9 V. */
+export const onOhms = (supply: number) => 170 / (supply - 1.3);
+
+export const ANALOG = chip("analog", "74HC4066", "Four switches for signals: each one is closed by its own control input and passes in both directions. Signals have to stay between GND and VCC.", ANALOG_PINS, {
+  // the four switches, then the clamp diodes from both sides of each to the supply pins, the inputs and the supply
+  elements: (nets) => {
+    const [gnd, vcc] = [nets[6], nets[13]];
+    return [
+      ...ANALOG_SWITCHES.map(([y, z]) => ({ kind: "resistor" as const, a: nets[y], b: nets[z], ohms: OPEN_SWITCH })),
+      ...ANALOG_SWITCHES.flatMap(([y, z]) => [y, z].flatMap((pin) => [
+        { kind: "diode" as const, anode: nets[pin], cathode: vcc, model: DIODE },
+        { kind: "diode" as const, anode: gnd, cathode: nets[pin], model: DIODE },
+      ])),
+      ...ANALOG_SWITCHES.map(([, , e]) => ({ kind: "resistor" as const, a: nets[e], b: gnd, ohms: 1e7 })),
+      { kind: "resistor" as const, a: vcc, b: gnd, ohms: 100000 },
+    ];
+  },
+  advance({ volts }, _, memory) {
+    const supply = volts[13] - volts[6];
+    memory.ohms = supply < MIN_SUPPLY ? 0 : onOhms(supply);
+    ANALOG_SWITCHES.forEach(([, , e], i) => (memory[`on${i}`] = memory.ohms ? read(memory, `in${i}`, volts[e] - volts[6], supply) : 0));
+  },
+  live(_, memory, _settings, all) {
+    ANALOG_SWITCHES.forEach((_, i) => {
+      const element = all[i];
+      if (element.kind === "resistor") element.ohms = memory[`on${i}`] ? memory.ohms : OPEN_SWITCH;
+    });
+  },
+  // 25 mA through a switch, and 20 mA through a clamp diode, which only conducts beyond the supply
+  loads: ({ volts, currents }) => [
+    ...supplyLoads(volts[13] - volts[6], 10),
+    { what: "current", ratio: Math.max(...currents.slice(0, 4).map(Math.abs)) / 0.025 },
+    { what: "current", ratio: Math.max(...currents.slice(4, 20).map(Math.abs)) / 0.02 },
+  ],
+});
+
+export const CHIPS = [TIMER, GATE, INVERTER, OPAMP, AMP, RING, COUNTER, DISPLAY, ANALOG];

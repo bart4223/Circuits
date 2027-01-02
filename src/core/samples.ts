@@ -78,6 +78,42 @@ function dipBoard(): Board {
   );
 }
 
+/** A DIP switch drives the four analog switches, which decide what the 555 discharges through. */
+function pitchBoard(): Board {
+  const at = (type: string, id: string, row: keyof typeof inRow, column: number, settings: Settings) =>
+    part(id, type, breadboard.x + column, breadboard.y + inRow[row] - 1, settings);
+  const pulls = (["g", "h", "i", "j"] as const).map((_, i) =>
+    part(`r${i + 1}`, "resistor", breadboard.x + 2 + i, breadboard.y + i + inRow.g - 1, { ohms: 10000 }));
+  const pitches = [47000, 22000, 15000, 10000].map((ohms, i) =>
+    part(`r${i + 5}`, "resistor", breadboard.x + 18 + i, breadboard.y + i + inRow.g - 1, { ohms }));
+  return board(
+    [
+      named(fiveVolts, "Power"), breadboard,
+      part("dip1", "dip4", breadboard.x + 2, breadboard.y + 8, { s1: true }),
+      chip("u1", "analog", 11), chip("u2", "timer", 26), ...pulls, ...pitches,
+      at("resistor", "r9", "c", 22, { ohms: 1000 }), at("capacitor", "c1", "c", 28, { farads: 1e-7 }),
+      at("buzzer", "bz1", "h", 28, { sound: "passive" }),
+    ],
+    [
+      ...RAILS, ["bb1.tp9", "bb1.bp10", "red", [0, 0]], ["bb1.tn10", "bb1.bn11", "blue", [0, 0]],
+      // the DIP switch and its pull-downs
+      ...[2, 3, 4, 5].map((c): [string, string, string] => [`bb1.tp${c}`, `bb1.a${c}`, "red"]),
+      ...[6, 7, 8, 9].map((c): [string, string, string] => [`bb1.j${c}`, `bb1.bn${c}`, "blue"]),
+      // its outputs close the analog switches
+      ["bb1.j2", "bb1.a12", "yellow"], ["bb1.j3", "bb1.j15", "yellow"], ["bb1.g4", "bb1.j16", "yellow"], ["bb1.h5", "bb1.a13", "yellow"],
+      ["bb1.tp11", "bb1.a11", "red"], ["bb1.j17", "bb1.bn17", "blue"],
+      // one side of all four switches goes to DIS, the other sides each to a resistor
+      ["bb1.j11", "bb1.j14", "green"], ["bb1.i14", "bb1.a14", "green"], ["bb1.b14", "bb1.a17", "green"], ["bb1.b17", "bb1.a27", "green"],
+      ["bb1.j12", "bb1.j18", "violet"], ["bb1.j13", "bb1.f19", "violet"], ["bb1.a16", "bb1.f20", "violet"], ["bb1.a15", "bb1.f21", "violet"],
+      // the resistors meet at THR, which is joined with TRG
+      ["bb1.f22", "bb1.f23", "orange"], ["bb1.g23", "bb1.f24", "orange"], ["bb1.g24", "bb1.f25", "orange"], ["bb1.g25", "bb1.a28", "orange"],
+      ["bb1.b28", "bb1.j27", "orange"],
+      ["bb1.a22", "bb1.b27", "orange"], ["bb1.tp26", "bb1.a26", "red"], ["bb1.j26", "bb1.bn26", "blue"],
+      ["bb1.a30", "bb1.tn30", "blue"], ["bb1.j30", "bb1.bn30", "blue"],
+    ],
+  );
+}
+
 const light = (ohms: number, on = true): Board =>
   board(
     [
@@ -400,6 +436,11 @@ export const SAMPLES: Sample[] = [
         ["osc1.ch1", "bb1.e20", "yellow", [0, 3]], ["osc1.ch2", "bb1.e24", "green", [0, 2]], ["osc1.gnd", "bb1.tn27", "black"],
       ],
     ),
+  },
+  {
+    id: "pitches", name: "555 with switched pitches",
+    hint: "The DIP switch closes the four switches of the 74HC4066, each one adds its own resistor to the 555. One lever gives one tone, two give a higher one, none is silent. Click first, browsers stay silent until then.",
+    board: pitchBoard(),
   },
   {
     id: "chaser", name: "Running light",
