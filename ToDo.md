@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–13 done, 14–17 planned
+# Circuits – ToDo (Bart4223) · Phases 0–13 done, 14 in test, 15–17 planned
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -159,11 +159,11 @@ Question: do plugging and wiring work together?
 - [x] One short GIF per phase, GitHub wiki
 - [x] `tools/make_gifs.py` kept in the project
 
-## Phase 14 – DIP switch  (open)
-- [ ] DIP switch with 4 or 8 positions, plugs across the trough of the breadboard, each switch clicked on its own
-- [ ] Colour of the case, label, schematic symbol with one contact per position
-- [ ] Console: set a single position
-- [ ] Sample: four switches light four LEDs, with pull-down resistors
+## Phase 14 – DIP switch  (in test)
+- [x] DIP switch with 4 or 8 positions, plugs across the trough of the breadboard, each switch clicked on its own
+- [x] Colour of the case, label, schematic symbol with one contact per position
+- [x] Console: set a single position
+- [x] Sample: four switches light four LEDs, with pull-down resistors
 - Done when: the sample works and a position survives save and load.
 
 ## Phase 15 – Analog switch 74HC4066  (open)

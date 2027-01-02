@@ -435,6 +435,11 @@ function inspect() {
       <p class="muted">Rated for ${module.settings.rating} V. From 1 µF it has a plus and a minus side.</p>`;
   }
   if (module.type === "switch") settings = `<label class="row"><input type="checkbox" id="closed"${module.settings.closed ? " checked" : ""}> Closed</label>`;
+  const contacts = CATALOG[module.type].contacts;
+  if (contacts) {
+    settings = `<div class="row">On ${Array.from({ length: contacts }, (_, i) => `<label><input type="checkbox" data-contact="s${i + 1}"${module.settings[`s${i + 1}`] ? " checked" : ""}>${i + 1}</label>`).join(" ")}</div>
+      <p class="muted">Every lever closes its own two pins, a1 to b1 and so on, up to 100 mA.</p>`;
+  }
   if (module.type === "lamp") {
     settings = `<label class="row">Bulb ${select("bulb", Object.keys(BULBS), (v) => BULBS[v as keyof typeof BULBS].name)}</label>
       <p class="muted">Cold it takes far more current than when it glows.</p>`;
@@ -535,6 +540,9 @@ function inspect() {
   // only the drawing changes, the circuit stays the same
   $("size")?.addEventListener("change", (e) => commit(resizeModule(board, id, Number((e.target as HTMLSelectElement).value)), false));
   $("range")?.addEventListener("change", (e) => setRange(id, Number((e.target as HTMLSelectElement).value)));
+  for (const box of inspector.querySelectorAll<HTMLInputElement>("[data-contact]")) {
+    box.addEventListener("change", () => set(id, box.dataset.contact!, box.checked));
+  }
   $("closed")?.addEventListener("change", (e) => set(id, "closed", (e.target as HTMLInputElement).checked));
   $("offset")?.addEventListener("change", (e) => {
     const value = Math.min(10, Math.max(-10, Number((e.target as HTMLInputElement).value) || 0));
@@ -571,6 +579,11 @@ function readings() {
     if (module.type === "display") rows.push(...SEGMENTS.map((name, i): [string, string] => [`Segment ${name}`, `${((s.glows?.[i] ?? 0) * 1000).toFixed(1)} mA`]));
     // by the numbers on the package, the voltages against 0 V; the help is shown on pointing at a name
     else rows.push(...info.pins.map((pin, i): [string, string] => [`<span title="${pin.help}">${i + 1} ${pin.print}</span>`, `${s.volts[i].toFixed(2)} V`]));
+    rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
+  }
+  else if (CATALOG[module.type].contacts) {
+    const count = CATALOG[module.type].contacts!;
+    for (let i = 0; i < count; i++) rows.push([`${i + 1} ${module.settings[`s${i + 1}`] ? "on" : "off"}`, `${s.volts[i].toFixed(2)} V – ${s.volts[count + i].toFixed(2)} V`]);
     rows.push(["Heat", s.broken ? `burnt out (${s.broken})` : `${Math.round(s.heat * 100)} %`]);
   }
   else if (module.type === "scope") rows.push(["CH1", `${(s.volts[0] - s.volts[2]).toFixed(3)} V`], ["CH2", `${(s.volts[1] - s.volts[2]).toFixed(3)} V`]);
@@ -714,6 +727,12 @@ svg.addEventListener("pointerdown", (event) => {
     const [scope, key] = channel.split(" ");
     selected = { module: scope };
     return set(scope, key, !board.modules.find((m) => m.id === scope)!.settings[key]);
+  }
+  const lever = target.closest<SVGElement>("[data-lever]")?.dataset.lever;
+  if (lever) {
+    const [dip, key] = lever.split(" ");
+    selected = { module: dip };
+    return set(dip, key, !board.modules.find((m) => m.id === dip)!.settings[key]);
   }
   const toggle = target.closest<SVGElement>("[data-toggle]")?.dataset.toggle;
   if (toggle) {

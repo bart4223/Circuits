@@ -146,3 +146,10 @@ test("dark mode is switched by command", async () => {
   assert.deepEqual(complete("application.dark o", board()).candidates, ["on", "off"]);
   await fails("application.dark maybe", /on, off or auto/);
 });
+
+test("one contact of a DIP switch is set by itself", async () => {
+  const a = app();
+  await a.run("add dip4", "set dip1.s3 on");
+  const dip = a.board().modules[0];
+  assert.deepEqual([dip.settings.s1, dip.settings.s3], [false, true]);
+});

@@ -116,7 +116,8 @@
   .module.on .power path { stroke:#fff; }
   #time { min-width:64px; text-align:right; font-variant-numeric:tabular-nums; }
   .base { fill:#4a4e57; stroke:#23262c; stroke-width:1.5; }
-  .toggle, .press { cursor:pointer; }
+  .toggle, .press, .lever { cursor:pointer; }
+  .lever .slot { fill:#1b1c20; stroke:#0a0a0c; } .lever .handle { fill:#f2f2f4; stroke:#55575e; }
   .toggle rect { fill:#b9bcc4; stroke:#23262c; } .toggle.closed rect { fill:#178a3a; } .toggle circle { fill:#fff; stroke:#23262c; stroke-width:1.5; }
   .press circle { fill:#d9342b; stroke:#7c1712; stroke-width:2; } .press.down circle { filter:brightness(.65); } .press.held circle { stroke:var(--accent); stroke-width:4; }
   .can { fill:#2c4f86; stroke:#16294a; stroke-width:1.5; } .stripe { fill:#c9d4e8; } .disc { fill:#d8862f; stroke:#8a5210; stroke-width:1.5; }
@@ -273,7 +274,7 @@
   <h1>Circuits</h1>
   <button id="install" hidden>Install app</button>
   <span class="group">
-    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ldr">+ LDR</button><button data-add="diode">+ Diode</button><button data-add="npn">+ NPN</button><button data-add="pnp">+ PNP</button><button data-add="capacitor">+ Capacitor</button><button data-add="switch">+ Switch</button><button data-add="button">+ Button</button><button data-add="lamp">+ Lamp</button><button data-add="buzzer">+ Buzzer</button><button data-add="speaker">+ Speaker</button><button data-add="motor">+ Motor</button><button data-add="generator">+ Generator</button><button data-add="scope">+ Scope</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
+    <button data-add="supply">+ Supply</button><button data-add="battery">+ Battery</button><button data-add="meter">+ Multimeter</button><button data-add="resistor">+ Resistor</button><button data-add="pot">+ Potentiometer</button><button data-add="led">+ LED</button><button data-add="ldr">+ LDR</button><button data-add="diode">+ Diode</button><button data-add="npn">+ NPN</button><button data-add="pnp">+ PNP</button><button data-add="capacitor">+ Capacitor</button><button data-add="switch">+ Switch</button><button data-add="button">+ Button</button><button data-add="dip4">+ DIP 4</button><button data-add="dip8">+ DIP 8</button><button data-add="lamp">+ Lamp</button><button data-add="buzzer">+ Buzzer</button><button data-add="speaker">+ Speaker</button><button data-add="motor">+ Motor</button><button data-add="generator">+ Generator</button><button data-add="scope">+ Scope</button><button data-add="ground">+ Ground</button><button data-add="breadboard">+ Breadboard</button>
   </span>
   <span class="group">
     <button data-add="timer">+ 555</button><button data-add="gate">+ Gates</button><button data-add="inverter">+ Inverters</button><button data-add="opamp">+ Op-amp</button><button data-add="amp">+ LM386</button><button data-add="ring">+ 4017</button><button data-add="counter">+ 4026</button><button data-add="display">+ 7-Segment</button>

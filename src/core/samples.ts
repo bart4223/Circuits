@@ -49,6 +49,35 @@ const meter = (id: string, label: string, x: number, mode = "volts") =>
 /** Straight leads are easier to follow. */
 const lead = (from: string, to: string, color: string): [string, string, string, Bend] => [from, to, color, [0, 0]];
 
+/** Four contacts from plus, each with a pull-down resistor and an LED with its own series resistor. */
+function dipBoard(): Board {
+  const colors = ["red", "yellow", "green", "blue"];
+  // where the LED of each output sits: two below the trough, two above
+  const places = [["h", "i", "f", 12, "bn"], ["h", "i", "f", 21, "bn"], ["c", "d", "a", 12, "tn"], ["c", "d", "a", 21, "tn"]] as const;
+  const from = ["j2", "j3", "g4", "h5"];
+  return board(
+    [
+      named(fiveVolts, "Power"), breadboard,
+      part("dip1", "dip4", breadboard.x + 2, breadboard.y + 8, { s1: true, s3: true }),
+      ...(["g", "h", "i", "j"] as const).map((row, i) =>
+        part(`r${i + 1}`, "resistor", breadboard.x + 2 + i, breadboard.y + "ghij".indexOf(row) + inRow.g - 1, { ohms: 10000 })),
+      ...places.flatMap(([row, ledRow, , column], i) => [
+        part(`r${i + 5}`, "resistor", breadboard.x + column, breadboard.y + inRow[row] - 1, { ohms: 330 }),
+        part(`d${i + 1}`, "led", breadboard.x + column + 4, breadboard.y + inRow[ledRow] - 1, { color: colors[i] }),
+      ]),
+    ],
+    [
+      ...RAILS, ...BOTTOM_RAILS,
+      ...[2, 3, 4, 5].map((c): [string, string, string] => [`bb1.tp${c}`, `bb1.a${c}`, "red"]),
+      ...[6, 7, 8, 9].map((c): [string, string, string] => [`bb1.j${c}`, `bb1.bn${c}`, "blue"]),
+      ...places.flatMap(([, , feedRow, column, ground], i): [string, string, string][] => [
+        [`bb1.${from[i]}`, `bb1.${feedRow}${column}`, colors[i] === "blue" ? "violet" : "orange"],
+        [`bb1.${ground === "bn" ? "j" : "a"}${column + 6}`, `bb1.${ground}${column + 6}`, "blue"],
+      ]),
+    ],
+  );
+}
+
 const light = (ohms: number, on = true): Board =>
   board(
     [
@@ -409,6 +438,11 @@ export const SAMPLES: Sample[] = [
         ["bb1.tp22", "bb1.a22", "red"], ["bb1.b26", "bb1.a3", "violet", [0, -4]], ["bb1.a30", "bb1.tn30", "blue"],
       ],
     ),
+  },
+  {
+    id: "dip", name: "DIP switch",
+    hint: "Every lever lights its own LED. Without a closed contact the 10 kΩ pull-down resistor holds the output at 0 V.",
+    board: dipBoard(),
   },
   {
     id: "logic", name: "Logic gate",

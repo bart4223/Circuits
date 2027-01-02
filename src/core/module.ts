@@ -54,6 +54,8 @@ export interface ModuleType {
   holes?: boolean;
   /** The electrical primitives. `nets` has the net of every pin, in the order of `pins`. */
   elements(nets: number[], settings: Settings): Element[];
+  /** A row of separate switches in one package, contact i between the pins i and i + contacts. */
+  contacts?: number;
   /** An integrated circuit, with what is printed on it and the help for its pins. */
   chip?: { title: string; help: string; pins: { name: string; print: string; help: string }[] };
   /**

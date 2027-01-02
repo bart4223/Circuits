@@ -7,7 +7,7 @@ Every part is a module on the board, from a single resistor or LED to ICs and wh
 such as a power supply or an oscilloscope. Wires connect their pins, and the circuit runs.
 Parts behave like real ones: overload one and it burns out.
 
-**Status:** Phases 0–13 done, 14–17 planned. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–13 done, 14 in test, 15–17 planned. See [ToDo.md](ToDo.md).
 The [wiki](https://github.com/bart4223/Circuits/wiki) shows every phase as a short film.
 
 ## Quick start
@@ -82,6 +82,7 @@ Add them with the buttons at the top.
 | Transistor | C, B and E are written on its package |
 | Light sensor | Move **Light**: from 1 MΩ (dark) to 200 Ω (bright) |
 | Switch, button | Click the switch; hold the cap of the button, Shift-click keeps it down |
+| DIP switch | 4 or 8 contacts, plugs across the trough; click a lever, or `set dip1.s2 on`. Up to 100 mA per contact |
 | Chips | Select one for its pins with their voltages; pointing at a pin name explains it |
 | Lamp, motor | The motor has a **Load** slider |
 | Buzzer | Active with its own tone, or passive for a generator or a 555 |
@@ -92,7 +93,7 @@ Too much current burns a part out. Before that a blinking **!** and a line in th
 
 ### Look and sound
 - **Colours:** LEDs, 7-segment display, ICs, supply, battery, multimeter, breadboard, generator, potentiometer, scope and its
-  two channels, buzzer, speaker, motor, switch, button and wires have fixed colours and a colour wheel.
+  two channels, buzzer, speaker, motor, switch, DIP switch, button and wires have fixed colours and a colour wheel.
   An LED of its own colour has the voltage of the usual LED closest in hue
 - **Schematic:** the view at the bottom right draws the circuit diagram by itself, plus above, 0 V below.
   Click a part to select it, drag its top left corner to resize it, **⤢** fills the whole board, double click

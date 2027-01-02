@@ -157,6 +157,26 @@ export const BUTTON: ModuleType = {
   loads: ({ currents }) => [{ what: "current", ratio: Math.abs(currents[0]) / SWITCH_AMPS.button }],
 };
 
+/** What one contact of a DIP switch stands, far less than a toggle switch. */
+export const DIP_AMPS = 0.1;
+
+/** Switches side by side in a DIP package: "a1" and "b1" are the two ends of the first one, "s1" closes it. */
+const dipSwitch = (contacts: number): ModuleType => {
+  const row = Array.from({ length: contacts }, (_, i) => i);
+  return {
+    type: `dip${contacts}`,
+    pluggable: true,
+    contacts,
+    width: contacts - 1,
+    height: 3,
+    pins: [...row.map((i) => ({ name: `a${i + 1}`, x: i, y: 3 })), ...row.map((i) => ({ name: `b${i + 1}`, x: i, y: 0 }))],
+    settings: { ...Object.fromEntries(row.map((i) => [`s${i + 1}`, false])), paint: "red" },
+    elements: (nets, s) => row.map((i) => ({ kind: "switch" as const, a: nets[i], b: nets[contacts + i], closed: !!s[`s${i + 1}`] })),
+    loads: ({ currents }) => [{ what: "current", ratio: Math.max(...currents.map(Math.abs)) / DIP_AMPS }],
+  };
+};
+export const DIP_SWITCHES = [dipSwitch(4), dipSwitch(8)];
+
 export const WAVES = ["square", "sine", "triangle"];
 
 /** The voltage of a function generator: offset plus or minus its amplitude. */
@@ -290,5 +310,5 @@ export const BREADBOARD: ModuleType = {
 };
 
 export const CATALOG: Record<string, ModuleType> = Object.fromEntries(
-  [...CHIPS, ...DEVICES, RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
+  [...CHIPS, ...DEVICES, RESISTOR, POT, LDR, DIODE, NPN, PNP, CAPACITOR, SWITCH, ...DIP_SWITCHES, BUTTON, LED, GENERATOR, SCOPE, SUPPLY, BATTERY, MULTIMETER, GROUND, BREADBOARD].map((module) => [module.type, module]),
 );

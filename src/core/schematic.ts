@@ -12,6 +12,8 @@ export interface Symbol {
   y: number;
   /** The first pin (anode, plus, collector) is at the bottom. */
   flipped: boolean;
+  /** Which contact of a DIP switch it is, from 1. */
+  position?: number;
 }
 
 /** A chip is a box, its wired pins leave it upwards or downwards. */
@@ -65,7 +67,19 @@ const SOURCES = ["supply", "battery", "generator"];
 
 export function schematic(circuit: Circuit): Diagram {
   const { modules } = compile(circuit);
-  const parts = modules.filter((m) => m.type !== "breadboard" && !TAGGED[m.type]);
+  // a DIP switch is drawn as single switches, those with both ends wired, or all if none is
+  const joined = new Map<number, number>();
+  for (const module of modules) {
+    if (module.type !== "breadboard") for (const net of new Set(module.nets)) joined.set(net, (joined.get(net) ?? 0) + 1);
+  }
+  const single = (module: Placed): (Placed & { position?: number })[] => {
+    const count = CATALOG[module.type].contacts;
+    if (!count) return [module];
+    const all = Array.from({ length: count }, (_, i) => ({ ...module, type: "switch", position: i + 1, nets: [module.nets[i], module.nets[count + i]] }));
+    const wired = all.filter((contact) => contact.nets.every((net) => joined.get(net)! > 1));
+    return wired.length ? wired : all;
+  };
+  const parts = modules.filter((m) => m.type !== "breadboard" && !TAGGED[m.type]).flatMap(single);
   const tagged = modules.filter((m) => TAGGED[m.type]);
   const isChip = (part: Placed) => !!CATALOG[part.type].chip;
   // only pins that lead somewhere are drawn
@@ -114,9 +128,9 @@ export function schematic(circuit: Circuit): Diagram {
 
   // columns: from the sources along the parts that hang together
   const rails = new Set([0, ...plus]);
-  const order: Placed[] = [];
-  const seen = new Set<Placed>();
-  const visit = (part: Placed) => {
+  const order: typeof parts = [];
+  const seen = new Set<(typeof parts)[number]>();
+  const visit = (part: (typeof parts)[number]) => {
     if (seen.has(part)) return;
     seen.add(part);
     order.push(part);
@@ -133,7 +147,7 @@ export function schematic(circuit: Circuit): Diagram {
   const reach = new Map<number, number[]>();
   const need = (net: number, x: number) => reach.set(net, [...(reach.get(net) ?? []), x]);
   let right = SIDE;
-  const columns: { part: Placed; x: number; ends: number[]; side?: number }[] = [];
+  const columns: { part: (typeof parts)[number]; x: number; ends: number[]; side?: number }[] = [];
   const chips: { part: Placed; x: number; width: number; pins: { name: string; x: number; net: number }[] }[] = [];
   for (const part of order) {
     if (isChip(part)) {
@@ -218,7 +232,7 @@ export function schematic(circuit: Circuit): Diagram {
     }
     if (side !== undefined) lines.push([x - 14, middle, x - SIDE, middle], [x - SIDE, middle, x - SIDE, y(side)]);
     bottom = Math.max(bottom, middle + HALF + 8);
-    return { id: part.id, type: part.type, x, y: middle, flipped };
+    return { id: part.id, type: part.type, x, y: middle, flipped, ...(part.position && { position: part.position }) };
   });
 
   const middleGap = rowY(gapRow) + (ROW + room) / 2;

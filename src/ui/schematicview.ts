@@ -74,14 +74,16 @@ function value(module: BoardModule): string {
   return "";
 }
 
-function symbol(at: Symbol, module: BoardModule): string {
+function symbol(at: Symbol, whole: BoardModule): string {
+  // one contact of a DIP switch looks like a switch of its own, with the number after the name
+  const module = at.position ? { ...whole, type: "switch", settings: { ...whole.settings, closed: !!whole.settings[`s${at.position}`] } } : whole;
   const transistor = at.type === "npn" || at.type === "pnp";
   const d = transistor ? `${path(module)} ${arrow(at.type)}` : path(module);
   // a transistor is mirrored, its base stays on the left; everything else is turned
   const turn = !at.flipped ? "" : transistor || at.type === "pot" ? "scale(1 -1)" : "rotate(180)";
   const letter = at.type === "meter" ? { volts: "V", amps: "A", ohms: "Ω" }[String(module.settings.mode)] : at.type === "motor" ? "M" : "";
   const mode = letter ? `<text class="mode" y="4">${letter}</text>` : "";
-  const name = module.label ?? module.id;
+  const name = `${module.label ?? module.id}${at.position ? ` ${at.position}` : ""}`;
   return `${part(module.id, partColor(module), ` transform="translate(${at.x} ${at.y})"`)}
     <rect x="-20" y="${-HALF - 4}" width="56" height="${2 * HALF + 8}" rx="4"/>
     <path transform="${turn}" d="${d}"/>${mode}
