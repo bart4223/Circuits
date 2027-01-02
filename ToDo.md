@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–15 done, 16 in test, 17 planned
+# Circuits – ToDo (Bart4223) · Phases 0–16 done, 17 planned
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -174,7 +174,7 @@ Question: do plugging and wiring work together?
 - [x] Sample: the DIP switch chooses which resistors set the pitch of a 555
 - Done when: a sine passes a closed switch unchanged on the scope and is gone when it is open.
 
-## Phase 16 – Shift register 74HC595 and LED bar  (in test)
+## Phase 16 – Shift register 74HC595 and LED bar  (done)
 - [x] DIP16 with SER, SRCLK, RCLK, SRCLR and OE; QH' to chain a second one
 - [x] Shift register and output register are separate: the outputs change only with RCLK
 - [x] Supply 2 to 6 V, limits per output (35 mA) and for the whole chip (70 mA)
