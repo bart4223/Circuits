@@ -219,7 +219,7 @@
   body.modern button, body.modern select { border-radius:8px; }
   body.modern .group, body.modern #inspector { background:var(--panel); border-radius:12px; box-shadow:0 4px 14px rgb(20 20 60 / .12); }
   body.modern #board { border-radius:14px; }
-  #schematic { position:absolute; right:10px; bottom:10px; width:340px; max-height:55%; display:flex; flex-direction:column; padding:6px 8px 8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgb(0 0 0 / .2); }
+  #schematic { box-sizing:border-box; position:absolute; right:10px; bottom:10px; width:340px; max-height:55%; display:flex; flex-direction:column; padding:6px 8px 8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgb(0 0 0 / .2); }
   #schematic[hidden], #schematic.nothing { display:none; }
   #schematic.large { width:calc(100% - 20px); height:calc(100% - 20px); max-height:none; z-index:2; }
   #schematic.sized { max-height:calc(100% - 20px); }
@@ -244,7 +244,7 @@
   /* the block of a chip is also filled, thin enough for its names to stay readable */
   #schematic .part.coloured:has(.chip-name) > path { fill:color-mix(in srgb, var(--part) 30%, transparent); }
   #schematic .part.selected rect { fill:var(--accent); fill-opacity:.15; }
-  #schematic .part.selected path, #schematic .part.selected .probe { stroke:var(--accent); }
+  #schematic .part.selected:not(.coloured) path, #schematic .part.selected:not(.coloured) .probe { stroke:var(--accent); }
   #schematic .part.broken path { stroke:var(--warn); stroke-dasharray:3 3; }
   #inspector { position:absolute; top:10px; right:10px; width:220px; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgb(0 0 0 / .2); }
   #inspector p { margin:6px 0; }
