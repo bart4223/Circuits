@@ -7,7 +7,7 @@ Every part is a module on the board, from a single resistor or LED to ICs and wh
 such as a power supply or an oscilloscope. Wires connect their pins, and the circuit runs.
 Parts behave like real ones: overload one and it burns out.
 
-**Status:** Phases 0–17 done. See [ToDo.md](ToDo.md).
+**Status:** Phases 0–17 done, 18–23 planned. See [ToDo.md](ToDo.md).
 The [wiki](https://github.com/bart4223/Circuits/wiki) shows every phase as a short film.
 
 ## Quick start

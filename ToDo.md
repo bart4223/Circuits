@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–17 done
+# Circuits – ToDo (Bart4223) · Phases 0–17 done, 18–23 planned
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -190,6 +190,42 @@ Question: do plugging and wiring work together?
 - [x] `tools/make_gifs.py` extended, pictures numbered without a gap
 - Done when: the wiki shows the three new phases.
 
+## Phase 18 – Own modules: the core  (open)
+A module is a circuit with ports. Before the simulation it is unfolded into its inner parts (`m1/r1`, `m1/u1`),
+so the solver, the chips and the damage model stay as they are.
+- [ ] A part `port`: a named terminal that marks what is reachable from outside
+- [ ] Definition of a module (name, inner modules and wires, ports), unfolding in `netlist.ts`, unused holes left out
+- [ ] Circuit files carry the definitions they use; errors are readable (no port, double port name, unknown module)
+- Not allowed inside: supply, battery, ground, instruments, another own module
+- Done when: tests show that two instances behave like the same circuit built flat, and such a file loads.
+
+## Phase 19 – Own modules: make and use  (open)
+- [ ] "Save as module" turns the whole board into a module: name and colour
+- [ ] It is drawn as a DIP package with its port names and plugs into a breadboard; the ports give the pin order
+- [ ] "Own" group in the toolbar, inspector, console (`add <name>`)
+- Done when: a shift register stage built once can be placed twice and chained.
+
+## Phase 20 – Own modules: library and editing  (open)
+- [ ] Modules are kept in the browser and offered in every circuit; a file brings its own along
+- [ ] "Edit module" opens its circuit, "Done" returns; every instance follows
+- [ ] Rename and remove (not while it is used); a file and the library with different modules of one name
+- Done when: a module made in one circuit can be used and changed in another.
+
+## Phase 21 – Own modules: inside, schematic, sample  (open)
+- [ ] Inner parts heat up and burn; the module shows it and says which part, Replace renews the whole module
+- [ ] Schematic draws a block with the port names
+- [ ] A sample built from own modules
+- Done when: a burnt module can be found and replaced, and the sample runs.
+
+## Phase 22 – Own modules: front panel  (open)
+- [ ] Chosen LEDs, LED bars, switches and buttons inside show on the case and can be operated
+- [ ] Such a module is a box of its own size instead of a DIP package
+- Done when: a shift register stage with its LED bar is one module and its LEDs are visible.
+
+## Phase 23 – Wiki update  (open)
+- [ ] GIFs and wiki text for phases 18 to 22
+- Done when: the wiki shows own modules.
+
 ## Ideas for later
-- Own modules built from a circuit (a module made of modules)
+- Own modules inside own modules
 - Microcontroller module
