@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–16 done, 17 planned
+# Circuits – ToDo (Bart4223) · Phases 0–17 done
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -185,9 +185,9 @@ Question: do plugging and wiring work together?
 - [x] Sample: running pattern from the generator, two chips in a chain
 - Done when: a byte shifted in by hand appears on the LED bar with the latch, and passes on to the second chip.
 
-## Phase 17 – Wiki update  (open)
-- [ ] One short GIF each for phases 14 to 16, wiki text extended
-- [ ] `tools/make_gifs.py` extended, pictures numbered without a gap
+## Phase 17 – Wiki update  (done)
+- [x] One short GIF each for phases 14 to 16, wiki text extended
+- [x] `tools/make_gifs.py` extended, pictures numbered without a gap
 - Done when: the wiki shows the three new phases.
 
 ## Ideas for later

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The wiki pictures: one short GIF per phase, shot from dist/Circuits.html.
-images/CircuitsR0.gif is phase 1, R1 is phase 2 and so on (phase 13, the wiki itself, has none);
+images/CircuitsR0.gif is phase 1, R1 is phase 2 and so on. Phase 13, the wiki itself, has none and leaves
+no gap: phase 14 is R12;
 images/title.png shows the whole app.
 
     npm run build && npm run gifs            all of them
@@ -383,8 +384,71 @@ def misc(s):
     s.film(0.8)
 
 
-# by phase, starting with 1
-SCENES = [first_light, core, wires, breadboard, bench, times, semiconductors, chips, console, files, feedback, misc]
+def dip_switch(s):
+    """Every lever lights its own LED, the schematic shows the contacts."""
+    s.plan(False)
+    s.sample("dip")
+    s.film(0.6)
+    for lever in (1, 2, 3, 4, 2):
+        s.click(f'[data-lever="dip1 s{lever}"]')
+        s.film(0.7)
+    s.plan(True)
+    s.press("#enlarge")
+    s.film(2.5)
+    s.press("#enlarge")
+    s.plan(False)
+    s.film(0.5)
+
+
+def analog_switch(s):
+    """The levers close the switches of the 74HC4066, which change the pitch of a 555."""
+    s.plan(False)
+    s.sample("pitches")
+    s.film(1.5)
+    for lever in (1, 2, 1, 3, 4, 3):
+        s.click(f'[data-lever="dip1 s{lever}"]')
+        s.film(1.2)
+
+
+def shift_register(s):
+    """Shift register by hand, then the pattern that runs by itself."""
+    s.plan(False)
+    s.sample("shift")
+
+    def push(button):
+        s.page.mouse.move(*s.middle(f'[data-press="{button}"]'))
+        s.page.mouse.down()
+        s.film(0.15)
+        s.page.mouse.up()
+        s.film(0.25)
+
+    def data():
+        s.page.keyboard.down("Shift")
+        s.click('[data-press="btn1"]')
+        s.page.keyboard.up("Shift")
+        s.film(0.3)
+
+    data()  # kept down: ones
+    for _ in range(3):
+        push("btn2")
+    push("btn3")
+    s.film(0.6)
+    data()  # released: zeros
+    for _ in range(2):
+        push("btn2")
+    push("btn3")
+    s.film(0.6)
+    push("btn4")
+    push("btn3")
+    s.film(0.6)
+    s.sample("shift-run")
+    s.film(5)
+
+
+# by phase; the place in the list is the number of the picture
+PHASES = [*range(1, 13), 14, 15, 16]
+SCENES = [first_light, core, wires, breadboard, bench, times, semiconductors, chips, console, files, feedback, misc,
+          dip_switch, analog_switch, shift_register]
 
 
 def open_app(browser, width, height):
@@ -423,7 +487,7 @@ def title_picture(browser):
 
 def main():
     numbers = [int(a) for a in sys.argv[1:] if a.isdigit()]
-    wanted = numbers or list(range(1, len(SCENES) + 1))
+    wanted = numbers or PHASES
     OUT.mkdir(exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
@@ -434,10 +498,11 @@ def main():
             page.add_style_tag(content="header { position:absolute; left:-9999px; width:900px; }")
             time.sleep(0.3)
             scene = Scene(page)
-            SCENES[number - 1](scene)
+            picture = PHASES.index(number)
+            SCENES[picture](scene)
             if errors:
                 raise RuntimeError(f"phase {number}: {errors}")
-            path = OUT / f"CircuitsR{number - 1}.gif"
+            path = OUT / f"CircuitsR{picture}.gif"
             scene.save(path)
             print(f"{path.name}: {len(scene.frames)} frames, {path.stat().st_size / 1e6:.2f} MB", flush=True)
             context.close()
