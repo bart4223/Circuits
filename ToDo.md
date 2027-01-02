@@ -1,4 +1,4 @@
-# Circuits – ToDo (Bart4223) · Phases 0–14 done, 15 in test, 16–17 planned
+# Circuits – ToDo (Bart4223) · Phases 0–15 done, 16–17 planned
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -166,7 +166,7 @@ Question: do plugging and wiring work together?
 - [x] Sample: four switches light four LEDs, with pull-down resistors
 - Done when: the sample works and a position survives save and load.
 
-## Phase 15 – Analog switch 74HC4066  (in test)
+## Phase 15 – Analog switch 74HC4066  (done)
 - [x] Four switches in a DIP14, each closed by its control input, signals pass in both directions
 - [x] On resistance that depends on the supply, almost open when off
 - [x] Supply 2 to 10 V, burns with too much voltage or current through a switch
